@@ -1,0 +1,13 @@
+[
+  {
+    "Sid": "DenyInsecureTransport",
+    "Effect": "Deny",
+    "Principal": "*",
+    "Action": "s3:*",
+    "Resource": [
+      "arn:aws:s3:::__VAULT_BUCKET__",
+      "arn:aws:s3:::__VAULT_BUCKET__/*"
+    ],
+    "Condition": { "Bool": { "aws:SecureTransport": "false" } }
+  }
+]

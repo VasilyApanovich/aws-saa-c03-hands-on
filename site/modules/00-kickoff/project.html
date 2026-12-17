@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project design: Courtside · Module 0 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+/* Page-local styles. Everything is prefixed pj- (project). */
+figure.diagram.pj-scroll { overflow-x: auto; }
+figure.diagram.pj-scroll svg { min-width: 640px; }
+figure.diagram.pj-scroll-sm { overflow-x: auto; }
+figure.diagram.pj-scroll-sm svg { min-width: 460px; }
+.pj-status { margin: 0 0 18px; padding: 10px 14px; border: 1px solid var(--border-strong); border-left: 4px solid var(--warn); border-radius: var(--radius-sm); background: var(--warn-soft); font-size: 14.5px; }
+.pj-goal { font-size: 17px; font-weight: 600; margin: 0 0 14px; }
+.pj-labs { display: grid; gap: 14px; margin: 18px 0; }
+.pj-lab { padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.pj-lab h3 { margin: 0 0 6px; font-size: 17px; }
+.pj-lab h3 .pj-num { display: inline-block; min-width: 54px; color: var(--accent-text); }
+.pj-lab .chips { margin: 0 0 8px; }
+.pj-lab dl { display: grid; grid-template-columns: 112px 1fr; gap: 4px 12px; margin: 0; font-size: 14.5px; }
+.pj-lab dt { font-weight: 650; color: var(--muted); }
+.pj-lab dd { margin: 0; }
+.pj-lab code { font-size: 13px; }
+@media (max-width: 520px) {
+.pj-lab dl { grid-template-columns: 1fr; gap: 0; }
+.pj-lab dd { margin-bottom: 6px; }
+}
+</style>
+</head>
+<body data-root="../../" data-module="m00" data-page="project">
+<main class="content">
+<div class="page-head">
+<p class="eyebrow">Module 0 · Project design</p>
+<h1>Courtside: the project you build, extend and keep</h1>
+<p class="lede">What you will own after the last lab, which lab adds which piece, how a platform that stays up for months fits a $20 monthly budget, what it costs in hours and dollars, and what has been proven about the labs. Come back whenever you want to see where a lab fits.</p>
+<ul class="chips"><li class="chip">About 40 min to read</li><li class="chip accent">All exam domains</li><li class="chip">Reference page</li></ul>
+</div>
+
+<section>
+<p class="pj-status"><strong>Status: all fourteen labs (0 to 13) are written, and Labs 0 to 12 have been run end to end on a real account.</strong> Labs 0 to 12 have their pages, stacks, tools, tests and web-app panels; each passed the offline checks and an independent cold read before it was deployed. Lab 13 is a review worksheet with nothing to deploy. The <a href="#verified">last section</a> says what was checked and how.</p>
+</section>
+
+<section>
+<h2 id="one-screen">The project in one screen</h2>
+<p>By the exam you will own <strong>Courtside</strong>: a working stats platform for a fictional basketball league (the Falcons, Comets, Tide and Pioneers), running in your own Amazon Web Services (AWS) account, at one HTTPS web address. It has a live scoreboard, team stats, a play-by-play feed, a game-film archive, league standings and a shot-chart view, plus the network, security, recovery and cost controls around them. It stays up after the course for about $1.50 to $2.50 a month.</p>
+<p class="pj-goal">The goal: one real project, deployed once and extended by every lab, so that each exam pattern you study is something you wired into a system you built, not a demo you threw away.</p>
+<p>You deploy Courtside in Lab 0 and never start over. Each later lab attaches its piece to what is there (a route on the shared API, a subscription on the shared topic), and its panel in the web app lights up.</p>
+<h3>Scope at a glance</h3>
+<div class="table-wrap"><table class="compare">
+<thead><tr><th>Lab</th><th>What it adds to Courtside</th><th>Core time</th></tr></thead>
+<tbody>
+<tr><th>0 · Tip-off build</th><td>The sandbox account, the scores table and shared API, the first public site: the scoreboard lights up</td><td>2 h 30</td></tr>
+<tr><th>1 · Playbook vault</th><td>Team-scoped access with roles and session tags, a cross-account auditor, the Region guard</td><td>2 h 45</td></tr>
+<tr><th>2 · Arena network</th><td>The platform VPC with free gateway endpoints; NAT only for a sitting</td><td>2 h 05–2 h 20</td></tr>
+<tr><th>3 · Stats fleet</th><td>An Auto Scaling fleet behind a load balancer, for one sitting only</td><td>2 h 20</td></tr>
+<tr><th>4 · Three ways</th><td>The stats service on Lambda (kept), its container image, Fargate for a sitting: stats panel</td><td>2 h 15–2 h 30</td></tr>
+<tr><th>5 · Play-by-play</th><td>SNS to SQS fan-out, consumers that move the live scoreboard, a final-whistle workflow: plays panel</td><td>about 2 h</td></tr>
+<tr><th>6 · Film archive</th><td>Versioned archive, replica in a second Region, locked contracts: film panel</td><td>2 h 10</td></tr>
+<tr><th>7 · League database</th><td>Aurora that pauses when idle; the public routes read a standings snapshot and never wake it: standings panel</td><td>2 h 30–2 h 45</td></tr>
+<tr><th>8 · Edge</th><td>CloudFront in front of everything: Courtside's permanent HTTPS address; version 0 retired</td><td>2 h 10–2 h 20</td></tr>
+<tr><th>9 · Scouting vault</th><td>A customer managed key, secret rotation, a web firewall and detectors for a sitting</td><td>2 h 25</td></tr>
+<tr><th>10 · Game day</th><td>Alarms and a dashboard that stay; measured recovery drills</td><td>2 h 20–2 h 35</td></tr>
+<tr><th>11 · Shot-chart lake</th><td>Firehose to Parquet, Glue, Athena; a stored query result behind an API: shots panel</td><td>2 h 20</td></tr>
+<tr><th>12 · Cost audit</th><td>Your real bill, split by always-on and session; planted waste to fix; a Spot simulation</td><td>2 h 30</td></tr>
+<tr><th>13 · Capstone review</th><td>No build: a worksheet over the platform as it runs, and how to keep or take it down</td><td>1 h 35</td></tr>
+<tr><th>Total</th><td>Core parts only, including deploy waits, as timed by the reviewers</td><td><strong>about 32–33 h</strong></td></tr>
+</tbody>
+</table></div>
+<p>Stretch parts come on top. The times are the independent reviewers' honest estimates for a first, careful run, not the authors' 2-hour targets; the <a href="#schedule">schedule</a> says what that means for your weeks. Acronyms are defined in the <a href="#labs">lab cards</a>.</p>
+<h3>Deliberately out of scope</h3>
+<div class="table-wrap"><table class="compare">
+<thead><tr><th>Not built</th><th>Why not</th></tr></thead>
+<tbody>
+<tr><th>Production hardening</th><td>No landing zone, logging account or backup policies: recognition-level for the exam, days to build.</td></tr>
+<tr><th>CI/CD pipelines</th><td>You deploy from your laptop. A pipeline adds a moving part to every lab and no exam decisions.</td></tr>
+<tr><th>A registered domain</th><td>Courtside's address is its <code>cloudfront.net</code> name. A real domain costs money and setup time; it is only a stretch.</td></tr>
+<tr><th>Docker on your laptop</th><td>Your choice. Lab 4 builds its image with CodeBuild.</td></tr>
+<tr><th>A second-Region copy</th><td>Only Lab 6's replica bucket lives in <code>us-east-1</code>. Lab 10 writes the second-Region plan on paper, because a running copy doubles cost.</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section class="wide">
+<h2 id="architecture">Courtside after the last lab</h2>
+<p>Every component, grouped by tier, with the lab that adds it. Green boxes are always on; blue boxes are switched on for a sitting and off at its end; dashed boxes are stretch parts.</p>
+<figure class="diagram pj-scroll">
+<svg viewBox="0 0 964 612" role="img" aria-labelledby="fig-pj-arch-title"><title id="fig-pj-arch-title">Courtside after the last lab, by tier; green boxes stay on, blue boxes are session stacks, dashed boxes are stretch parts</title><text x="14" y="25" class="d-muted">Tier</text><rect x="180" y="10" width="30" height="20" rx="5" class="d-box-allow"/><text x="218" y="25" class="d-muted">always on (platform)</text><rect x="390" y="10" width="30" height="20" rx="5" class="d-box-info"/><text x="428" y="25" class="d-muted">on for a sitting (session)</text><rect x="640" y="10" width="30" height="20" rx="5" class="d-zone"/><text x="678" y="25" class="d-muted">stretch only</text><text x="14" y="68" class="d-title">Identity and</text><text x="14" y="86" class="d-title">guardrails</text><g text-anchor="middle"><rect x="180" y="48" width="148" height="46" rx="7" class="d-box-allow"/><text x="254" y="68">Organization, OU</text><text x="254" y="85" class="d-muted">Lab 0</text><rect x="336" y="48" width="148" height="46" rx="7" class="d-box-allow"/><text x="410" y="68">Region guard SCP</text><text x="410" y="85" class="d-muted">Lab 1</text><rect x="492" y="48" width="148" height="46" rx="7" class="d-box-allow"/><text x="566" y="68">Playbook vault</text><text x="566" y="85" class="d-muted">Lab 1</text><rect x="648" y="48" width="148" height="46" rx="7" class="d-box-allow"/><text x="722" y="68">Parameter Store</text><text x="722" y="85" class="d-muted">every lab</text><rect x="804" y="48" width="148" height="46" rx="7" class="d-zone"/><text x="878" y="68">Cognito sign-in</text><text x="878" y="85" class="d-muted">Lab 5, design only</text></g><path d="M10 105H954" class="d-line" stroke-dasharray="2 4"/><text x="14" y="139" class="d-title">Network</text><g text-anchor="middle"><rect x="180" y="110" width="148" height="46" rx="7" class="d-box-allow"/><text x="254" y="130">Arena VPC</text><text x="254" y="147" class="d-muted">Lab 2</text><rect x="336" y="110" width="148" height="46" rx="7" class="d-box-allow"/><text x="410" y="130">Gateway endpoints</text><text x="410" y="147" class="d-muted">Lab 2</text><rect x="492" y="110" width="148" height="46" rx="7" class="d-box-info"/><text x="566" y="130">NAT gateway</text><text x="566" y="147" class="d-muted">Lab 2</text><rect x="648" y="110" width="148" height="46" rx="7" class="d-box-info"/><text x="722" y="130">Probe instances</text><text x="722" y="147" class="d-muted">Lab 2</text><rect x="804" y="110" width="148" height="46" rx="7" class="d-box-info"/><text x="878" y="130">Private DNS zone</text><text x="878" y="147" class="d-muted">Lab 8</text></g><path d="M10 167H954" class="d-line" stroke-dasharray="2 4"/><text x="14" y="201" class="d-title">Edge and web</text><g text-anchor="middle"><rect x="180" y="172" width="148" height="46" rx="7" class="d-box-allow"/><text x="254" y="192">CloudFront + OAC</text><text x="254" y="209" class="d-muted">Lab 8</text><rect x="336" y="172" width="148" height="46" rx="7" class="d-box-allow"/><text x="410" y="192">Private site bucket</text><text x="410" y="209" class="d-muted">Lab 8</text><rect x="492" y="172" width="148" height="46" rx="7" class="d-box-allow"/><text x="566" y="192">Web app panels</text><text x="566" y="209" class="d-muted">Lab 0 to 11</text><rect x="648" y="172" width="148" height="46" rx="7" class="d-box-info"/><text x="722" y="192">WAF, REST API</text><text x="722" y="209" class="d-muted">Lab 9</text></g><path d="M10 229H954" class="d-line" stroke-dasharray="2 4"/><text x="14" y="254" class="d-title">Compute</text><text x="14" y="272" class="d-title">and API</text><g text-anchor="middle"><rect x="180" y="234" width="148" height="46" rx="7" class="d-box-allow"/><text x="254" y="254">Shared HTTP API</text><text x="254" y="271" class="d-muted">Lab 0</text><rect x="336" y="234" width="148" height="46" rx="7" class="d-box-allow"/><text x="410" y="254">Lambda functions</text><text x="410" y="271" class="d-muted">Lab 0 · 4 · 7</text><rect x="492" y="234" width="148" height="46" rx="7" class="d-box-allow"/><text x="566" y="254">ECR + CodeBuild</text><text x="566" y="271" class="d-muted">Lab 4</text><rect x="648" y="234" width="148" height="46" rx="7" class="d-box-info"/><text x="722" y="254">EC2 fleet + ALB</text><text x="722" y="271" class="d-muted">Lab 3 · 10</text><rect x="804" y="234" width="148" height="46" rx="7" class="d-box-info"/><text x="878" y="254">Fargate + ALB</text><text x="878" y="271" class="d-muted">Lab 4</text></g><path d="M10 291H954" class="d-line" stroke-dasharray="2 4"/><text x="14" y="325" class="d-title">Events</text><g text-anchor="middle"><rect x="180" y="296" width="148" height="46" rx="7" class="d-box-allow"/><text x="254" y="316">SNS topic</text><text x="254" y="333" class="d-muted">Lab 5</text><rect x="336" y="296" width="148" height="46" rx="7" class="d-box-allow"/><text x="410" y="316">SQS queues, DLQ</text><text x="410" y="333" class="d-muted">Lab 5</text><rect x="492" y="296" width="148" height="46" rx="7" class="d-box-allow"/><text x="566" y="316">EventBridge, Step Fn.</text><text x="566" y="333" class="d-muted">Lab 5</text><rect x="648" y="296" width="148" height="46" rx="7" class="d-box-allow"/><text x="722" y="316">Film indexer</text><text x="722" y="333" class="d-muted">Lab 6</text><rect x="804" y="296" width="148" height="46" rx="7" class="d-zone"/><text x="878" y="316">FIFO variant</text><text x="878" y="333" class="d-muted">Lab 5 stretch</text></g><path d="M10 353H954" class="d-line" stroke-dasharray="2 4"/><text x="14" y="387" class="d-title">Data</text><g text-anchor="middle"><rect x="180" y="358" width="148" height="46" rx="7" class="d-box-allow"/><text x="254" y="378">DynamoDB tables</text><text x="254" y="395" class="d-muted">Lab 0 · 5 · 7</text><rect x="336" y="358" width="148" height="46" rx="7" class="d-box-allow"/><text x="410" y="378">Aurora, pauses</text><text x="410" y="395" class="d-muted">Lab 7</text><rect x="492" y="358" width="148" height="46" rx="7" class="d-box-info"/><text x="566" y="378">Reader + RDS Proxy</text><text x="566" y="395" class="d-muted">Lab 7</text><rect x="648" y="358" width="148" height="46" rx="7" class="d-box-allow"/><text x="722" y="378">Film archive, replica</text><text x="722" y="395" class="d-muted">Lab 6</text><rect x="804" y="358" width="148" height="46" rx="7" class="d-zone"/><text x="878" y="378">ElastiCache Valkey</text><text x="878" y="395" class="d-muted">Lab 7 stretch</text></g><path d="M10 415H954" class="d-line" stroke-dasharray="2 4"/><text x="14" y="440" class="d-title">Protection</text><text x="14" y="458" class="d-title">and recovery</text><g text-anchor="middle"><rect x="180" y="420" width="148" height="46" rx="7" class="d-box-allow"/><text x="254" y="440">KMS customer key</text><text x="254" y="457" class="d-muted">Lab 9</text><rect x="336" y="420" width="148" height="46" rx="7" class="d-box-allow"/><text x="410" y="440">Secrets Manager</text><text x="410" y="457" class="d-muted">Lab 7 · 9</text><rect x="492" y="420" width="148" height="46" rx="7" class="d-box-allow"/><text x="566" y="440">Object Lock</text><text x="566" y="457" class="d-muted">Lab 6</text><rect x="648" y="420" width="148" height="46" rx="7" class="d-box-info"/><text x="722" y="440">Config, GuardDuty</text><text x="722" y="457" class="d-muted">Lab 9</text><rect x="804" y="420" width="148" height="46" rx="7" class="d-box-allow"/><text x="878" y="440">Alarms, dashboard</text><text x="878" y="457" class="d-muted">Lab 10</text></g><path d="M10 477H954" class="d-line" stroke-dasharray="2 4"/><text x="14" y="511" class="d-title">Analytics</text><g text-anchor="middle"><rect x="180" y="482" width="148" height="46" rx="7" class="d-box-allow"/><text x="254" y="502">Firehose, Parquet</text><text x="254" y="519" class="d-muted">Lab 11</text><rect x="336" y="482" width="148" height="46" rx="7" class="d-box-allow"/><text x="410" y="502">Lake bucket</text><text x="410" y="519" class="d-muted">Lab 11</text><rect x="492" y="482" width="148" height="46" rx="7" class="d-box-allow"/><text x="566" y="502">Glue catalog</text><text x="566" y="519" class="d-muted">Lab 11</text><rect x="648" y="482" width="148" height="46" rx="7" class="d-box-allow"/><text x="722" y="502">Athena, zones API</text><text x="722" y="519" class="d-muted">Lab 11</text><rect x="804" y="482" width="148" height="46" rx="7" class="d-zone"/><text x="878" y="502">Lake Formation</text><text x="878" y="519" class="d-muted">Lab 11 stretch</text></g><path d="M10 539H954" class="d-line" stroke-dasharray="2 4"/><text x="14" y="573" class="d-title">Cost</text><g text-anchor="middle"><rect x="180" y="544" width="148" height="46" rx="7" class="d-box-allow"/><text x="254" y="564">Budgets</text><text x="254" y="581" class="d-muted">Lab 0 · 12</text><rect x="336" y="544" width="148" height="46" rx="7" class="d-box-allow"/><text x="410" y="564">Cost allocation tags</text><text x="410" y="581" class="d-muted">Lab 2 · 12</text><rect x="492" y="544" width="148" height="46" rx="7" class="d-box-allow"/><text x="566" y="564">Cost Explorer</text><text x="566" y="581" class="d-muted">Lab 12</text><rect x="648" y="544" width="148" height="46" rx="7" class="d-box-info"/><text x="722" y="564">Spot season</text><text x="722" y="581" class="d-muted">Lab 12</text><rect x="804" y="544" width="148" height="46" rx="7" class="d-box-info"/><text x="878" y="564">Planted waste</text><text x="878" y="581" class="d-muted">Lab 12</text></g></svg>
+<figcaption>Most of the platform is green: things that cost nothing or cents while nobody uses them. Everything blue bills by the hour, which is exactly why it is blue.</figcaption>
+</figure>
+<p>Abbreviations: SCP, service control policy; OU, organizational unit; VPC, virtual private cloud; NAT, network address translation; OAC, origin access control; WAF, web application firewall; ALB, Application Load Balancer; ECR, Elastic Container Registry; DLQ, dead-letter queue; KMS, Key Management Service.</p>
+</section>
+
+<section>
+<h2 id="always-on">What is always on, and what is on for a sitting</h2>
+<p>A platform that stays up for months must not bill by the hour, so every stack is one of two kinds, decided by how AWS bills its contents.</p>
+<div class="table-wrap"><table class="compare">
+<thead><tr><th></th><th>Platform stacks</th><th>Session stacks</th></tr></thead>
+<tbody>
+<tr><th>Name</th><td><code>Courtside-&lt;Name&gt;</code></td><td><code>Session-&lt;Name&gt;</code></td></tr>
+<tr><th>Lifetime</th><td>Deployed by one lab, then left running for good</td><td>Deployed at the start of a sitting, destroyed at its end</td></tr>
+<tr><th>Holds</th><td>Only what costs nothing or cents while idle: Lambda, API Gateway, DynamoDB on-demand, S3, SNS, SQS, Step Functions, EventBridge, Firehose, Glue, Athena, CloudFront, ECR, a VPC with gateway endpoints, Aurora that pauses, a few alarms</td><td>Whatever bills for existing: NAT gateway, load balancer, instances, Fargate tasks, RDS Proxy, extra database instances, ElastiCache, interface endpoints, WAF, hosted zones, health checks</td></tr>
+<tr><th>Tag</th><td><code>billing=always-on</code></td><td><code>billing=session</code></td></tr>
+</tbody>
+</table></div>
+<figure class="diagram pj-scroll-sm">
+<svg viewBox="0 0 720 350" role="img" aria-labelledby="fig-pj-dep-title"><title id="fig-pj-dep-title">Session stacks read from and attach to platform stacks; platform stacks never depend on session stacks</title>
+<defs>
+<marker id="pj-dep-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead-allow"/></marker>
+<marker id="pj-dep-never" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead-deny"/></marker>
+</defs>
+<rect x="20" y="14" width="320" height="280" rx="10" class="d-zone"/>
+<text x="36" y="38" class="d-title">Platform: always on</text>
+<rect x="380" y="14" width="320" height="280" rx="10" class="d-zone"/>
+<text x="396" y="38" class="d-title">Session: on for a sitting</text>
+<g text-anchor="middle">
+<rect x="40" y="56" width="280" height="38" rx="7" class="d-box-allow"/><text x="180" y="80" class="d-mono">Courtside-Network</text>
+<rect x="40" y="104" width="280" height="38" rx="7" class="d-box-allow"/><text x="180" y="128" class="d-mono">Courtside-Scores (shared API)</text>
+<rect x="40" y="152" width="280" height="38" rx="7" class="d-box-allow"/><text x="180" y="176" class="d-mono">Courtside-League (Aurora)</text>
+<rect x="40" y="200" width="280" height="38" rx="7" class="d-box"/><text x="180" y="224" class="d-mono">Parameter Store /courtside/…</text>
+<rect x="400" y="56" width="280" height="38" rx="7" class="d-box-info"/><text x="540" y="80" class="d-mono">Session-Nat</text>
+<rect x="400" y="104" width="280" height="38" rx="7" class="d-box-info"/><text x="540" y="128" class="d-mono">Session-Fleet</text>
+<rect x="400" y="152" width="280" height="38" rx="7" class="d-box-info"/><text x="540" y="176" class="d-mono">Session-Proxy</text>
+<rect x="400" y="200" width="280" height="38" rx="7" class="d-box-info"/><text x="540" y="224" class="d-mono">Session-Waf</text>
+<text x="360" y="68" class="d-allow">reads</text>
+<text x="360" y="284" class="d-deny">never</text>
+<text x="180" y="318" class="d-muted">cents while idle, stays for good</text>
+<text x="540" y="318" class="d-muted">bills by the hour, off at wrap-up</text>
+<text x="180" y="338" class="d-mono">billing=always-on</text>
+<text x="540" y="338" class="d-mono">billing=session</text>
+</g>
+<path d="M400 75H324" class="d-line-allow" marker-end="url(#pj-dep-arrow)"/>
+<path d="M400 123H324" class="d-line-allow" marker-end="url(#pj-dep-arrow)"/>
+<path d="M400 171H324" class="d-line-allow" marker-end="url(#pj-dep-arrow)"/>
+<path d="M400 219H324" class="d-line-allow" marker-end="url(#pj-dep-arrow)"/>
+<path d="M322 262H396" class="d-line-deny" stroke-dasharray="5 4" marker-end="url(#pj-dep-never)"/>
+<path d="M352 254L368 270M368 254L352 270" class="d-line-deny"/>
+</svg>
+<figcaption>Arrows point one way only. Destroying any blue stack can never break a green one, and can never be blocked by one.</figcaption>
+</figure>
+<div class="callout rule"><span class="label">Rule to keep</span><p>Session reads platform; platform never depends on session. So the platform works with every session stack gone, and <code>python tools/courtside.py off</code> can always switch them all off.</p></div>
+<h3>Every stack, as built</h3>
+<p>This is the list the tools read (<code>(cd infra &amp;&amp; npx tsx scripts/manifest.ts)</code>). Every stack is in <code>us-west-2</code> except <code>Courtside-FilmReplica</code>, which is in <code>us-east-1</code>. Stretch-only stacks are marked.</p>
+<div class="table-wrap"><table class="compare">
+<thead><tr><th>Lab</th><th>Platform stacks (stay)</th><th>Session stacks (off at the wrap-up)</th></tr></thead>
+<tbody>
+<tr><th>0</th><td><code>Courtside-Scores</code>, <code>Courtside-SiteV0</code> (retired in Lab 8)</td><td>None</td></tr>
+<tr><th>1</th><td><code>Courtside-Vault</code></td><td>None</td></tr>
+<tr><th>2</th><td><code>Courtside-Network</code></td><td><code>Session-Nat</code>, <code>Session-Probes</code></td></tr>
+<tr><th>3</th><td>None</td><td><code>Session-Fleet</code></td></tr>
+<tr><th>4</th><td><code>Courtside-Stats</code>, <code>Courtside-Image</code></td><td><code>Session-Fargate</code>; <code>Session-NoWayOut</code> (stretch)</td></tr>
+<tr><th>5</th><td><code>Courtside-PlayByPlay</code></td><td>None</td></tr>
+<tr><th>6</th><td><code>Courtside-Film</code>, <code>Courtside-FilmReplica</code> (<code>us-east-1</code>)</td><td>None</td></tr>
+<tr><th>7</th><td><code>Courtside-League</code></td><td><code>Session-Proxy</code>; <code>Session-Cache</code> (stretch)</td></tr>
+<tr><th>8</th><td><code>Courtside-Edge</code></td><td><code>Session-Dns</code></td></tr>
+<tr><th>9</th><td><code>Courtside-Scouting</code></td><td><code>Session-Waf</code>, <code>Session-Detectors</code></td></tr>
+<tr><th>10</th><td><code>Courtside-Ops</code></td><td><code>Session-GameDay</code></td></tr>
+<tr><th>11</th><td><code>Courtside-Lake</code></td><td><code>Session-Stream</code> (stretch)</td></tr>
+<tr><th>12</th><td>None</td><td><code>Session-Waste</code>, <code>Session-Spot</code></td></tr>
+</tbody>
+</table></div>
+<p>After Lab 12, fourteen platform stacks stay (fifteen deployed, minus the retired version-0 site).</p>
+<h3>The site lights up, lab by lab</h3>
+<p>All panel files ship with the first site deploy in Lab 0. A panel probes its route on the shared API; until the route exists it says "Not built yet: Lab N adds this". So a lab never republishes the web app: deploying its route is what lights its panel.</p>
+<figure class="diagram pj-scroll-sm">
+<svg viewBox="0 0 720 392" role="img" aria-labelledby="fig-pj-site-title"><title id="fig-pj-site-title">The Courtside web app with six panels, each added by a lab through an API route, and a strip of what each lab changes that you can see</title>
+<rect x="20" y="14" width="680" height="214" rx="10" class="d-box"/>
+<text x="40" y="38" class="d-mono">https://&lt;id&gt;.cloudfront.net</text>
+<text x="680" y="38" text-anchor="end" class="d-muted">address from Lab 8</text>
+<g text-anchor="middle">
+<rect x="40" y="54" width="200" height="72" rx="8" class="d-box-allow"/><text x="140" y="84" class="d-title">Scoreboard</text><text x="140" y="104" class="d-muted">Lab 0 · /api/scores</text>
+<rect x="260" y="54" width="200" height="72" rx="8" class="d-box-allow"/><text x="360" y="84" class="d-title">Stats</text><text x="360" y="104" class="d-muted">Lab 4 · /api/stats</text>
+<rect x="480" y="54" width="200" height="72" rx="8" class="d-box-allow"/><text x="580" y="84" class="d-title">Play-by-play</text><text x="580" y="104" class="d-muted">Lab 5 · /api/plays</text>
+<rect x="40" y="138" width="200" height="72" rx="8" class="d-box-allow"/><text x="140" y="168" class="d-title">Film</text><text x="140" y="188" class="d-muted">Lab 6 · /api/film</text>
+<rect x="260" y="138" width="200" height="72" rx="8" class="d-box-allow"/><text x="360" y="168" class="d-title">Standings</text><text x="360" y="188" class="d-muted">Lab 7 · /api/standings</text>
+<rect x="480" y="138" width="200" height="72" rx="8" class="d-box-allow"/><text x="580" y="168" class="d-title">Shot zones</text><text x="580" y="188" class="d-muted">Lab 11 · /api/shots/zones</text>
+<rect x="20" y="258" width="92" height="54" rx="7" class="d-box-allow"/><text x="66" y="280" class="d-title">Lab 0</text><text x="66" y="299" class="d-muted">scoreboard</text>
+<rect x="118" y="258" width="92" height="54" rx="7" class="d-box"/><text x="164" y="280" class="d-title">Lab 1</text><text x="164" y="299" class="d-muted">no panel</text>
+<rect x="216" y="258" width="92" height="54" rx="7" class="d-box"/><text x="262" y="280" class="d-title">Lab 2</text><text x="262" y="299" class="d-muted">no panel</text>
+<rect x="314" y="258" width="92" height="54" rx="7" class="d-box-info"/><text x="360" y="280" class="d-title">Lab 3</text><text x="360" y="299" class="d-muted">sitting only</text>
+<rect x="412" y="258" width="92" height="54" rx="7" class="d-box-allow"/><text x="458" y="280" class="d-title">Lab 4</text><text x="458" y="299" class="d-muted">stats</text>
+<rect x="510" y="258" width="92" height="54" rx="7" class="d-box-allow"/><text x="556" y="280" class="d-title">Lab 5</text><text x="556" y="299" class="d-muted">live plays</text>
+<rect x="608" y="258" width="92" height="54" rx="7" class="d-box-allow"/><text x="654" y="280" class="d-title">Lab 6</text><text x="654" y="299" class="d-muted">film</text>
+<rect x="20" y="322" width="92" height="54" rx="7" class="d-box-allow"/><text x="66" y="344" class="d-title">Lab 7</text><text x="66" y="363" class="d-muted">standings</text>
+<rect x="118" y="322" width="92" height="54" rx="7" class="d-box-accent"/><text x="164" y="344" class="d-title">Lab 8</text><text x="164" y="363" class="d-muted">new address</text>
+<rect x="216" y="322" width="92" height="54" rx="7" class="d-box"/><text x="262" y="344" class="d-title">Lab 9</text><text x="262" y="363" class="d-muted">no panel</text>
+<rect x="314" y="322" width="92" height="54" rx="7" class="d-box"/><text x="360" y="344" class="d-title">Lab 10</text><text x="360" y="363" class="d-muted">alarms</text>
+<rect x="412" y="322" width="92" height="54" rx="7" class="d-box-allow"/><text x="458" y="344" class="d-title">Lab 11</text><text x="458" y="363" class="d-muted">shot zones</text>
+<rect x="510" y="322" width="92" height="54" rx="7" class="d-box"/><text x="556" y="344" class="d-title">Lab 12</text><text x="556" y="363" class="d-muted">your bill</text>
+<rect x="608" y="322" width="92" height="54" rx="7" class="d-box"/><text x="654" y="344" class="d-title">Lab 13</text><text x="654" y="363" class="d-muted">review</text>
+</g>
+<text x="20" y="248" class="d-muted">What each lab changes that you can see</text>
+</svg>
+<figcaption>Six labs light a panel, Lab 8 gives the site its permanent HTTPS address, and the rest work behind the panels: access, network, keys, alarms, cost.</figcaption>
+</figure>
+<div class="check-yourself">
+<h3>Check yourself</h3>
+<details class="reveal"><summary>You finish Lab 7 at 10 pm. What should still be running overnight, and what should not?</summary>
+<div class="reveal-body"><p>Everything named <code>Courtside-…</code> stays: the API, tables, the Aurora cluster (which pauses itself), the site. <code>Session-Proxy</code> must be gone, because the reader instance and RDS Proxy bill by the hour. The wrap-up switches it off and <code>courtside.py status</code> confirms it.</p></div></details>
+</div>
+</section>
+
+<section class="wide">
+<h2 id="labs">Lab by lab</h2>
+<p>Platform stacks stay; session stacks are switched off at the wrap-up. Times are the reviewers' honest core-path estimates. Exam task numbers follow the SAA-C03 exam guide; the first digit is the domain (1 secure, 2 resilient, 3 high-performing, 4 cost-optimized).</p>
+<div class="pj-labs">
+<article class="pj-lab" id="lab-00">
+<h3><span class="pj-num">Lab 0</span><a href="lab.html">The tip-off build</a></h3>
+<ul class="chips"><li class="chip">2 h 30 core</li><li class="chip accent">All domains</li></ul>
+<dl>
+<dt>Platform</dt><dd><code>Courtside-Scores</code> (scores table, a Python function, the shared HTTP API with throttling), <code>Courtside-SiteV0</code> (a public S3 website serving the web app)</dd>
+<dt>Session</dt><dd>None</dd>
+<dt>You see</dt><dd>Courtside for the first time: the scoreboard is lit, every other panel names the lab that adds it.</dd>
+<dt>Core parts</dt><dd>Toolchain and <code>courtside.py doctor</code>; the sandbox account, OU, your access to it (a role and an entitlement) and the <code>sandbox</code> profile, CDK (Cloud Development Kit) bootstrap in both Regions, <code>courtside.py init</code>, quota requests; deploy and seed the scores; deploy the site.</dd>
+<dt>Break and fix</dt><dd>The function's table permission (you edit <code>infra/policies/lab00/</code>); Block Public Access versus the bucket policy.</dd>
+<dt>Stretch</dt><dd>The CORS (cross-origin resource sharing) break; writing a score through the IAM-authorized route.</dd>
+</dl>
+</article>
+<article class="pj-lab" id="lab-01">
+<h3><span class="pj-num">Lab 1</span><a href="../01-iam/lab.html">The playbook vault</a></h3>
+<ul class="chips"><li class="chip">2 h 45 core</li><li class="chip accent">Task 1.1</li></ul>
+<dl>
+<dt>Platform</dt><dd><code>Courtside-Vault</code>; the SCPs live in <code>org/lab01/</code> and are applied from the management account.</dd>
+<dt>Session</dt><dd>None</dd>
+<dt>You see</dt><dd>No panel: a vault where each team reads only its own playbooks, an auditor from outside, and a Region guard around the account.</dd>
+<dt>Core parts</dt><dd>Pre-flight (setup is in Lab 0); team-scoped access with IAM roles, STS (Security Token Service) and session tags; office and auditor (explicit deny, cross-account); the Region guard SCP; heist levels 1 to 3; wrap-up.</dd>
+<dt>Break and fix</dt><dd>Heist levels 1 to 3 (the wide-open wildcard, the side door, the borrowed jersey), judged by <code>tools/referee.py</code>.</dd>
+<dt>Stretch</dt><dd>The presigned shortcut; heist levels 4 to 6.</dd>
+</dl>
+</article>
+<article class="pj-lab" id="lab-02">
+<h3><span class="pj-num">Lab 2</span><a href="../02-vpc/lab.html">The arena network</a></h3>
+<ul class="chips"><li class="chip">2 h 05–2 h 20 core</li><li class="chip accent">Tasks 1.2, 3.4, 4.4</li></ul>
+<dl>
+<dt>Platform</dt><dd><code>Courtside-Network</code>: two Availability Zones (AZs), public and private subnets, S3 and DynamoDB gateway endpoints, <strong>no NAT gateway</strong></dd>
+<dt>Session</dt><dd><code>Session-Nat</code> (reused by later labs that need outbound access), <code>Session-Probes</code> (two <code>t4g.nano</code> instances)</dd>
+<dt>You see</dt><dd>No panel: the network later labs plug into. Part 0 turns on the <code>project</code>, <code>lab</code> and <code>billing</code> cost allocation tags.</dd>
+<dt>Core parts</dt><dd>A VPC by hand with the CLI, then deleted; deploy the platform VPC and compare; Session Manager into the private instance, outbound through NAT; security group references and a network ACL; a gateway endpoint policy you write, then NAT off and S3 still reachable.</dd>
+<dt>Break and fix</dt><dd>The stateless return path; the wrong endpoint policy.</dd>
+<dt>Stretch</dt><dd>Flow logs to find the REJECT; Reachability Analyzer; the missing route.</dd>
+</dl>
+</article>
+<article class="pj-lab" id="lab-03">
+<h3><span class="pj-num">Lab 3</span><a href="../03-ec2/lab.html">The stats API on an Auto Scaling group</a></h3>
+<ul class="chips"><li class="chip">2 h 20 core</li><li class="chip accent">Tasks 2.1, 2.2, 3.2, 4.2</li></ul>
+<dl>
+<dt>Platform</dt><dd>None: this lab adds capacity for a sitting, not a permanent piece.</dd>
+<dt>Session</dt><dd><code>Session-Fleet</code> (launch template, ALB, Auto Scaling group of <code>t4g.micro</code> across two AZs, min 2, max 4, target tracking on CPU, and its own Systems Manager interface endpoints in one AZ instead of a NAT gateway)</dd>
+<dt>You see</dt><dd>The load balancer serves the same scores the site shows, from the platform table.</dd>
+<dt>Core parts</dt><dd>Deploy; target health and IMDSv2 (instance metadata service version 2); load until it scales out, and why scale-in is slower; terminate an instance and watch it return; why a fleet is the wrong thing to keep for this traffic.</dd>
+<dt>Break and fix</dt><dd>The zombie instance (EC2 versus ELB health checks); the wrong security group.</dd>
+<dt>Stretch</dt><dd>Spot mixed instances; instance refresh; the flapping fleet.</dd>
+</dl>
+</article>
+<article class="pj-lab" id="lab-04">
+<h3><span class="pj-num">Lab 4</span><a href="../04-containers-lambda/lab.html">One stats API, three ways</a></h3>
+<ul class="chips"><li class="chip">2 h 15–2 h 30 core</li><li class="chip accent">Tasks 2.1, 3.2, 4.2</li></ul>
+<dl>
+<dt>Platform</dt><dd><code>Courtside-Stats</code> (the stats service on Lambda with a <code>live</code> alias, on <code>/api/stats…</code> and <code>/api/whoami</code>), <code>Courtside-Image</code> (ECR repository and a CodeBuild project)</dd>
+<dt>Session</dt><dd><code>Session-Fargate</code> (ECS cluster, two ARM tasks of 0.5 vCPU and 1 GB behind an ALB in public subnets, no NAT); <code>Session-NoWayOut</code> (stretch: a function in a VPC with no way out)</dd>
+<dt>You see</dt><dd>The stats panel lights up.</dd>
+<dt>Core parts</dt><dd>Deploy the Lambda version, read cold starts from the logs; start the image build; Fargate with separate task and execution roles; load both and compare with your Lab 3 notes; why the Lambda version is the one Courtside keeps.</dd>
+<dt>Break and fix</dt><dd>The missing pull permission on the execution role; throttling at the concurrency limit.</dd>
+<dt>Stretch</dt><dd>Provisioned concurrency; a function in the VPC with no way out; <code>Session-Fleet</code> on for a live three-way run.</dd>
+</dl>
+</article>
+<article class="pj-lab" id="lab-05">
+<h3><span class="pj-num">Lab 5</span><a href="../05-events/lab.html">The play-by-play pipeline</a></h3>
+<ul class="chips"><li class="chip">about 2 h core</li><li class="chip accent">Tasks 1.2, 2.1, 3.2</li></ul>
+<dl>
+<dt>Platform</dt><dd><code>Courtside-PlayByPlay</code>: SNS (Simple Notification Service) topic, three SQS (Simple Queue Service) queues with a filter policy, a consumer per queue, a plays table, <code>/api/plays/{game_id}</code>, an EventBridge rule and a Step Functions workflow</dd>
+<dt>Session</dt><dd>None</dd>
+<dt>You see</dt><dd>Play a simulated game with <code>tools/lab05.py play</code>: the scoreboard moves and the plays panel fills, live.</dd>
+<dt>Core parts</dt><dd>Deploy; play a game; a visibility timeout shorter than processing, and why the conditional write saves you; the league office approves the final result (task token).</dd>
+<dt>Break and fix</dt><dd>The silent topic (you write the queue policy); the poison play (dead-letter queue, alarm, redrive).</dd>
+<dt>Stretch</dt><dd>A FIFO queue by CLI; sign-in for the scorer with Cognito and a JWT (JSON Web Token) authorizer, as a design exercise only (not built).</dd>
+</dl>
+</article>
+<article class="pj-lab" id="lab-06">
+<h3><span class="pj-num">Lab 6</span><a href="../06-storage/lab.html">The game-film archive</a></h3>
+<ul class="chips"><li class="chip">2 h 10 core</li><li class="chip accent">Tasks 1.3, 3.1, 4.1</li><li class="chip info">Two Regions</li></ul>
+<dl>
+<dt>Platform</dt><dd><code>Courtside-Film</code> (versioned archive with SSE-S3, an Object Lock contracts bucket, an upload indexer, <code>/api/film</code>), <code>Courtside-FilmReplica</code> (<code>us-east-1</code>)</dd>
+<dt>Session</dt><dd>None</dd>
+<dt>You see</dt><dd>Upload films with <code>tools/lab06.py upload</code>; the film panel lists them.</dd>
+<dt>Core parts</dt><dd>You write the lifecycle configuration; delete a film and bring it back; cross-Region replication; Object Lock in governance mode, the bypass permission, a legal hold.</dd>
+<dt>Break and fix</dt><dd>Replication that copies nothing; the administrator who cannot delete.</dd>
+<dt>Stretch</dt><dd>Storage classes by hand; the silent indexer; presigned URLs; Batch Replication.</dd>
+</dl>
+</article>
+<article class="pj-lab" id="lab-07">
+<h3><span class="pj-num">Lab 7</span><a href="../07-databases/lab.html">League database and standings</a></h3>
+<ul class="chips"><li class="chip">2 h 30–2 h 45 core</li><li class="chip accent">Tasks 2.2, 3.3, 4.3</li></ul>
+<dl>
+<dt>Platform</dt><dd><code>Courtside-League</code>: Aurora PostgreSQL Serverless v2 (16.8) with minimum capacity zero so it pauses after five idle minutes, the Data API, the password kept by RDS in Secrets Manager; a standings snapshot table in DynamoDB and a function on <code>/api/standings</code> and <code>/api/teams/{team}</code> that reads only that snapshot, so no public request can wake the database; a DynamoDB games table for the index exercise</dd>
+<dt>Session</dt><dd><code>Session-Proxy</code> (a reader instance, RDS Proxy, a probe function in the VPC, a Secrets Manager interface endpoint); <code>Session-Cache</code> (stretch)</dd>
+<dt>You see</dt><dd>The standings panel lights up from the snapshot that <code>tools/lab07.py sync</code> computes in Aurora. Reloading the site never wakes the paused database; your own first call after a pause waits for it to resume, and you learn why that is the right trade here.</dd>
+<dt>Core parts</dt><dd>Start the database deploy and work on DynamoDB meanwhile; load the finished games into Aurora through the Data API and publish the standings snapshot (<code>sync</code>); watch the database pause and wake; cluster versus reader endpoint; confirm the cluster can pause again.</dd>
+<dt>Break and fix</dt><dd>The missing index (a Scan you fix with a GSI, global secondary index, and why an LSI cannot be added later); forced failover under load, through the proxy and direct.</dd>
+<dt>Stretch</dt><dd><code>Session-Cache</code> (ElastiCache Serverless for Valkey); the connection storm; point-in-time recovery.</dd>
+</dl>
+</article>
+<article class="pj-lab" id="lab-08">
+<h3><span class="pj-num">Lab 8</span><a href="../08-edge/lab.html">Courtside at the edge</a></h3>
+<ul class="chips"><li class="chip">2 h 10–2 h 20 core</li><li class="chip accent">Tasks 2.2, 3.4, 4.4</li></ul>
+<dl>
+<dt>Platform</dt><dd><code>Courtside-Edge</code>: a private site bucket, CloudFront with origin access control, a second origin for <code>/api/*</code> with a 5-second cache policy, a CloudFront Function that strips tracking parameters. Retires <code>Courtside-SiteV0</code>.</dd>
+<dt>Session</dt><dd><code>Session-Dns</code> (private hosted zone, weighted and failover records, a health check, a probe function)</dd>
+<dt>You see</dt><dd>Courtside's permanent HTTPS address, and the old public address dying when version 0 is retired.</dd>
+<dt>Core parts</dt><dd>You write the bucket policy and try to bypass CloudFront; open the new address and retire version 0; weighted, then failover records, watched with <code>tools/lab08.py resolve</code>.</dd>
+<dt>Break and fix</dt><dd>AccessDenied until the bucket policy is right; stale scores (short-TTL cache policy versus invalidation).</dd>
+<dt>Stretch</dt><dd>The cache-key explosion (remove the CloudFront Function, measure, put it back); a real domain (reading only).</dd>
+</dl>
+</article>
+<article class="pj-lab" id="lab-09">
+<h3><span class="pj-num">Lab 9</span><a href="../09-data-protection/lab.html">Lock down the scouting vault</a></h3>
+<ul class="chips"><li class="chip">2 h 25 core</li><li class="chip accent">Tasks 1.2, 1.3</li></ul>
+<dl>
+<dt>Platform</dt><dd><code>Courtside-Scouting</code>: a customer managed KMS key with rotation, a bucket with SSE-KMS, a bucket key and a deny on insecure transport</dd>
+<dt>Session</dt><dd><code>Session-Waf</code> (a small REST API with a WAF web ACL; WAF does not attach to HTTP APIs), <code>Session-Detectors</code> (a Config recorder limited to EBS volumes, its delivery bucket, a managed and a custom rule)</dd>
+<dt>You see</dt><dd>The standings panel keeps working while the database password rotates underneath it.</dd>
+<dt>Core parts</dt><dd>Deploy the key and bucket; rotate the Lab 7 secret and watch version stages; compare with Parameter Store; GuardDuty sample findings; a Config rule flags an unencrypted volume.</dd>
+<dt>Break and fix</dt><dd>A cross-account read the bucket policy allows and the key policy does not (you write the key statement); the noisy client, stopped by a rate-based rule you write and trip with <code>tools/lab09.py burst</code>.</dd>
+<dt>Stretch</dt><dd>Re-encrypt the film archive with the key; Decrypt events in CloudTrail; Security Hub (reading); which WAF rule matched (sampled requests).</dd>
+</dl>
+</article>
+<article class="pj-lab" id="lab-10">
+<h3><span class="pj-num">Lab 10</span><a href="../10-resilience/lab.html">Game day</a></h3>
+<ul class="chips"><li class="chip">2 h 20–2 h 35 core</li><li class="chip accent">Task 2.2</li></ul>
+<dl>
+<dt>Platform</dt><dd><code>Courtside-Ops</code>: three alarms (API 5xx errors, Lambda function errors, the age of the oldest message on Lab 5's scoreboard queue) and one dashboard that also shows Lab 5's two alarms, inside the free allowance</dd>
+<dt>Session</dt><dd><code>Session-GameDay</code> (Lab 3's fleet construct, min 2, max 3, writing drill items to the platform scores table, with its own Systems Manager endpoints)</dd>
+<dt>You see</dt><dd>Alarms and a dashboard that watch the real platform from now on.</dd>
+<dt>Core parts</dt><dd>Write RTO (recovery time objective) and RPO (recovery point objective) first; <code>tools/lab10.py drill</code>; lose an AZ; a bad write to the real scores table, point-in-time recovery into a copy, repair; trace an AZ loss through every always-on piece; a pilot-light plan for <code>us-east-1</code>.</dd>
+<dt>Break and fix</dt><dd>Single-AZ by accident, plus the two drills.</dd>
+<dt>Stretch</dt><dd>The lying health check; a client with no retries; zonal shift; a composite alarm (billed hourly); an Aurora failover with <code>Session-Proxy</code>.</dd>
+</dl>
+</article>
+<article class="pj-lab" id="lab-11">
+<h3><span class="pj-num">Lab 11</span><a href="../11-analytics/lab.html">The shot-chart data lake</a></h3>
+<ul class="chips"><li class="chip">2 h 20 core</li><li class="chip accent">Task 3.5</li></ul>
+<dl>
+<dt>Platform</dt><dd><code>Courtside-Lake</code>: lake bucket, Glue databases and tables (partition projection on <code>shots</code>), a Firehose stream to Parquet partitioned by game date, fed from the play-by-play topic, an Athena workgroup with a scan limit, and <code>/api/shots/zones</code>, which reads a stored result and never runs a query</dd>
+<dt>Session</dt><dd><code>Session-Stream</code> (stretch: a Kinesis data stream in front of Firehose)</dd>
+<dt>You see</dt><dd>The shot-zones panel lights up once <code>tools/lab11.py publish</code> runs the zone query in Athena with your credentials and stores the answer.</dd>
+<dt>Core parts</dt><dd>Replay games and bulk-load a season with <code>tools/lab11.py shoot</code>; crawl both prefixes; JSON, Parquet, Parquet with a date filter, recording data scanned.</dd>
+<dt>Break and fix</dt><dd>The missing partitions; the Firehose role without Glue access.</dd>
+<dt>Stretch</dt><dd>Lake Formation column permissions; schema drift; Kinesis Data Streams in front.</dd>
+</dl>
+</article>
+<article class="pj-lab" id="lab-12">
+<h3><span class="pj-num">Lab 12</span><a href="../12-cost/lab.html">Cost audit and the Spot season simulation</a></h3>
+<ul class="chips"><li class="chip">2 h 30 core</li><li class="chip accent">Tasks 4.1–4.4</li></ul>
+<dl>
+<dt>Platform</dt><dd>None</dd>
+<dt>Session</dt><dd><code>Session-Waste</code> (a subnet of its own whose route table never got the S3 gateway endpoint, so a worker's S3 traffic goes through a NAT gateway; an idle internal ALB; an oversized <code>t4g.large</code>), <code>Session-Spot</code> (a mixed-instances group, one On-Demand plus Spot across six Graviton types, and a checkpointing worker)</dd>
+<dt>You see</dt><dd>Your real bill, split by the <code>billing</code> tag into always-on and session spending.</dd>
+<dt>Core parts</dt><dd>Cost Explorer by service, <code>lab</code> and <code>billing</code> tags; a sandbox budget; run the Spot season, interrupt it, watch it resume; what Courtside costs per month to keep, line by line.</dd>
+<dt>Break and fix</dt><dd>The three planted wastes, each found from CloudWatch metrics and fixed the cheapest way that meets its requirement.</dd>
+<dt>Stretch</dt><dd>Budget actions; Savings Plans; Cost Anomaly Detection; Compute Optimizer.</dd>
+</dl>
+</article>
+<article class="pj-lab" id="lab-13">
+<h3><span class="pj-num">Lab 13</span><a href="../13-exam/lab.html">Capstone review</a></h3>
+<ul class="chips"><li class="chip">1 h 35</li><li class="chip accent">All domains</li></ul>
+<dl>
+<dt>Platform</dt><dd>None; no stack. About 95 minutes.</dd>
+<dt>Core parts</dt><dd>For each component of the running platform: what it is, why this over the alternative, how it fails, with model answers and a saved self-rating; "change one constraint", "lose an AZ", "halve the budget"; what stays after the exam, what it costs, and how to take it all down in order.</dd>
+</dl>
+</article>
+</div>
+</section>
+
+<section>
+<h2 id="accounts">Accounts and Regions</h2>
+<p>Your existing AWS Organization's management account is where you sign in and pay. Lab 0 adds one member account, <code>courtside-sandbox</code>, in an organizational unit called <code>Sandbox</code>; Courtside lives there. Lab 1 attaches a service control policy (SCP) to that unit which denies every Region except two.</p>
+<figure class="diagram pj-scroll-sm">
+<svg viewBox="0 0 720 420" role="img" aria-labelledby="fig-pj-acct-title"><title id="fig-pj-acct-title">The management account and the Sandbox OU under the root; the OU carries the Region guard and holds courtside-sandbox with two Regions; the laptop reaches each through its own profile</title>
+<defs>
+<marker id="pj-acct-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead-accent"/></marker>
+</defs>
+<rect x="270" y="12" width="180" height="36" rx="8" class="d-box"/>
+<text x="360" y="35" text-anchor="middle" class="d-title">Organization root</text>
+<path d="M360 48V66M150 66H510M150 66V84M510 66V84" class="d-line"/>
+<rect x="20" y="84" width="260" height="140" rx="8" class="d-box-accent"/>
+<g text-anchor="middle">
+<text x="150" y="108" class="d-title">Management account</text>
+<text x="150" y="128" class="d-mono">--profile default</text>
+<text x="150" y="152" class="d-muted">Organizations, account access</text>
+<text x="150" y="170" class="d-muted">billing, budget, Cost Explorer</text>
+<text x="150" y="188" class="d-muted">cost allocation tags</text>
+<text x="150" y="210" class="d-deny">SCPs never apply here</text>
+</g>
+<rect x="310" y="84" width="400" height="320" rx="10" class="d-zone"/>
+<text x="324" y="106" class="d-title">Sandbox OU</text>
+<rect x="510" y="94" width="186" height="44" rx="8" class="d-box-deny"/>
+<rect x="326" y="150" width="370" height="240" rx="8" class="d-box"/>
+<rect x="342" y="208" width="166" height="124" rx="8" class="d-box-info"/>
+<rect x="514" y="208" width="166" height="124" rx="8" class="d-box-info"/>
+<g text-anchor="middle">
+<text x="603" y="113" class="d-title">Region guard SCP</text>
+<text x="603" y="130" class="d-muted">Lab 1 · stays attached</text>
+<text x="511" y="174" class="d-title">courtside-sandbox</text>
+<text x="511" y="193" class="d-mono">--profile sandbox</text>
+<text x="425" y="230" class="d-title">us-west-2</text>
+<text x="425" y="250" class="d-muted">home Region</text>
+<text x="425" y="270" class="d-muted">all of Courtside</text>
+<text x="425" y="290" class="d-muted">but one bucket</text>
+<text x="425" y="310" class="d-muted">CDK bootstrap</text>
+<text x="597" y="230" class="d-title">us-east-1</text>
+<text x="597" y="250" class="d-muted">Lab 6 film replica</text>
+<text x="597" y="270" class="d-muted">global services</text>
+<text x="597" y="310" class="d-muted">CDK bootstrap</text>
+<text x="511" y="362" class="d-deny">every other Region: denied by the SCP</text>
+</g>
+<rect x="20" y="300" width="230" height="90" rx="8" class="d-box"/>
+<g text-anchor="middle">
+<text x="135" y="324" class="d-title">Your laptop</text>
+<text x="135" y="344" class="d-mono">aws login --profile …</text>
+<text x="135" y="364" class="d-muted">one Builder ID, two profiles</text>
+</g>
+<path d="M135 300V230" class="d-line-accent" marker-end="url(#pj-acct-arrow)"/>
+<text x="143" y="270" class="d-muted">default</text>
+<path d="M250 345H320" class="d-line-accent" marker-end="url(#pj-acct-arrow)"/>
+<text x="258" y="337" class="d-muted">sandbox</text>
+</svg>
+<figcaption>Two accounts, two Regions, one Builder ID. The SCP sits on the OU, so it covers the sandbox but never the management account.</figcaption>
+</figure>
+<div class="table-wrap"><table class="compare">
+<thead><tr><th>CLI profile</th><th>Reaches</th><th>Used for</th></tr></thead>
+<tbody>
+<tr><th><code>default</code></th><td>The management account, through <code>aws login --profile default</code> (an <code>AccountFullAccessRole</code> session)</td><td>Organization, SCP and billing steps. Nothing Courtside runs.</td></tr>
+<tr><th><code>sandbox</code></th><td><code>courtside-sandbox</code>, through <code>aws login --profile sandbox</code> (a <code>SandboxAdmin</code> session), <code>us-west-2</code> unless a command says <code>us-east-1</code></td><td>Every stack, every <code>tools/</code> call, every <code>cdk</code> command.</td></tr>
+</tbody>
+</table></div>
+<div class="callout trap"><span class="label">Watch for</span><p>Every <code>aws</code> command names its profile. A bare <code>aws …</code> runs in the management account, outside the Region guard, where <code>courtside.py status</code> never looks.</p></div>
+</section>
+
+<section class="wide">
+<h2 id="decisions">Design decisions and their reasons</h2>
+<p>These rules are fixed for every lab. Each closed off a reasonable alternative.</p>
+<div class="table-wrap"><table class="compare">
+<thead><tr><th>Decision</th><th>The rule</th><th>Alternative rejected, and why</th></tr></thead>
+<tbody>
+<tr><th>Shape</th><td>One platform, deployed once and extended by every lab. Platform stacks stay; session stacks go at the end of each sitting.</td><td><strong>Independent labs destroyed after each sitting.</strong> Rejected: you would never own a working product, and never wire a new service into one you built earlier, which is what most exam scenarios describe.<br><strong>Leave everything running.</strong> Rejected: NAT gateways, load balancers and database capacity would spend the $20 monthly budget within days (see <a href="#cost">Cost</a>).</td></tr>
+<tr><th>Additive</th><td>A lab adds its own stacks and attaches to earlier ones; it never edits another lab's stack. A replacement is deployed, proven, then the old stack retired.</td><td>Labs editing shared stacks. Rejected: a later lab could silently break an earlier one, and no lab could be checked on its own.</td></tr>
+<tr><th>Wiring</th><td>Stacks find each other through SSM Parameter Store parameters under <code>/courtside/…</code>, resolved at deploy time.</td><td>CloudFormation exports or hard-coded ids. Rejected: exports lock the producing stack (it cannot change or delete what another stack imports), and ids break on every redeploy. Parameters are visible to tools, keep synth offline, and are exam material.</td></tr>
+<tr><th>Public surface</th><td>Routes anyone can call are read-only and throttled. Anything that writes needs IAM authorization (SigV4) or a later lab's sign-in.</td><td>An open API for convenience. Rejected: it stays up for months at a public address; an open write endpoint would be abused.</td></tr>
+<tr><th>Catch-up</th><td><code>python tools/courtside.py catchup NN</code> deploys the worked-answer version of everything earlier labs built.</td><td>Requiring every earlier lab to be perfect. Rejected: one broken early lab would block every later one.</td></tr>
+<tr><th>Account, Regions</th><td>Courtside lives in <code>courtside-sandbox</code>, in <code>us-west-2</code> plus <code>us-east-1</code>.</td><td>The paying account, any Region. Rejected: SCPs do not apply to the management account, and a resource in a third Region is the hardest to find.</td></tr>
+<tr><th>Languages, tools</th><td>CDK in TypeScript; Python for everything that runs; plain HTML, CSS and JavaScript for the web app; no local Docker; no registered domain.</td><td>Your choices, plus cost and setup time. CDK still produces the CloudFormation templates you read.</td></tr>
+<tr><th>Tools decide</th><td><code>tools/labNN.py</code> makes real calls and reports what happened.</td><td>A checker that reads your configuration. Rejected: a configuration can look right and still be denied by an SCP or key policy elsewhere.</td></tr>
+<tr><th>Cost discipline</th><td>Every page states its idle monthly cost and session hourly burn; every lab ends with session stacks off and <code>courtside.py status</code>.</td><td>Trusting memory. Rejected: the budget alert fires only after the money is spent.</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section>
+<h2 id="how-a-lab-works">How a lab works</h2>
+<p>Every lab has the same shape, so after Lab 0 you only learn the AWS.</p>
+<figure class="diagram pj-scroll-sm">
+<svg viewBox="0 0 600 272" role="img" aria-labelledby="fig-pj-loop-title"><title id="fig-pj-loop-title">A lab's shape: ready check, extend, look at the live site, break, diagnose, fix, wrap up; catch-up feeds the ready check when it fails</title>
+<defs>
+<marker id="pj-loop-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead"/></marker>
+<marker id="pj-loop-arrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead-accent"/></marker>
+</defs>
+<rect x="20" y="30" width="125" height="60" rx="8" class="d-box"/>
+<rect x="165" y="30" width="125" height="60" rx="8" class="d-box-allow"/>
+<rect x="310" y="30" width="125" height="60" rx="8" class="d-box"/>
+<rect x="455" y="30" width="125" height="60" rx="8" class="d-box-deny"/>
+<rect x="455" y="150" width="125" height="60" rx="8" class="d-box-info"/>
+<rect x="310" y="150" width="125" height="60" rx="8" class="d-box-allow"/>
+<rect x="165" y="150" width="125" height="60" rx="8" class="d-box"/>
+<rect x="20" y="150" width="125" height="60" rx="8" class="d-box-accent"/>
+<g text-anchor="middle">
+<text x="82" y="55" class="d-title">0 · Ready</text><text x="82" y="74" class="d-muted">ready NN</text>
+<text x="227" y="55" class="d-title">1 · Extend</text><text x="227" y="74" class="d-muted">cdk deploy</text>
+<text x="372" y="55" class="d-title">2 · Look</text><text x="372" y="74" class="d-muted">the live site</text>
+<text x="517" y="55" class="d-title">3 · Break</text><text x="517" y="74" class="d-muted">fault or break</text>
+<text x="517" y="175" class="d-title">4 · Diagnose</text><text x="517" y="194" class="d-muted">logs, metrics</text>
+<text x="372" y="175" class="d-title">5 · Fix</text><text x="372" y="194" class="d-muted">edit, redeploy</text>
+<text x="227" y="175" class="d-title">6 · Wrap up</text><text x="227" y="194" class="d-muted">check all, off</text>
+<text x="82" y="175" class="d-title">Catch-up</text><text x="82" y="194" class="d-muted">catchup NN</text>
+<text x="300" y="250" class="d-mono">tools/labNN.py check: tries the thing, reports what happened</text>
+</g>
+<path d="M145 60H161" class="d-line" marker-end="url(#pj-loop-arrow)"/>
+<path d="M290 60H306" class="d-line" marker-end="url(#pj-loop-arrow)"/>
+<path d="M435 60H451" class="d-line" marker-end="url(#pj-loop-arrow)"/>
+<path d="M517 90V146" class="d-line" marker-end="url(#pj-loop-arrow)"/>
+<path d="M455 180H439" class="d-line" marker-end="url(#pj-loop-arrow)"/>
+<path d="M310 180H294" class="d-line" marker-end="url(#pj-loop-arrow)"/>
+<path d="M82 150V94" class="d-line-accent" stroke-dasharray="5 4" marker-end="url(#pj-loop-arrow-a)"/>
+<text x="90" y="126" class="d-accent">if ready fails</text>
+<path d="M400 150L474 94" class="d-line-accent" stroke-dasharray="5 4" marker-end="url(#pj-loop-arrow-a)"/>
+<text x="420" y="126" text-anchor="end" class="d-accent">next fault</text>
+<rect x="20" y="230" width="560" height="30" rx="6" class="d-zone"/>
+</svg>
+<figcaption>Steps 3 to 5 repeat once per break-and-fix; every lab has at least two. The wrap-up proves the platform healthy before switching session stacks off.</figcaption>
+</figure>
+<div class="table-wrap"><table class="compare">
+<thead><tr><th>Step</th><th>What happens</th></tr></thead>
+<tbody>
+<tr><th>Ready</th><td>Sign in, activate the virtual environment, confirm the sandbox, then <code>python tools/courtside.py ready NN</code>: it checks that everything earlier labs built is in place and prints the catch-up command if not.</td></tr>
+<tr><th>Extend</th><td>Deploy this lab's platform stacks (they stay) and, when the lesson needs them, its session stacks. The page says at the moment of deploying a session stack that it will be destroyed later.</td></tr>
+<tr><th>Look</th><td><code>courtside.py open</code> prints the site's address; the page says what should have changed.</td></tr>
+<tr><th>Break, diagnose, fix</th><td>A fault is baked into the template (<code>-c fault=&lt;name&gt;</code>) or applied through the API (<code>break &lt;name&gt;</code>, with a matching <code>restore</code>). You find the cause with AWS's own tools; a hint, then the answer, wait in reveals. Policies you edit live in <code>infra/policies/labNN/</code>, worked answers in <code>labNN-solutions/</code>.</td></tr>
+<tr><th>Wrap up</th><td><code>tools/labNN.py check all</code> proves the lab's piece is healthy; every session stack is destroyed; <code>courtside.py status</code> confirms; the page says what now stays running and what it costs.</td></tr>
+</tbody>
+</table></div>
+<div class="callout trap"><span class="label">The trade you are making</span><p>Labs now depend on earlier labs. A mistake in an always-on piece you built in Lab 2 is still there in Lab 10, and a bug in an early lab's code carries forward to every lab that attaches to it. Catch-up is the safety net: <code>courtside.py catchup NN</code> deploys the worked-answer version of every earlier lab, including steps you did by hand (seed data, an index added with the CLI), so a broken earlier lab never blocks a later one. Use it without guilt; it is the same platform you would have built.</p></div>
+</section>
+
+<section>
+<h2 id="repo">Repository map</h2>
+<p>One repository on your laptop; commands run from its root.</p>
+<div class="table-wrap"><table class="compare">
+<thead><tr><th>Path</th><th>Holds</th></tr></thead>
+<tbody>
+<tr><th><code>site/</code></th><td>This study site, one folder per module.</td></tr>
+<tr><th><code>src/web/</code></th><td>The Courtside web app: a shell and one script per panel in <code>src/web/panels/</code>, with offline fixture data in <code>src/web/dev-fixtures/</code>. <code>python tools/webdev.py</code> serves it locally.</td></tr>
+<tr><th><code>infra/bin/</code></th><td>The single CDK app; it discovers each lab's <code>register.ts</code>.</td></tr>
+<tr><th><code>infra/lib/labNN/</code></th><td>One lab's platform and session stacks, plus its fault names.</td></tr>
+<tr><th><code>infra/lib/shared/</code></th><td><code>LabStack</code> (account, Region, tags including <code>billing</code>), the Parameter Store helpers, <code>importArena</code> and <code>addApiRoute</code> for attaching to the platform.</td></tr>
+<tr><th><code>infra/policies/</code></th><td>Policy JSON you edit and worked answers.</td></tr>
+<tr><th><code>src/</code></th><td>Python that runs in AWS: the shared stats API (<code>src/stats_api/</code>) and each lab's handlers (<code>src/labNN/</code>).</td></tr>
+<tr><th><code>tools/</code></th><td><code>courtside.py</code> (<code>doctor</code>, <code>init</code>, <code>whoami</code>, <code>ready</code>, <code>catchup</code>, <code>solutions</code>, <code>open</code>, <code>status</code>, <code>off</code>, <code>teardown</code>), <code>labNN.py</code> per lab, <code>labkit.py</code>, <code>gamesim.py</code>, <code>check_lab.py</code>.</td></tr>
+<tr><th><code>tests/</code></th><td>Offline unit tests per lab, with every AWS call stubbed.</td></tr>
+<tr><th><code>org/</code></th><td>Organization policies applied from the management account, such as Lab 1's SCPs.</td></tr>
+<tr><th><code>docs/</code></th><td>Authoring guide, lab contract, course outline, per-lab review notes.</td></tr>
+</tbody>
+</table></div>
+</section>
+
+<section>
+<h2 id="cost">Cost</h2>
+<p>Two numbers matter: what the always-on platform costs per month once every lab is done, and what session stacks burn per hour while on.</p>
+<h3>Always on: about $1.50 to $2.50 a month</h3>
+<p>Almost everything bills per request or gigabyte: cents at personal-project traffic. These are the items that bill while nobody uses Courtside, once every lab is done. "Checked" means a lab's author or reviewer read the AWS pricing page for it; "unverified" means the figure is a US East example or an estimate.</p>
+<div class="table-wrap"><table class="compare">
+<thead><tr><th>Item</th><th>Price, and how sure</th><th>Courtside's share per month</th></tr></thead>
+<tbody>
+<tr><th>KMS customer managed key (Lab 9)</th><td>$1 per key per month, prorated hourly; automatic rotation adds $1 a month at each of the first two rotations; no charge while scheduled for deletion. <em>Checked.</em></td><td>$1.00 in the first year, $2 in the second, $3 after that</td></tr>
+<tr><th>Secrets Manager secret (Lab 7, kept by RDS)</th><td>$0.40 per secret per month. <em>Checked by Lab 7's author.</em></td><td>$0.40</td></tr>
+<tr><th>Aurora storage, paused database (Lab 7)</th><td>$0.10 per GB-month. <em>US East list price; unverified for us-west-2.</em> A paused instance has no instance charge (Aurora auto-pause documentation, checked).</td><td>Well under a gigabyte: under $0.10</td></tr>
+<tr><th>Aurora wake-ups (Lab 7)</th><td>The weekly rotation of the RDS-managed password very probably wakes the instance for at least five minutes at 0.5 to 2 ACU (Aurora capacity units), at $0.12 per ACU-hour. <em>Unverified: both the wake and the US East rate.</em></td><td>About $0.10</td></tr>
+<tr><th>SQS long polling (Lab 5)</th><td>Three queues polled by Lambda make about 2 million requests a month, empty or not; the free allowance is 1 million a month per account. <em>Allowance checked; the price of the rest unverified.</em></td><td>A few tens of cents</td></tr>
+<tr><th>CloudWatch alarms and dashboard (Labs 5, 10)</th><td>Five alarms and one dashboard, inside the free allowance of 10 alarm metrics and 3 dashboards. <em>Checked.</em> Lab 10's stretch composite alarm is billed hourly if you keep it.</td><td>$0</td></tr>
+<tr><th>ECR images (Lab 4)</th><td>A few images of 50 to 60 MB, at most five kept. <em>No price quoted.</em></td><td>Cents</td></tr>
+<tr><th>Everything else</th><td>S3, DynamoDB on demand, Lambda, API Gateway, CloudFront (no fee on pay-as-you-go; checked), Firehose Direct PUT (no hourly charge; checked), the Glue catalog (first million objects free; checked), one-week logs.</td><td>Cents</td></tr>
+<tr><th>Total</th><td>Before Lab 12's bill confirms it.</td><td><strong>about $1.50–2.50</strong></td></tr>
+</tbody>
+</table></div>
+<p>That leaves most of the $20 budget for sittings. Two things can push it up: the key's fee grows by $1 at each of its first two yearly rotations, and GuardDuty bills after its 30-day trial if you keep the detector Lab 9 turns on (its wrap-up offers to delete it; the post-trial price was not checked). Lab 12 confirms the whole figure from your bill.</p>
+<h3>Session stacks: what a sitting burns</h3>
+<div class="table-wrap"><table class="compare">
+<thead><tr><th>Session stacks</th><th>What bills</th><th>Per hour while on</th><th>How sure</th></tr></thead>
+<tbody>
+<tr><th>Lab 2: <code>Session-Nat</code>, <code>Session-Probes</code></th><td>NAT gateway (hourly, per GB, its public IPv4), three interface endpoints, two <code>t4g.nano</code></td><td>About 10 cents with both on</td><td>US East list prices</td></tr>
+<tr><th>Lab 3: <code>Session-Fleet</code></th><td>Load balancer and two public IPv4 addresses, two to four <code>t4g.micro</code>, three interface endpoints</td><td>About 10 cents</td><td>Estimate (Lab 10 prices the same shape); unchecked</td></tr>
+<tr><th>Lab 4: <code>Session-Fargate</code></th><td>Two (up to four) ARM tasks of 0.5 vCPU and 1 GB, a load balancer</td><td>Cents; not priced on the page</td><td>Unchecked. <code>Session-NoWayOut</code> (stretch) costs nothing while idle.</td></tr>
+<tr><th>Lab 7: <code>Session-Proxy</code></th><td>Two Aurora instances at 0.5 to 2 ACU, RDS Proxy (8-ACU minimum), a Secrets Manager endpoint in two AZs</td><td>About 26 to 62 cents</td><td>Unverified: $0.12 per ACU-hour is US East; the proxy's $0.015 per ACU-hour is a commonly quoted figure</td></tr>
+<tr><th>Lab 8: <code>Session-Dns</code></th><td>Private hosted zone ($0.50 a month, free if deleted within 12 hours), a health check ($0.50 to $0.75 a month, prorated)</td><td>A fraction of a cent per sitting</td><td>Checked</td></tr>
+<tr><th>Lab 9: <code>Session-Waf</code>, <code>Session-Detectors</code></th><td>Web ACL ($5 a month plus $1 per rule, prorated hourly), Config items and rule evaluations, a 1 GiB volume</td><td>About 1 to 2 cents</td><td>Checked; GuardDuty free during its trial</td></tr>
+<tr><th>Lab 10: <code>Session-GameDay</code></th><td>Load balancer and two public IPv4 addresses, two or three <code>t4g.micro</code>, three interface endpoints</td><td>About 10 cents</td><td>Estimate; unchecked</td></tr>
+<tr><th>Lab 12: <code>Session-Waste</code></th><td>NAT gateway with traffic, an idle load balancer, a <code>t4g.large</code> and a <code>t4g.nano</code></td><td>About 20 cents (up for about an hour)</td><td>NAT and ALB from US East examples; instance and IPv4 estimates</td></tr>
+<tr><th>Lab 12: <code>Session-Spot</code></th><td>Two small Graviton instances, one at the Spot price; one Fault Injection Service experiment (about 20 to 30 cents, once)</td><td>A few cents</td><td>FIS price checked; instances estimated</td></tr>
+<tr><th>Stretch only</th><td><code>Session-Cache</code> (Lab 7, ElastiCache Serverless), <code>Session-Stream</code> (Lab 11, one Kinesis shard)</td><td>Bill by the hour</td><td>Not priced</td></tr>
+</tbody>
+</table></div>
+<p>Figures come from the labs' review notes, November 2026. Where only a US East example was found, Oregon (<code>us-west-2</code>) is usually the same, but that was not verified. Your bill is the truth. For scale if something is left on: a NAT gateway at $0.045 an hour is about $33 a month plus data, and a load balancer at $0.0225 an hour about $16 a month plus usage (US East examples).</p>
+<div class="callout cost"><span class="label">Cost</span><p>One forgotten NAT gateway and one load balancer cost about $50 a month, two and a half times the budget. That is why every lab ends with its session stacks off and <code>python tools/courtside.py status</code>, the sweep that lists anything Courtside has running and flags session stacks still up. <code>courtside.py off</code> destroys every session stack in one go, running each lab's own clean-up first. A sitting costs well under $1.50 even in Lab 7, the dearest, with <code>Session-Proxy</code> on for about two hours.</p></div>
+</section>
+
+<section>
+<h2 id="schedule">Schedule</h2>
+<p>The site's plan puts the labs into five weeks, with the review and the exam in the sixth. Hours are core paths only, as the reviewers timed them, rounded to the quarter hour (the upper end where they gave a range).</p>
+<figure class="diagram pj-scroll-sm">
+<svg viewBox="0 0 600 262" role="img" aria-labelledby="fig-pj-sched-title"><title id="fig-pj-sched-title">Labs 0 to 13 placed in the six course weeks, with core hours per week</title>
+<text x="590" y="18" text-anchor="end" class="d-muted">core hours</text>
+<text x="12" y="49" class="d-title">Week 1</text>
+<text x="12" y="113" class="d-title">Week 2</text>
+<text x="12" y="149" class="d-title">Week 3</text>
+<text x="12" y="185" class="d-title">Week 4</text>
+<text x="12" y="221" class="d-title">Week 5</text>
+<text x="12" y="252" class="d-title">Week 6</text>
+<rect x="172" y="30" width="110" height="28" rx="6" class="d-box"/><rect x="290" y="30" width="110" height="28" rx="6" class="d-box"/><rect x="408" y="30" width="110" height="28" rx="6" class="d-box"/>
+<rect x="172" y="94" width="110" height="28" rx="6" class="d-box"/><rect x="290" y="94" width="110" height="28" rx="6" class="d-box"/>
+<rect x="172" y="130" width="110" height="28" rx="6" class="d-box"/><rect x="290" y="130" width="110" height="28" rx="6" class="d-box"/>
+<rect x="172" y="166" width="110" height="28" rx="6" class="d-box"/><rect x="290" y="166" width="110" height="28" rx="6" class="d-box"/><rect x="408" y="166" width="110" height="28" rx="6" class="d-box"/>
+<rect x="172" y="202" width="110" height="28" rx="6" class="d-box"/><rect x="290" y="202" width="110" height="28" rx="6" class="d-box"/><rect x="408" y="202" width="110" height="28" rx="6" class="d-box"/>
+<rect x="172" y="235" width="346" height="24" rx="6" class="d-box-accent"/>
+<g text-anchor="middle">
+<text x="227" y="49">Lab 0 · 2½ h</text><text x="345" y="49">Lab 1 · 2¾ h</text><text x="463" y="49">Lab 2 · 2¼ h</text>
+<text x="227" y="113">Lab 3 · 2¼ h</text><text x="345" y="113">Lab 4 · 2½ h</text>
+<text x="227" y="149">Lab 5 · 2 h</text><text x="345" y="149">Lab 6 · 2¼ h</text>
+<text x="227" y="185">Lab 7 · 2¾ h</text><text x="345" y="185">Lab 8 · 2¼ h</text><text x="463" y="185">Lab 9 · 2½ h</text>
+<text x="227" y="221">Lab 10 · 2½ h</text><text x="345" y="221">Lab 11 · 2¼ h</text><text x="463" y="221">Lab 12 · 2½ h</text>
+<text x="345" y="252">Lab 13 review · 1½ h, then the exam</text>
+</g>
+<g text-anchor="end" class="d-title">
+<text x="590" y="49" class="d-title">7½</text><text x="590" y="113" class="d-title">4¾</text><text x="590" y="149" class="d-title">4¼</text><text x="590" y="185" class="d-title">7½</text><text x="590" y="221" class="d-title">7¼</text><text x="590" y="252" class="d-title">1½</text>
+</g>
+</svg>
+<figcaption>About 32 to 33 core hours in all.</figcaption>
+</figure>
+<div class="callout rule"><span class="label">Realistic plan</span><p>The labs were written to a 2-hour target each, about 28 core hours. The reviewers' honest timings add up to about 32 to 33 hours including the 95-minute review: twelve of the thirteen built labs run over their 2-hour target, by 5 to 45 minutes each, mostly in deploy, alarm and pause waits. Over five weeks that is about 6 to 7 hours a week of lab work on top of the reading pages and quizzes. At 2 to 4 hours a day it fits, but at the low end the labs take about half of your time. When a week runs short, drop stretch parts first. Then use the reviewers' suggested moves to stretch: in Lab 8 the failover half of Part 4, in Lab 10 Part 7 (the pilot-light plan, which deploys nothing and nothing depends on), in Lab 12 Part 5's cost sheet and Part 1's backfill branch. If a lab goes wrong, do not stall: run <code>catchup</code> for the next lab and move on.</p></div>
+</section>
+
+<section>
+<h2 id="verified">What has been verified and what has not</h2>
+<p>Every lab was first built and checked without calling AWS. Offline checks and a cold read catch most broken steps, but not every kind, so Labs 0 to 12 were then deployed and run end to end on a real account, and each page was corrected from what that run showed.</p>
+<h3>The checks every lab passed before you see it</h3>
+<p><code>python tools/check_lab.py NN</code> runs 11 checks (page, references, cli, zsh, tsc, synth, lint, billing, params, routes, python), grouped here by what they prove. Labs 0 to 12 each pass all 11, and the offline test suite (<code>.venv/bin/python -m pytest -q</code>) passes with every AWS call stubbed.</p>
+<div class="table-wrap"><table class="compare">
+<thead><tr><th>Check</th><th>What it proves</th></tr></thead>
+<tbody>
+<tr><th>1 · Type-check</th><td>The lab's CDK TypeScript compiles cleanly.</td></tr>
+<tr><th>2 · Synthesis</th><td><code>cdk synth</code> works clean, with solutions, and once per fault.</td></tr>
+<tr><th>3 · cfn-lint</th><td>Every template passes the CloudFormation linter.</td></tr>
+<tr><th>4 · Python</th><td>Files compile, unit tests pass with stubbed AWS calls, every boto3 call names a real operation and parameters.</td></tr>
+<tr><th>5 · Page</th><td>The page follows the lab contract; everything it names exists; every <code>aws</code> command names a profile and passes the CLI's parser; no pasted block breaks in zsh; every session stack it deploys, it also destroys.</td></tr>
+<tr><th>Wiring</th><td>The lab publishes the Parameter Store values the contract assigns it and reads only published ones; its routes start with <code>/api/</code>, and no public route writes.</td></tr>
+<tr><th>Billing split</th><td>The checker fails a platform stack that contains a resource type that bills while idle, so a NAT gateway or load balancer cannot slip into a <code>Courtside-…</code> stack.</td></tr>
+<tr><th>Cold read</th><td>A second reviewer, who did not write the lab, follows the page, traces commands into the code, checks each break, fix, catch-up and wrap-up against AWS documentation where it is risky, times the core path honestly, and fixes what it finds. Its note, <code>docs/review/labNN-check.md</code>, ends with what cannot be known without deploying.</td></tr>
+</tbody>
+</table></div>
+<p>Lab 1 predates this process and was brought in line with it: it passes the same 11 checks, and its reviewer also evaluated every policy decision by hand and encoded them as tests. The cold reads changed real things, for example: Lab 7's public route had queried Aurora directly, so any visitor would have woken the paused database; it now reads a snapshot. The limits that remain, lab by lab, are in <code>docs/review/OPEN-ITEMS.md</code> in the repository.</p>
+<h3>What offline checks cannot prove, and the real run did</h3>
+<div class="table-wrap"><table class="compare">
+<thead><tr><th>Kind of surprise</th><th>Why no offline check sees it</th></tr></thead>
+<tbody>
+<tr><th>IAM evaluation at run time</th><td>Whether a request is allowed depends on every policy in play at that moment: identity, resource, trust, session tags, SCP, key policy.</td></tr>
+<tr><th>Service-side validation</th><td>Some property combinations pass the linter but are rejected by the service when the resource is created.</td></tr>
+<tr><th>Timing</th><td>Deploy, scaling, failover and DNS durations, a paused database waking up, and eventual consistency.</td></tr>
+<tr><th>Quotas</th><td>A new account starts with low quotas (EC2 vCPUs, Lambda concurrency); Lab 0 requests increases, and pages that need them check first.</td></tr>
+<tr><th>Cross-lab wiring</th><td>Parameters a lab reads are checked against what the producing lab publishes, but only a real deploy proves the values are right.</td></tr>
+<tr><th>Prices</th><td>Several figures above are US East examples or estimates; they are marked, and your own bill confirms them in Lab 12.</td></tr>
+</tbody>
+</table></div>
+<div class="callout checkpoint"><span class="label">Run end to end</span><p>Labs 0 to 12 were run once, in one account, in <code>us-west-2</code>. AWS changes, and your account may differ (quotas, prices, organization policies). When a step behaves differently from its page, treat it as a bug in the lab, not in your understanding, and open an issue in the repository. If it blocks you, <code>catchup</code> gets you to the next lab.</p></div>
+<div class="check-yourself">
+<h3>Check yourself</h3>
+<details class="reveal"><summary>Which number on this page is least certain, and how will you find the real value?</summary>
+<div class="reveal-body"><p>The always-on monthly cost, because it rests on how often Aurora wakes, on how many SQS polls fall outside the free allowance, and on prices read from US East examples. Lab 12 reads your real bill split by the <code>billing</code> tag, which is why Lab 2 turns the cost allocation tags on weeks earlier.</p></div></details>
+<details class="reveal"><summary>Lab 6 failed for you halfway and you want to start Lab 7. What do you run?</summary>
+<div class="reveal-body"><p><code>python tools/courtside.py ready 07</code>. It finds the missing film pieces and prints the catch-up command, <code>python tools/courtside.py catchup 07</code>, which deploys the worked-answer version of everything Labs 0 to 6 built.</p></div></details>
+</div>
+</section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

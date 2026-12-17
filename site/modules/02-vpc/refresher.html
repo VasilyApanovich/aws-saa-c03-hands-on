@@ -1,0 +1,1169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Networking refresher · Module 2 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+/* Page-local styles. Everything is prefixed nr- (networking refresher). */
+figure.diagram.nr-fig { overflow-x: auto; }
+figure.diagram.nr-fig svg { min-width: 600px; }
+
+.chips.nr-tags { margin: -6px 0 14px; }
+
+.nr-bridge { margin: 20px 0; padding: 14px 16px 14px 18px; border-left: 4px solid var(--info); border-radius: var(--radius-sm); background: var(--info-soft); }
+.nr-bridge .nr-bridge-label { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--info); }
+.nr-bridge > :last-child { margin-bottom: 0; }
+.nr-bridge ul { margin: 4px 0 0; }
+
+.nr-bits { font: 15px var(--mono); letter-spacing: .04em; overflow-wrap: anywhere; }
+.nr-bits .nr-net { color: var(--accent-text); background: var(--accent-soft); font-weight: 700; border-radius: 3px; }
+.nr-bits .nr-host { color: var(--muted); }
+.nr-octets { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 2px 14px; margin: 10px 0 14px; font: 14px var(--mono); }
+.nr-octets span { text-align: center; }
+.nr-octets .nr-dec { font-weight: 700; }
+.nr-octets .nr-bin { color: var(--muted); }
+
+.nr-play { margin: 24px 0; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.nr-play h3 { margin-top: 0; }
+.nr-hint { margin: 0 0 12px; font-size: 14.5px; color: var(--muted); }
+.nr-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 20px; }
+.nr-field label { display: block; margin: 0 0 4px; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.nr-field input { width: 100%; box-sizing: border-box; padding: 8px 10px; font: 15px var(--mono); color: var(--text); background: var(--surface-2); border: 1.5px solid var(--border-strong); border-radius: 8px; }
+.nr-field input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.nr-presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.nr-out { margin-top: 16px; padding: 14px 16px; background: var(--surface-2); border: 1.5px solid var(--border-strong); border-radius: 8px; }
+.nr-out > :last-child { margin-bottom: 0; }
+.nr-out p { font-size: 14.5px; }
+.nr-err { color: var(--deny); font-weight: 600; }
+.nr-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 12px; font-size: 14.5px; }
+.nr-facts dt { font-weight: 650; color: var(--muted); }
+.nr-facts dd { margin: 0; }
+.nr-verdict { display: inline-block; margin: 0 6px 0 0; padding: 2px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 800; letter-spacing: .06em; background: var(--border-strong); color: var(--text); }
+.nr-verdict.nr-yes { background: var(--allow); color: var(--surface); }
+.nr-verdict.nr-no { background: var(--deny); color: var(--surface); }
+.nr-reserved { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
+.nr-reserved li { margin: 0; padding: 3px 8px; font-size: 13px; border-radius: 6px; background: var(--deny-soft); border: 1px solid var(--deny); }
+.nr-reserved li.nr-yours { background: var(--allow-soft); border-color: var(--allow); }
+
+.nr-rt tr.nr-match td, .nr-rt tr.nr-match th { background: var(--info-soft); }
+.nr-rt tr.nr-win td, .nr-rt tr.nr-win th { background: var(--allow-soft); }
+.nr-rt tr.nr-nomatch td, .nr-rt tr.nr-nomatch th { color: var(--muted); }
+.nr-rt td.nr-status { font-weight: 650; white-space: nowrap; }
+.nr-rt tr.nr-win td.nr-status { color: var(--allow); }
+
+.nr-life-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 4px; }
+.nr-life-count { font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.nr-life-title { font-size: 18px; font-weight: 700; }
+.nr-life-where { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
+.nr-pk { display: grid; grid-template-columns: auto 1fr 1fr; gap: 8px; margin: 0 0 14px; }
+.nr-pk > div { padding: 8px 10px; border: 1.5px solid var(--border-strong); border-radius: 8px; background: var(--surface-2); min-width: 0; }
+.nr-pk .nr-pk-label { display: block; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.nr-pk code { background: none; padding: 0; font-size: 14px; overflow-wrap: anywhere; }
+.nr-pk .nr-changed { border-color: var(--accent); background: var(--accent-soft); }
+.nr-pk .nr-changed .nr-pk-label::after { content: " · changed"; color: var(--accent-text); }
+.nr-pk .nr-changed.nr-swap .nr-pk-label::after { content: " · swapped"; }
+.nr-life-text p { font-size: 15px; }
+.nr-life-concept { font-size: 14px; color: var(--muted); }
+.nr-dots { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; }
+.nr-dots button { width: 32px; height: 32px; padding: 0; font: 600 13px var(--font); color: var(--muted); background: var(--surface); border: 1.5px solid var(--border-strong); border-radius: 50%; cursor: pointer; }
+.nr-dots button[aria-current="step"] { color: var(--surface); background: var(--accent); border-color: var(--accent); }
+.nr-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+.nr-gloss dt { margin: 14px 0 0; font-weight: 700; scroll-margin-top: 80px; }
+.nr-gloss dd { margin: 2px 0 0; }
+.nr-gloss dt:target, .nr-gloss dt:target + dd { background: var(--accent-soft); }
+
+@media (max-width: 480px) {
+  .nr-play { padding: 14px; }
+  .nr-pk { grid-template-columns: 1fr; }
+  .nr-facts { grid-template-columns: 1fr; gap: 0 0; }
+  .nr-facts dd { margin-bottom: 8px; }
+}
+</style>
+</head>
+<body data-root="../../" data-module="m02" data-page="refresher">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 2 · Refresher</p>
+    <h1>Networking refresher: the basics under a VPC</h1>
+    <p class="lede">The VPC pages assume you remember how addresses, routes, ports, NAT, firewalls and DNS work. This page brings those back, one idea at a time, and ends each one with what it becomes in AWS. After it you can read <code>10.0.10.0/24</code> at a glance, follow a packet through a router, and explain why a reply needs its own firewall rule.</p>
+    <ul class="chips"><li class="chip">About 90 min</li><li class="chip accent">Groundwork for exam tasks 1.2, 3.4, 4.4</li><li class="chip">Read before the mental model</li></ul>
+  </div>
+
+  <section>
+    <h2 id="how-to-use">How to use this page</h2>
+    <p>Each section is tagged. <span class="chip accent">Exam tests this</span> means the idea shows up directly in exam questions, usually wrapped in an AWS scenario. <span class="chip info">Background</span> means the exam never asks about it, but the AWS material makes no sense without it. Every section ends with an "In AWS" box that names the AWS feature built on the idea, so you can see where it leads before you get there.</p>
+    <p>If you are not sure where you stand, answer these from memory first. Any answer you get wrong or cannot give points to the section worth reading slowly; the rest you can skim.</p>
+    <div class="check-yourself">
+      <h3>Where are you starting from?</h3>
+      <details class="reveal"><summary>What does a packet's header carry that a router uses to pick a path?</summary>
+        <div class="reveal-body"><p>The destination IP address, and nothing else. Routers ignore the source, the ports and the data. <a href="#packets">Packets</a></p></div></details>
+      <details class="reveal"><summary>How many addresses are in <code>10.0.0.0/20</code>, and what is the last one?</summary>
+        <div class="reveal-body"><p>4,096 (2 to the power of 32 − 20 = 12), from <code>10.0.0.0</code> to <code>10.0.15.255</code>. <a href="#cidr">Addresses and CIDR blocks</a></p></div></details>
+      <details class="reveal"><summary>Is <code>172.20.1.1</code> a private address? Is <code>172.32.1.1</code>?</summary>
+        <div class="reveal-body"><p>The first is: the private range <code>172.16.0.0/12</code> runs from 172.16.0.0 to 172.31.255.255. The second is just outside it, so it is public. <a href="#private">Private and public addresses</a></p></div></details>
+      <details class="reveal"><summary>A browser connects to a server on port 443. Which port does the server's reply go to?</summary>
+        <div class="reveal-body"><p>The random high port the browser picked as its source port for that connection (an ephemeral port), for example 51514. Replies swap source and destination. <a href="#ports">Ports, TCP and UDP</a></p></div></details>
+      <details class="reveal"><summary>A route table holds <code>0.0.0.0/0</code> and <code>10.1.0.0/16</code>. Both match <code>10.1.2.3</code>. Which one is used?</summary>
+        <div class="reveal-body"><p><code>10.1.0.0/16</code>. When several routes match, the most specific one (the longest prefix) wins. <a href="#routing">Routers and route tables</a></p></div></details>
+      <details class="reveal"><summary>Why can nobody on the internet start a connection to your laptop at home?</summary>
+        <div class="reveal-body"><p>The laptop has a private address, and the home router only knows where to send incoming packets that match a connection the laptop started (a row in its NAT translation table). A new incoming packet matches no row and is dropped. <a href="#nat">NAT</a></p></div></details>
+      <details class="reveal"><summary>What does a stateless firewall need that a stateful one does not?</summary>
+        <div class="reveal-body"><p>A rule for the reply traffic. A stateful firewall remembers the connections it let through and allows their replies automatically. A stateless one judges every packet on its own. <a href="#firewalls">Firewalls</a></p></div></details>
+      <details class="reveal"><summary>What is BGP for?</summary>
+        <div class="reveal-body"><p>Routers in different networks use the Border Gateway Protocol to tell each other which address blocks they can deliver to, so routes are learned and updated automatically, including failing over when a link dies. <a href="#tunnels">Tunnels, VPNs, BGP and VLANs</a></p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="packets">Packets: what actually travels</h2>
+    <ul class="chips nr-tags"><li class="chip info">Background</li></ul>
+    <p>Nothing crosses a network as one long stream. A web page, a database query or a file is cut into small pieces called <strong>packets</strong>, usually up to about 1,500 bytes each, and every packet travels on its own. Think of an envelope: the <strong>header</strong> on the outside says where it comes from and where it is going, and the <strong>payload</strong> inside is the data.</p>
+    <p>Two headers matter for everything in this module. The <strong>IP header</strong> holds the source and destination addresses, which identify machines. The <strong>TCP or UDP header</strong> holds the source and destination ports, which identify programs on those machines. Every network device you will configure in AWS does its job by reading some of these fields, and none of the devices in a VPC opens the payload.</p>
+
+    <figure class="diagram nr-fig">
+      <svg viewBox="0 0 720 185" role="img" aria-labelledby="fig-nr-packet-title">
+        <title id="fig-nr-packet-title">A packet has an IP header with source and destination addresses and the protocol, a TCP header with source and destination ports, and a payload with the data</title>
+        <text class="d-muted" x="20" y="20">One packet, front to back</text>
+        <rect class="d-box-info" x="20" y="30" width="250" height="96" rx="8"/>
+        <text class="d-title" x="36" y="54">IP header</text>
+        <text class="d-mono" x="36" y="78">source 192.168.1.20</text>
+        <text class="d-mono" x="36" y="96">destination 203.0.113.10</text>
+        <text class="d-mono" x="36" y="114">protocol TCP</text>
+        <rect class="d-box-accent" x="276" y="30" width="200" height="96" rx="8"/>
+        <text class="d-title" x="292" y="54">TCP header</text>
+        <text class="d-mono" x="292" y="78">source port 51514</text>
+        <text class="d-mono" x="292" y="96">destination port 443</text>
+        <rect class="d-box" x="482" y="30" width="218" height="96" rx="8"/>
+        <text class="d-title" x="498" y="54">Payload</text>
+        <text class="d-mono" x="498" y="78">GET /api/scores</text>
+        <text class="d-muted" x="498" y="96">the actual data</text>
+        <text class="d-muted" x="145" y="152" text-anchor="middle">Routers read the destination.</text>
+        <text class="d-muted" x="145" y="170" text-anchor="middle">Firewalls read both addresses.</text>
+        <text class="d-muted" x="376" y="152" text-anchor="middle">Firewalls read the ports</text>
+        <text class="d-muted" x="376" y="170" text-anchor="middle">and the protocol.</text>
+        <text class="d-muted" x="591" y="152" text-anchor="middle">Only the application reads it</text>
+        <text class="d-muted" x="591" y="170" text-anchor="middle">(and layer-7 services).</text>
+      </svg>
+      <figcaption>Every rule you write in a VPC (a route, a security group rule, a network ACL entry) is a test on one or more header fields.</figcaption>
+    </figure>
+
+    <div class="nr-bridge"><span class="nr-bridge-label">In AWS</span>
+      <ul>
+        <li>A <strong>route table</strong> reads only the destination address.</li>
+        <li><strong>Security groups</strong> and <strong>network ACLs</strong> read addresses, protocol and ports.</li>
+        <li>Only application-level services, such as an Application Load Balancer or AWS WAF, look inside at the request itself.</li>
+      </ul>
+    </div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Which header field decides which way a router sends a packet?</summary>
+        <div class="reveal-body"><p>The destination IP address. The source address, the ports and the payload play no part in routing.</p></div></details>
+      <details class="reveal"><summary>An address identifies a machine. What does a port identify?</summary>
+        <div class="reveal-body"><p>A program on that machine: the web server listens on 443, the SSH daemon on 22, PostgreSQL on 5432. One machine, one address, many ports.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="cidr">Addresses and CIDR blocks</h2>
+    <ul class="chips nr-tags"><li class="chip accent">Exam tests this</li></ul>
+
+    <h3>An IPv4 address is 32 bits</h3>
+    <p>An IPv4 address such as <code>10.0.10.7</code> is a 32-bit number. Writing 32 ones and zeros is unreadable, so it is cut into four 8-bit groups called <strong>octets</strong>, and each octet is written in decimal. Eight bits hold 0 to 255, which is why no part of an IPv4 address is ever above 255.</p>
+    <div class="nr-octets" aria-label="10.0.10.7 shown as four octets in decimal and binary">
+      <span class="nr-dec">10</span><span class="nr-dec">0</span><span class="nr-dec">10</span><span class="nr-dec">7</span>
+      <span class="nr-bin">00001010</span><span class="nr-bin">00000000</span><span class="nr-bin">00001010</span><span class="nr-bin">00000111</span>
+    </div>
+    <p>You never need to convert addresses to binary in the exam. You need to know it is there, because address blocks are cut at bit boundaries, and that is where the odd-looking numbers (/20, /28, 4,096, 16) come from.</p>
+
+    <h3>What the /N means</h3>
+    <p>Networks are not handed out one address at a time but in <strong>blocks</strong>. Classless Inter-Domain Routing (CIDR) notation writes a block as a starting address plus a <strong>prefix length</strong>: <code>10.0.0.0/16</code>. The prefix length says how many bits, counted from the left, are fixed for every address in the block. The rest can be anything.</p>
+    <ul>
+      <li><code>10.0.0.0/16</code>: the first 16 bits (the first two octets, <code>10.0</code>) are fixed. The other 16 bits vary, so the block holds 2<sup>16</sup> = 65,536 addresses, from <code>10.0.0.0</code> to <code>10.0.255.255</code>.</li>
+      <li><code>10.0.10.0/24</code>: the first 24 bits (<code>10.0.10</code>) are fixed, 8 vary: 2<sup>8</sup> = 256 addresses, <code>10.0.10.0</code> to <code>10.0.10.255</code>.</li>
+      <li><code>10.0.10.7/32</code>: all 32 bits fixed, so exactly one address.</li>
+      <li><code>0.0.0.0/0</code>: nothing fixed, so every IPv4 address there is.</li>
+    </ul>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>A block of /N holds 2<sup>(32 − N)</sup> addresses. A bigger N means a smaller block: each +1 halves it, each −1 doubles it.</p></div>
+    <p>When N is 8, 16 or 24 the boundary falls between octets and you can read the block by eye: <code>/16</code> fixes two octets, <code>/24</code> fixes three. Other values split an octet. <code>10.0.0.0/20</code> fixes 20 bits, which is the first two octets plus the top 4 bits of the third, so the third octet can run from 0 to 15 and the block ends at <code>10.0.15.255</code>. You will also meet the older way of writing the same thing, a <strong>subnet mask</strong>: <code>/24</code> is <code>255.255.255.0</code>, <code>/16</code> is <code>255.255.0.0</code>. The mask is the prefix written as an address, with a 1 for every fixed bit.</p>
+
+    <h3>Sizes worth knowing by heart</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Prefix</th><th>Addresses</th><th>Usable in an AWS subnet</th><th>Where you meet it</th></tr></thead>
+      <tbody>
+        <tr><th><code>/8</code></th><td>16,777,216</td><td>Too big for one VPC block</td><td>The private range <code>10.0.0.0/8</code></td></tr>
+        <tr><th><code>/16</code></th><td>65,536</td><td>65,531</td><td>The largest block a VPC can have; a typical VPC</td></tr>
+        <tr><th><code>/20</code></th><td>4,096</td><td>4,091</td><td>The subnets of the default VPC AWS creates for you</td></tr>
+        <tr><th><code>/24</code></th><td>256</td><td>251</td><td>The everyday subnet size; your anchor for mental maths</td></tr>
+        <tr><th><code>/28</code></th><td>16</td><td>11</td><td>The smallest subnet AWS allows</td></tr>
+        <tr><th><code>/32</code></th><td>1</td><td>Not a subnet size</td><td>One exact address in a firewall rule, such as your office IP</td></tr>
+      </tbody>
+    </table></div>
+    <p>"Usable" is five fewer than the block size because AWS keeps five addresses in every subnet: the first (the network address), the next three (the VPC router, DNS, and one held for future use) and the last (the broadcast address). In a traditional network you lose only two, the network and broadcast addresses, so subtracting two is a habit worth dropping here.</p>
+
+    <figure class="diagram nr-fig">
+      <svg viewBox="0 0 760 240" role="img" aria-labelledby="fig-nr-carve-title">
+        <title id="fig-nr-carve-title">The block 10.0.0.0/16 cut into 256 blocks of /24, of which four are used as subnets, and one /24 zoomed in to show the five addresses AWS reserves and the 251 left for you</title>
+        <text class="d-title" x="20" y="20">One /16 holds 256 blocks of /24</text>
+        <text class="d-muted" x="20" y="38">The third octet picks the block: 10.0.0.0/24, 10.0.1.0/24 … 10.0.255.0/24</text>
+        <rect class="d-box-allow" x="20" y="50" width="34" height="40" rx="4"/><text class="d-mono" x="37" y="75" text-anchor="middle">0</text>
+        <rect class="d-box-allow" x="56" y="50" width="34" height="40" rx="4"/><text class="d-mono" x="73" y="75" text-anchor="middle">1</text>
+        <rect class="d-box" x="92" y="50" width="34" height="40" rx="4"/><text class="d-mono" x="109" y="75" text-anchor="middle">2</text>
+        <rect class="d-box" x="128" y="50" width="34" height="40" rx="4"/><text class="d-mono" x="145" y="75" text-anchor="middle">3</text>
+        <rect class="d-box" x="164" y="50" width="34" height="40" rx="4"/><text class="d-mono" x="181" y="75" text-anchor="middle">4</text>
+        <rect class="d-box" x="200" y="50" width="34" height="40" rx="4"/><text class="d-mono" x="217" y="75" text-anchor="middle">5</text>
+        <rect class="d-box" x="236" y="50" width="34" height="40" rx="4"/><text class="d-mono" x="253" y="75" text-anchor="middle">6</text>
+        <rect class="d-box" x="272" y="50" width="34" height="40" rx="4"/><text class="d-mono" x="289" y="75" text-anchor="middle">7</text>
+        <rect class="d-box" x="308" y="50" width="34" height="40" rx="4"/><text class="d-mono" x="325" y="75" text-anchor="middle">8</text>
+        <rect class="d-box" x="344" y="50" width="34" height="40" rx="4"/><text class="d-mono" x="361" y="75" text-anchor="middle">9</text>
+        <rect class="d-box-info" x="380" y="50" width="34" height="40" rx="4"/><text class="d-mono" x="397" y="75" text-anchor="middle">10</text>
+        <rect class="d-box-info" x="416" y="50" width="34" height="40" rx="4"/><text class="d-mono" x="433" y="75" text-anchor="middle">11</text>
+        <rect class="d-box" x="452" y="50" width="34" height="40" rx="4"/><text class="d-mono" x="469" y="75" text-anchor="middle">12</text>
+        <rect class="d-box" x="488" y="50" width="34" height="40" rx="4"/><text class="d-mono" x="505" y="75" text-anchor="middle">13</text>
+        <rect class="d-box" x="524" y="50" width="34" height="40" rx="4"/><text class="d-mono" x="541" y="75" text-anchor="middle">14</text>
+        <rect class="d-box" x="560" y="50" width="34" height="40" rx="4"/><text class="d-mono" x="577" y="75" text-anchor="middle">15</text>
+        <rect class="d-box" x="596" y="50" width="144" height="40" rx="4"/><text class="d-mono" x="668" y="75" text-anchor="middle">16 … 255</text>
+        <rect class="d-box-allow" x="20" y="102" width="14" height="14" rx="3"/><text class="d-muted" x="40" y="114">public subnets (AZ a, AZ b)</text>
+        <rect class="d-box-info" x="230" y="102" width="14" height="14" rx="3"/><text class="d-muted" x="250" y="114">private subnets (AZ a, AZ b)</text>
+        <rect class="d-box" x="450" y="102" width="14" height="14" rx="3"/><text class="d-muted" x="470" y="114">free for later tiers and growth</text>
+
+        <text class="d-title" x="20" y="150">Zoom into 10.0.10.0/24: 256 addresses (not to scale)</text>
+        <rect class="d-box-deny" x="20" y="162" width="64" height="40" rx="4"/><text class="d-mono" x="52" y="187" text-anchor="middle">.0</text>
+        <rect class="d-box-deny" x="86" y="162" width="64" height="40" rx="4"/><text class="d-mono" x="118" y="187" text-anchor="middle">.1</text>
+        <rect class="d-box-deny" x="152" y="162" width="64" height="40" rx="4"/><text class="d-mono" x="184" y="187" text-anchor="middle">.2</text>
+        <rect class="d-box-deny" x="218" y="162" width="64" height="40" rx="4"/><text class="d-mono" x="250" y="187" text-anchor="middle">.3</text>
+        <rect class="d-box-allow" x="284" y="162" width="388" height="40" rx="4"/><text class="d-mono" x="478" y="187" text-anchor="middle">.4 to .254: 251 addresses</text>
+        <rect class="d-box-deny" x="674" y="162" width="66" height="40" rx="4"/><text class="d-mono" x="707" y="187" text-anchor="middle">.255</text>
+        <text class="d-muted" x="52" y="222" text-anchor="middle">network</text>
+        <text class="d-muted" x="118" y="222" text-anchor="middle">VPC router</text>
+        <text class="d-muted" x="184" y="222" text-anchor="middle">DNS</text>
+        <text class="d-muted" x="250" y="222" text-anchor="middle">future</text>
+        <text class="d-muted" x="478" y="222" text-anchor="middle">yours: instances, endpoints, load balancer nodes</text>
+        <text class="d-muted" x="707" y="222" text-anchor="middle">broadcast</text>
+      </svg>
+      <figcaption>The mental model page's example uses this layout: public subnets at 10.0.0.0/24 and 10.0.1.0/24, private ones at 10.0.10.0/24 and 10.0.11.0/24, leaving a gap for tiers in between. The lab packs its four subnets tightly, 10.0.0.0/24 to 10.0.3.0/24. Both are fine; what matters is that every subnet sits inside the VPC's block and no two overlap.
+    </figure>
+
+    <h3>Inside, overlapping or separate</h3>
+    <p>Because blocks are cut at bit boundaries, two CIDR blocks are always in one of two situations: one sits entirely inside the other, or they share no address at all. They never half-overlap. That makes two questions easy:</p>
+    <ul>
+      <li><strong>Is this address in this block?</strong> Check that its fixed bits match. <code>10.0.10.7</code> is in <code>10.0.0.0/16</code> because it starts with <code>10.0</code>. <code>10.200.1.1</code> is not in <code>10.20.0.0/16</code>, because 200 is not 20.</li>
+      <li><strong>Do two networks overlap?</strong> Check whether one block contains the other. An office using <code>10.0.0.0/8</code> overlaps a VPC using <code>10.0.0.0/16</code>, because the VPC's block sits inside the office's. That one fact decides many connection questions later.</li>
+    </ul>
+    <p>Blocks also have to start on a multiple of their own size. A /24 starts at <code>.0</code>; a /28, which holds 16 addresses, starts at <code>.0</code>, <code>.16</code>, <code>.32</code> and so on. If you write <code>10.0.10.5/24</code>, the block you mean is <code>10.0.10.0/24</code>.</p>
+
+    <div class="nr-play" id="nr-cidr">
+      <h3>CIDR explorer</h3>
+      <p class="nr-hint">Type a block, or pick a preset. The fixed bits are highlighted. Add an address or a second block on the right to test "inside" and "overlap".</p>
+      <div class="nr-fields">
+        <div class="nr-field"><label for="nr-cidr-in">Address block</label><input id="nr-cidr-in" type="text" value="10.0.10.0/24" spellcheck="false" autocomplete="off" inputmode="decimal"></div>
+        <div class="nr-field"><label for="nr-cidr-cmp">Compare with (optional)</label><input id="nr-cidr-cmp" type="text" value="10.0.10.7" spellcheck="false" autocomplete="off" inputmode="decimal" placeholder="an address or a block"></div>
+      </div>
+      <div class="nr-presets">
+        <button type="button" class="btn small" data-cidr="10.0.0.0/16" data-cmp="10.0.10.7">Arena VPC</button>
+        <button type="button" class="btn small" data-cidr="10.0.10.0/24" data-cmp="10.0.0.0/16">Private subnet</button>
+        <button type="button" class="btn small" data-cidr="10.0.0.16/28" data-cmp="">Smallest subnet</button>
+        <button type="button" class="btn small" data-cidr="10.0.0.0/20" data-cmp="10.0.16.1">A /20</button>
+        <button type="button" class="btn small" data-cidr="10.0.0.0/8" data-cmp="10.0.0.0/16">Office vs VPC</button>
+        <button type="button" class="btn small" data-cidr="10.20.0.0/16" data-cmp="10.0.0.0/16">Tide vs arena</button>
+        <button type="button" class="btn small" data-cidr="0.0.0.0/0" data-cmp="203.0.113.10">Everything</button>
+      </div>
+      <div class="nr-out" id="nr-cidr-out" aria-live="polite"></div>
+    </div>
+
+    <div class="nr-bridge"><span class="nr-bridge-label">In AWS</span>
+      <ul>
+        <li>A <strong>VPC</strong> gets one CIDR block between <code>/16</code> and <code>/28</code> (you can add more later), and every <strong>subnet</strong> is a smaller block inside it.</li>
+        <li>Route tables, security groups and network ACLs all name traffic by CIDR block: <code>0.0.0.0/0</code> for "anywhere", <code>203.0.113.25/32</code> for one address.</li>
+        <li>Overlapping blocks are the reason VPC peering, VPNs and Transit Gateway routing refuse or break between two networks.</li>
+      </ul>
+    </div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>How many /24 subnets fit in a /16 VPC?</summary>
+        <div class="reveal-body"><p>256. Going from /16 to /24 fixes 8 more bits, and 2<sup>8</sup> = 256. The third octet numbers them, 0 to 255.</p></div></details>
+      <details class="reveal"><summary>Does <code>10.0.1.0/24</code> overlap <code>10.0.0.0/23</code>?</summary>
+        <div class="reveal-body"><p>Yes. A /23 holds 512 addresses, two /24s: <code>10.0.0.0</code> to <code>10.0.1.255</code>. So <code>10.0.1.0/24</code> sits inside it.</p></div></details>
+      <details class="reveal"><summary>A team needs 20 addresses in a subnet. Is a /28 enough?</summary>
+        <div class="reveal-body"><p>No. A /28 has 16 addresses, 11 usable in AWS. A /27 has 32 (27 usable), which fits.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="private">Private and public addresses</h2>
+    <ul class="chips nr-tags"><li class="chip accent">Exam tests this</li></ul>
+    <p>32 bits give about 4.3 billion IPv4 addresses, far fewer than the devices that want one. The fix, agreed decades ago in a standard called RFC 1918, was to set aside three blocks for <strong>private</strong> use. Anyone may use them inside their own network, as often as they like, and routers on the internet refuse to carry them. Everything else is <strong>public</strong>: unique worldwide, and owned by someone.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Private block</th><th>Range</th><th>Size</th><th>Typical use</th></tr></thead>
+      <tbody>
+        <tr><th><code>10.0.0.0/8</code></th><td>10.0.0.0 to 10.255.255.255</td><td>16.7 million</td><td>Companies, and most VPCs</td></tr>
+        <tr><th><code>172.16.0.0/12</code></th><td>172.16.0.0 to 172.31.255.255</td><td>1 million</td><td>Companies; AWS default VPCs use <code>172.31.0.0/16</code></td></tr>
+        <tr><th><code>192.168.0.0/16</code></th><td>192.168.0.0 to 192.168.255.255</td><td>65,536</td><td>Home routers</td></tr>
+      </tbody>
+    </table></div>
+    <p>Two consequences follow, and both drive AWS design questions:</p>
+    <ul>
+      <li><strong>A private address cannot talk to the internet directly.</strong> A reply addressed to <code>10.0.10.7</code> has nowhere to go on the internet, because thousands of networks use that same address. Something must translate it to a public address on the way out. That is NAT, two sections down.</li>
+      <li><strong>Everyone reuses the same private blocks</strong>, and <code>10.0.0.0/16</code> is the default in many tools. The day two companies, or two of your own networks, need to connect, their blocks often overlap, and routing between overlapping blocks is impossible. Planning non-overlapping ranges early is cheap; renumbering later is not.</li>
+    </ul>
+
+    <h3>A few special addresses</h3>
+    <ul>
+      <li><code>0.0.0.0/0</code> means "every IPv4 address". As a destination in a route table it is the <strong>default route</strong>; as a source in a firewall rule it means "from anywhere".</li>
+      <li><code>127.0.0.1</code> is <strong>loopback</strong>: a machine talking to itself.</li>
+      <li><code>169.254.0.0/16</code> is <strong>link-local</strong>: addresses that only mean something on the local link and are never routed. AWS uses it for services every instance can reach without any route: the instance metadata service at <code>169.254.169.254</code> and the Amazon DNS server at <code>169.254.169.253</code>.</li>
+      <li>Documentation uses <code>192.0.2.0/24</code>, <code>198.51.100.0/24</code> and <code>203.0.113.0/24</code> as stand-in public addresses that belong to nobody. This page does too.</li>
+    </ul>
+
+    <h3>IPv6 in one paragraph</h3>
+    <p>IPv6 addresses are 128 bits, written as eight groups of hexadecimal such as <code>2001:db8:1234:1a00::7</code> (the <code>::</code> stands for a run of zero groups). There are so many that every device can have a globally unique address, so classic IPv6 design has no private ranges and no NAT. The same CIDR notation applies: an AWS VPC gets a <code>/56</code> and each subnet a <code>/64</code>, which is 2<sup>64</sup> addresses per subnet. The catch: with no NAT in the way, an IPv6 address is reachable from the internet unless something else blocks incoming connections.</p>
+
+    <div class="nr-bridge"><span class="nr-bridge-label">In AWS</span>
+      <ul>
+        <li>Instances get a <strong>private IPv4 address</strong> from their subnet's block, always. A <strong>public IPv4 address</strong> is optional and comes from AWS's pool; an <strong>Elastic IP</strong> is a public address you reserve in your account and keep until you release it.</li>
+        <li>Because private addresses cannot reach the internet, private subnets use a <strong>NAT gateway</strong>, and IPv6 subnets that should be outbound-only use an <strong>egress-only internet gateway</strong>.</li>
+      </ul>
+    </div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Is <code>192.169.0.1</code> a private address?</summary>
+        <div class="reveal-body"><p>No. The private block is <code>192.168.0.0/16</code>; 192.169 is outside it and therefore public.</p></div></details>
+      <details class="reveal"><summary>Your company's network has always been <code>10.0.0.0/8</code>. Why is <code>10.0.0.0/16</code> a poor choice for your first VPC?</summary>
+        <div class="reveal-body"><p>It sits inside the company's block, so the two overlap. As soon as you connect the office to the VPC, routers cannot tell which side <code>10.0.5.5</code> belongs to. Pick a range the office does not use.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="ports">Ports, TCP and UDP</h2>
+    <ul class="chips nr-tags"><li class="chip accent">Exam tests this</li></ul>
+    <p>The IP address gets a packet to the right machine. The <strong>port</strong>, a number from 0 to 65535, gets it to the right program on that machine. Ports belong to the transport protocol, and there are two that matter:</p>
+    <ul>
+      <li><strong>TCP</strong> (Transmission Control Protocol) sets up a <strong>connection</strong> first, with a three-packet handshake, then guarantees that data arrives complete and in order, resending what gets lost. Web traffic, SSH and database connections use TCP.</li>
+      <li><strong>UDP</strong> (User Datagram Protocol) just sends packets, with no connection and no guarantee. It suits small, quick exchanges and live media: DNS lookups, video calls, games.</li>
+    </ul>
+    <p>A third protocol, <strong>ICMP</strong>, carries network messages such as <code>ping</code> and "destination unreachable". It has no ports at all, which is why a firewall that allows every TCP port can still block <code>ping</code>.</p>
+
+    <h3>Well-known ports and ephemeral ports</h3>
+    <p>A server <strong>listens</strong> on a fixed, well-known port so that clients know where to find it. A client does the opposite: for each new connection its operating system picks a random, temporary source port from a high range, called an <strong>ephemeral port</strong>. The connection is then identified by five values together: protocol, source address, source port, destination address and destination port (often called the <strong>5-tuple</strong>).</p>
+    <p>The key fact for everything that follows: <strong>a reply is a separate packet with source and destination swapped.</strong> The server's reply comes <em>from</em> port 443 and goes <em>to</em> the client's ephemeral port.</p>
+
+    <figure class="diagram nr-fig">
+      <svg viewBox="0 0 720 210" role="img" aria-labelledby="fig-nr-swap-title">
+        <title id="fig-nr-swap-title">A request from a laptop's ephemeral port 51514 to a web server's port 443, and the reply from port 443 back to port 51514 with addresses and ports swapped</title>
+        <defs><marker id="nr-arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+        <marker id="nr-arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-allow" d="M0 0L10 5L0 10z"/></marker></defs>
+        <rect class="d-box-info" x="20" y="50" width="160" height="100" rx="8"/>
+        <text class="d-title" x="100" y="76" text-anchor="middle">Fan's laptop</text>
+        <text class="d-mono" x="100" y="98" text-anchor="middle">192.168.1.20</text>
+        <text class="d-muted" x="100" y="120" text-anchor="middle">port 51514</text>
+        <text class="d-muted" x="100" y="137" text-anchor="middle">(ephemeral, random)</text>
+        <rect class="d-box-accent" x="540" y="50" width="160" height="100" rx="8"/>
+        <text class="d-title" x="620" y="76" text-anchor="middle">Web server</text>
+        <text class="d-mono" x="620" y="98" text-anchor="middle">203.0.113.10</text>
+        <text class="d-muted" x="620" y="120" text-anchor="middle">port 443</text>
+        <text class="d-muted" x="620" y="137" text-anchor="middle">(well known, fixed)</text>
+        <text class="d-accent" x="360" y="40" text-anchor="middle">Request</text>
+        <text class="d-mono" x="360" y="62" text-anchor="middle">192.168.1.20:51514 → 203.0.113.10:443</text>
+        <path class="d-line-accent" d="M180 74H536" marker-end="url(#nr-arr-a)"/>
+        <path class="d-line-allow" d="M540 120H184" marker-end="url(#nr-arr-g)"/>
+        <text class="d-mono" x="360" y="140" text-anchor="middle">203.0.113.10:443 → 192.168.1.20:51514</text>
+        <text class="d-allow" x="360" y="160" text-anchor="middle">Reply: addresses and ports swap places</text>
+        <text class="d-muted" x="360" y="194" text-anchor="middle">The reply is a new packet travelling to port 51514. Every firewall on its way must let it through.</text>
+      </svg>
+      <figcaption>Written as address:port. NAT is left out here; it gets its own section below.</figcaption>
+    </figure>
+
+    <p>Which range the ephemeral port comes from depends on the client. Linux picks from 32768 upwards, modern Windows from 49152 upwards, and AWS's own NAT gateways, load balancers and Lambda functions use anything from 1024 to 65535. A rule meant to cover replies to any client therefore allows <strong>1024–65535</strong>.</p>
+
+    <h3>Ports that appear in exam scenarios</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Port</th><th>Protocol</th><th>Used by</th></tr></thead>
+      <tbody>
+        <tr><th>22</th><td>TCP</td><td>SSH: remote shell on Linux instances</td></tr>
+        <tr><th>3389</th><td>TCP</td><td>RDP: remote desktop on Windows instances</td></tr>
+        <tr><th>80 / 443</th><td>TCP</td><td>HTTP / HTTPS</td></tr>
+        <tr><th>53</th><td>UDP, and TCP for large answers</td><td>DNS</td></tr>
+        <tr><th>3306</th><td>TCP</td><td>MySQL, MariaDB, Aurora MySQL</td></tr>
+        <tr><th>5432</th><td>TCP</td><td>PostgreSQL, Aurora PostgreSQL</td></tr>
+        <tr><th>1433 / 1521</th><td>TCP</td><td>Microsoft SQL Server / Oracle</td></tr>
+        <tr><th>6379</th><td>TCP</td><td>Redis and Valkey (ElastiCache)</td></tr>
+        <tr><th>2049</th><td>TCP</td><td>NFS: Amazon EFS file systems</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="nr-bridge"><span class="nr-bridge-label">In AWS</span>
+      <ul>
+        <li>Every <strong>security group</strong> and <strong>network ACL</strong> rule names a protocol and a port range: "TCP 5432 from the app tier".</li>
+        <li>The reply-goes-to-an-ephemeral-port fact is the whole reason network ACLs need a <code>1024–65535</code> rule, as the <a href="#firewalls">firewalls</a> section explains.</li>
+      </ul>
+    </div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>An instance answers HTTPS but not <code>ping</code>. The firewall allows all TCP. Why?</summary>
+        <div class="reveal-body"><p><code>ping</code> uses ICMP, a separate protocol with no ports. Allowing TCP says nothing about ICMP; it needs its own rule.</p></div></details>
+      <details class="reveal"><summary>The database tier runs PostgreSQL. Which port does its firewall need to allow from the app tier?</summary>
+        <div class="reveal-body"><p>TCP 5432, the port PostgreSQL listens on. Nothing else needs to be open towards the database.</p></div></details>
+      <details class="reveal"><summary>A server sends a reply to a request that came from <code>198.51.100.7:40001</code>. What are the reply's destination address and port?</summary>
+        <div class="reveal-body"><p><code>198.51.100.7:40001</code>. The request's source becomes the reply's destination.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="routing">Routers and route tables</h2>
+    <ul class="chips nr-tags"><li class="chip accent">Exam tests this</li></ul>
+    <p>A <strong>router</strong> connects networks and moves each packet one step closer to its destination. It does that with a <strong>route table</strong>: a list of lines, each saying "for destinations in this block, send the packet to that next hop". The next hop (in AWS called the <strong>target</strong>) is another router, a gateway, or "deliver it here, it's local".</p>
+    <p>No router knows the whole path. Like road signs, each one only says which way to go next, and the packet is passed from router to router, hop by hop, until one of them can deliver it locally. Every router decides using only the packet's destination address.</p>
+
+    <h3>Directly connected, default, and most specific</h3>
+    <ul>
+      <li><strong>Directly connected networks</strong> need no instruction: a router knows the networks its own interfaces sit on and delivers to them itself.</li>
+      <li>The <strong>default route</strong>, <code>0.0.0.0/0</code>, matches every address. It means "anything I have no better line for goes this way", which is usually towards the internet. Your laptop's route table is little more than its local network plus a default route pointing at your home router.</li>
+      <li>When several lines match, the router uses the <strong>longest prefix match</strong>: the line with the largest /N, which is the smallest and therefore most specific block. The order in which lines were added does not matter. Since <code>0.0.0.0/0</code> has the shortest possible prefix, it can only ever win when nothing else matches.</li>
+    </ul>
+
+    <div class="nr-play" id="nr-route">
+      <h3>Route lookup</h3>
+      <p class="nr-hint">A router with four routes. Type a destination address, or pick one, and see which lines match and which one wins.</p>
+      <div class="table-wrap nr-rt"><table class="compare">
+        <thead><tr><th>Destination</th><th>Next hop</th><th>For this packet</th></tr></thead>
+        <tbody>
+          <tr id="nr-rt-0"><th><code>10.0.0.0/16</code></th><td>local: deliver on this network</td><td class="nr-status"></td></tr>
+          <tr id="nr-rt-1"><th><code>10.20.0.0/16</code></th><td>Router T, towards the Tide office</td><td class="nr-status"></td></tr>
+          <tr id="nr-rt-2"><th><code>10.20.5.0/24</code></th><td>Router V, a VPN to Tide's training centre</td><td class="nr-status"></td></tr>
+          <tr id="nr-rt-3"><th><code>0.0.0.0/0</code></th><td>Router I, towards the internet</td><td class="nr-status"></td></tr>
+        </tbody>
+      </table></div>
+      <div class="nr-fields">
+        <div class="nr-field"><label for="nr-route-in">Destination address</label><input id="nr-route-in" type="text" value="10.20.5.9" spellcheck="false" autocomplete="off" inputmode="decimal"></div>
+      </div>
+      <div class="nr-presets">
+        <button type="button" class="btn small" data-dst="10.0.11.4">10.0.11.4</button>
+        <button type="button" class="btn small" data-dst="10.20.5.9">10.20.5.9</button>
+        <button type="button" class="btn small" data-dst="10.20.9.1">10.20.9.1</button>
+        <button type="button" class="btn small" data-dst="10.200.1.1">10.200.1.1</button>
+        <button type="button" class="btn small" data-dst="203.0.113.80">203.0.113.80</button>
+      </div>
+      <div class="nr-out" id="nr-route-out" aria-live="polite"></div>
+    </div>
+
+    <h3>Both directions need a route</h3>
+    <p>The reply is routed separately, by its own destination, which is the original sender. If the way there has a route but the way back does not, the request arrives and the reply is lost, and from the client's side it looks exactly like a timeout. When a connection fails, check the route in both directions.</p>
+    <p>Routes are either typed in by hand (<strong>static</strong>) or learned from neighbouring routers (<strong>dynamic</strong>, usually with BGP; see <a href="#tunnels">tunnels</a>). Static routes never change on their own; dynamic ones change when the network does.</p>
+
+    <div class="nr-bridge"><span class="nr-bridge-label">In AWS</span>
+      <ul>
+        <li>Every VPC has a built-in router you never see. You give it instructions through <strong>route tables</strong>, one per subnet.</li>
+        <li>The directly connected network is the <strong><code>local</code> route</strong>: the VPC's whole block, present in every route table, impossible to delete.</li>
+        <li>A <strong>public subnet</strong> is simply one whose route table sends <code>0.0.0.0/0</code> to an internet gateway. A <strong>private subnet</strong> sends it to a NAT gateway, or nowhere.</li>
+        <li>A <strong>prefix list</strong> is a named set of CIDR blocks you can use as a single route destination. AWS publishes one for S3's addresses in each Region, and a gateway endpoint adds a route to it, which wins over <code>0.0.0.0/0</code> by longest prefix match.</li>
+      </ul>
+    </div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Why does <code>10.200.1.1</code> not use the <code>10.20.0.0/16</code> route?</summary>
+        <div class="reveal-body"><p>That block covers only addresses starting <code>10.20.</code>. The second octet of <code>10.200.1.1</code> is 200, not 20, so it is outside, and only the default route matches.</p></div></details>
+      <details class="reveal"><summary>A route table has no line for the internet at all. What happens to a packet for <code>203.0.113.80</code>?</summary>
+        <div class="reveal-body"><p>It is dropped. With no default route, nothing matches, and the router has nowhere to send it.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="nat">NAT: many devices, one public address</h2>
+    <ul class="chips nr-tags"><li class="chip accent">Exam tests this</li></ul>
+    <p>Network address translation (NAT) is what lets your laptop, with its private address, browse the internet. Your home router has one public address from your internet provider. When the laptop sends a packet out, the router rewrites the packet's source to its own public address and a port of its choosing, and writes the pairing down in a <strong>translation table</strong>. When the reply comes back to that public address and port, the router looks up the row, rewrites the destination back to the laptop's private address and port, and passes it in.</p>
+
+    <figure class="diagram nr-fig">
+      <svg viewBox="0 0 760 300" role="img" aria-labelledby="fig-nr-nat-title">
+        <title id="fig-nr-nat-title">A home router rewrites the source of outgoing packets from private addresses to its single public address and records each pairing in a translation table; an incoming packet from a stranger matches no row and is dropped</title>
+        <defs><marker id="nr-arr-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+        <marker id="nr-arr-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+        <marker id="nr-arr-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-deny" d="M0 0L10 5L0 10z"/></marker></defs>
+        <rect class="d-zone" x="10" y="20" width="190" height="180" rx="10"/>
+        <text class="d-title" x="24" y="42">Home network</text>
+        <text class="d-muted" x="24" y="60">192.168.1.0/24, private</text>
+        <rect class="d-box-info" x="24" y="72" width="162" height="50" rx="8"/>
+        <text class="d-title" x="105" y="93" text-anchor="middle">Laptop</text>
+        <text class="d-mono" x="105" y="112" text-anchor="middle">192.168.1.20:51514</text>
+        <rect class="d-box-info" x="24" y="134" width="162" height="50" rx="8"/>
+        <text class="d-title" x="105" y="155" text-anchor="middle">Phone</text>
+        <text class="d-mono" x="105" y="174" text-anchor="middle">192.168.1.21:49200</text>
+        <rect class="d-box-accent" x="250" y="72" width="160" height="112" rx="8"/>
+        <text class="d-title" x="330" y="98" text-anchor="middle">Home router</text>
+        <text class="d-muted" x="330" y="122" text-anchor="middle">inside 192.168.1.1</text>
+        <text class="d-muted" x="330" y="142" text-anchor="middle">outside 198.51.100.7</text>
+        <text class="d-muted" x="330" y="162" text-anchor="middle">(its one public address)</text>
+        <path class="d-line" d="M186 97H246" marker-end="url(#nr-arr-m)"/>
+        <path class="d-line" d="M186 159H246" marker-end="url(#nr-arr-m)"/>
+        <rect class="d-box" x="600" y="72" width="150" height="56" rx="8"/>
+        <text class="d-title" x="675" y="96" text-anchor="middle">Web server</text>
+        <text class="d-mono" x="675" y="116" text-anchor="middle">203.0.113.10:443</text>
+        <text class="d-mono" x="503" y="88" text-anchor="middle">src 198.51.100.7:40001</text>
+        <path class="d-line-accent" d="M410 100H596" marker-end="url(#nr-arr-b)"/>
+        <text class="d-accent" x="503" y="118" text-anchor="middle">source rewritten</text>
+        <rect class="d-box" x="600" y="148" width="150" height="52" rx="8"/>
+        <text class="d-title" x="675" y="170" text-anchor="middle">Stranger</text>
+        <text class="d-mono" x="675" y="189" text-anchor="middle">→ 198.51.100.7:5000</text>
+        <path class="d-line-deny" d="M600 174H414" marker-end="url(#nr-arr-d)"/>
+        <text class="d-deny" x="505" y="164" text-anchor="middle">no table row: dropped</text>
+        <path class="d-line" d="M330 184V208"/>
+        <rect class="d-box" x="190" y="208" width="320" height="82" rx="8"/>
+        <text class="d-title" x="350" y="230" text-anchor="middle">Translation table</text>
+        <text class="d-mono" x="350" y="254" text-anchor="middle">192.168.1.20:51514 ↔ 198.51.100.7:40001</text>
+        <text class="d-mono" x="350" y="274" text-anchor="middle">192.168.1.21:49200 ↔ 198.51.100.7:40002</text>
+      </svg>
+      <figcaption>Replies find their way in through the table. A packet nobody inside asked for has no row, so the router cannot know where it should go, and drops it.</figcaption>
+    </figure>
+
+    <p>That last point is why NAT is the standard answer to "outbound only". It is not a firewall rule; it is a consequence of the translation table. The outside world cannot start a conversation with a private device because there is no address it could send that conversation to.</p>
+
+    <h3>Two kinds of NAT</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Many-to-one</th><th>One-to-one</th></tr></thead>
+      <tbody>
+        <tr><th>What it maps</th><td>Many private addresses to one public address, told apart by port</td><td>One private address to one public address, permanently</td></tr>
+        <tr><th>Who can start a connection</th><td>Only the inside</td><td>Either side</td></tr>
+        <tr><th>At home</th><td>Your router, for every device</td><td>"Port forwarding" is a partial version, for one port</td></tr>
+        <tr><th>In AWS</th><td>NAT gateway</td><td>Internet gateway, for an instance with a public IPv4 address</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="nr-bridge"><span class="nr-bridge-label">In AWS</span>
+      <ul>
+        <li>A <strong>NAT gateway</strong> is the home router's NAT as a managed service: instances in private subnets get out, nobody gets in.</li>
+        <li>The <strong>internet gateway</strong> does one-to-one NAT for instances that have a public IPv4 address. The instance's operating system only ever sees its private address; the translation happens at the gateway.</li>
+        <li>IPv6 needs no translation, so "outbound only" for IPv6 is done by an <strong>egress-only internet gateway</strong>, which keeps the same kind of table without rewriting anything.</li>
+      </ul>
+    </div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>You run <code>ip addr</code> on an EC2 instance that has a public IPv4 address. Do you see the public address?</summary>
+        <div class="reveal-body"><p>No, only the private one. The internet gateway translates between the two, so the public address never reaches the instance.</p></div></details>
+      <details class="reveal"><summary>Why does a NAT device need to sit somewhere that can reach the internet itself?</summary>
+        <div class="reveal-body"><p>Because it sends the rewritten packets out under its own public address. If the NAT device has no route to the internet, it can translate but has nowhere to forward the result. In AWS, that is why a NAT gateway goes in a public subnet.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="firewalls">Firewalls: stateful and stateless</h2>
+    <ul class="chips nr-tags"><li class="chip accent">Exam tests this</li></ul>
+    <p>A firewall compares each packet's header fields (addresses, protocol, ports) with a list of rules, and lets it through or drops it. Firewalls differ in two ways that matter.</p>
+
+    <h3>Memory: stateful or stateless</h3>
+    <p>A <strong>stateful</strong> firewall keeps a <em>connection table</em>. When it allows a packet that starts a connection, it records that connection's 5-tuple. Any later packet belonging to a recorded connection, including every reply, passes without being checked against the rules. You write a rule for the request only.</p>
+    <p>A <strong>stateless</strong> firewall keeps no memory. It judges every packet on its own, so a reply is just another packet, travelling the other way to an ephemeral port. You need one rule to let the request in and a second rule, in the opposite direction, to let the reply out.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>A web server answering HTTPS</th><th>Stateful</th><th>Stateless</th></tr></thead>
+      <tbody>
+        <tr><th>Request arrives on TCP 443</th><td>Rule: allow inbound TCP 443. Connection recorded.</td><td>Rule: allow inbound TCP 443.</td></tr>
+        <tr><th>Reply leaves to the client's port 51514</th><td>Matches the recorded connection: allowed, no rule needed.</td><td>Needs its own rule: allow outbound TCP 1024–65535. Without it, the reply is dropped.</td></tr>
+        <tr><th>Server starts its own download (outbound)</th><td>Allowed by an outbound rule; the reply comes back in automatically.</td><td>Needs an outbound rule for the request and an inbound rule for 1024–65535 for the reply.</td></tr>
+      </tbody>
+    </table></div>
+    <p>The stateless failure is sneaky: the request gets in, the server sees it and answers, and the answer is silently dropped. From outside it looks like the server is not responding at all.</p>
+
+    <h3>Rule order: first match or all rules</h3>
+    <p>Some firewalls read their rules in number order and stop at the first rule that matches, with an implicit "deny everything" at the end; the order of rules then matters, and a deny placed before an allow wins. Others have only allow rules and check all of them: if any allows the packet it passes, otherwise it is dropped, and order cannot matter because there is nothing to conflict.</p>
+
+    <div class="nr-bridge"><span class="nr-bridge-label">In AWS</span>
+      <ul>
+        <li>A <strong>security group</strong> is stateful, has allow rules only, checks all of them, and sits on each network interface (an <strong>elastic network interface</strong>, or ENI, is a virtual network card).</li>
+        <li>A <strong>network ACL</strong> is stateless, has numbered allow and deny rules read in order, and sits on the subnet boundary.</li>
+        <li>So the reply rule (<code>1024–65535</code>) is something you write on network ACLs and never on security groups.</li>
+      </ul>
+    </div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A stateful firewall allows all outbound traffic and no inbound traffic. Can the server behind it download updates?</summary>
+        <div class="reveal-body"><p>Yes. The download is a connection the server started; the firewall records it, and the replies match the record. "No inbound rules" only blocks connections started from outside.</p></div></details>
+      <details class="reveal"><summary>In an ordered firewall, rule 100 allows all traffic and rule 200 denies one address. Is that address blocked?</summary>
+        <div class="reveal-body"><p>No. Rule 100 matches first and the firewall stops reading. The deny must have a lower number than the allow, for example 90.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="dns">DNS: from names to addresses</h2>
+    <ul class="chips nr-tags"><li class="chip accent">Exam tests this</li></ul>
+    <p>Packets need addresses; people and programs use names. The Domain Name System (DNS) turns one into the other. Two kinds of server do the work, and keeping them apart is most of what you need:</p>
+    <ul>
+      <li>An <strong>authoritative server</strong> holds the real records for a domain, for example every name under <code>courtside.example</code>. That set of records is called a <strong>zone</strong>. It only answers about its own zone.</li>
+      <li>A <strong>recursive resolver</strong> answers anything, by asking around on your behalf. Your laptop and your servers send all their questions to a resolver, which <strong>caches</strong> each answer for as long as the record's time to live (TTL) allows.</li>
+    </ul>
+
+    <figure class="diagram nr-fig">
+      <svg viewBox="0 0 760 256" role="img" aria-labelledby="fig-nr-dns-title">
+        <title id="fig-nr-dns-title">A browser asks a recursive resolver for a name; the resolver asks the root servers, then the .example servers, then the domain's authoritative servers, and returns the address to the browser</title>
+        <defs><marker id="nr-arr-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+        <marker id="nr-arr-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-allow" d="M0 0L10 5L0 10z"/></marker></defs>
+        <rect class="d-box-info" x="10" y="100" width="120" height="50" rx="8"/>
+        <text class="d-title" x="70" y="122" text-anchor="middle">Browser</text>
+        <text class="d-muted" x="70" y="140" text-anchor="middle">on the laptop</text>
+        <rect class="d-box-accent" x="270" y="90" width="170" height="70" rx="8"/>
+        <text class="d-title" x="355" y="118" text-anchor="middle">Recursive resolver</text>
+        <text class="d-muted" x="355" y="138" text-anchor="middle">asks around, caches</text>
+        <text class="d-mono" x="200" y="82" text-anchor="middle">1 www.courtside.example?</text>
+        <path class="d-line-accent" d="M130 112H266" marker-end="url(#nr-arr-n)"/>
+        <path class="d-line-allow" d="M270 138H134" marker-end="url(#nr-arr-r)"/>
+        <text class="d-allow" x="200" y="176" text-anchor="middle">5 203.0.113.10, cached for the TTL</text>
+        <rect class="d-box" x="520" y="14" width="230" height="52" rx="8"/>
+        <text class="d-title" x="635" y="36" text-anchor="middle">Root servers</text>
+        <text class="d-muted" x="635" y="55" text-anchor="middle">"ask the .example servers"</text>
+        <rect class="d-box" x="520" y="99" width="230" height="52" rx="8"/>
+        <text class="d-title" x="635" y="121" text-anchor="middle">.example servers</text>
+        <text class="d-muted" x="635" y="140" text-anchor="middle">"ask Courtside's servers"</text>
+        <rect class="d-box-allow" x="520" y="184" width="230" height="52" rx="8"/>
+        <text class="d-title" x="635" y="206" text-anchor="middle">Authoritative servers</text>
+        <text class="d-muted" x="635" y="225" text-anchor="middle">"www is 203.0.113.10"</text>
+        <path class="d-line-accent" d="M440 104L516 44" marker-end="url(#nr-arr-n)"/>
+        <path class="d-line-accent" d="M440 125H516" marker-end="url(#nr-arr-n)"/>
+        <path class="d-line-accent" d="M440 146L516 206" marker-end="url(#nr-arr-n)"/>
+        <text class="d-accent" x="470" y="70">2</text>
+        <text class="d-accent" x="476" y="118">3</text>
+        <text class="d-accent" x="470" y="190">4</text>
+      </svg>
+      <figcaption>The browser asks once. The resolver follows the referrals from the root down to the server that holds the zone, then remembers the answer.</figcaption>
+    </figure>
+
+    <h3>Records, private zones and forwarding</h3>
+    <ul>
+      <li>The records you will meet first: <strong>A</strong> (name to IPv4 address), <strong>AAAA</strong> (name to IPv6 address) and <strong>CNAME</strong> (name to another name).</li>
+      <li>A <strong>private zone</strong> holds names that exist only inside one organisation's network, such as <code>db.arena.internal</code>. Only resolvers inside that network know about it.</li>
+      <li><strong>Conditional forwarding</strong> tells a resolver "for names ending in this domain, do not ask around; ask that specific server". It is how two networks with their own private zones resolve each other's names.</li>
+      <li>DNS uses port 53, over UDP for ordinary lookups and TCP for large answers.</li>
+    </ul>
+
+    <div class="nr-bridge"><span class="nr-bridge-label">In AWS</span>
+      <ul>
+        <li>Every VPC comes with a recursive resolver, the <strong>Route 53 Resolver</strong>, at the VPC block's base address plus two (and at <code>169.254.169.253</code>).</li>
+        <li><strong>Route 53</strong> runs authoritative servers for your zones: <em>public hosted zones</em> for the internet, <em>private hosted zones</em> for names only your VPCs can resolve.</li>
+        <li><strong>Resolver endpoints</strong> are conditional forwarding across the VPC boundary: an inbound endpoint receives questions from your office's DNS servers, an outbound endpoint forwards the VPC's questions to them. Module 8 covers Route 53 in depth.</li>
+      </ul>
+    </div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>What is the difference between a resolver and an authoritative server?</summary>
+        <div class="reveal-body"><p>The authoritative server owns the answers for one zone. The resolver owns no answers; it finds them by asking authoritative servers, and caches what it learns.</p></div></details>
+      <details class="reveal"><summary>You change a record, and some users still reach the old address for an hour. Why?</summary>
+        <div class="reveal-body"><p>Resolvers cached the old answer and may keep using it until its TTL runs out. Lower the TTL before a planned change.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="layers">Layers: a map of who reads what</h2>
+    <ul class="chips nr-tags"><li class="chip accent">Exam tests the vocabulary</li></ul>
+    <p>Networking is built in layers. Each layer does one job and wraps what the layer above hands it, like envelopes inside envelopes: the application's data goes inside a TCP segment, that goes inside an IP packet, and that goes inside a frame on the wire. The textbook OSI model has seven layers; you only need the four below, and mostly their numbers, because the exam and AWS documentation use them as shorthand ("a layer 4 load balancer").</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Layer</th><th>Its job</th><th>Addressed by</th><th>AWS pieces that work here</th></tr></thead>
+      <tbody>
+        <tr><th>2 · Data link</th><td>Moves frames between neighbours on one link</td><td>MAC addresses (the network card's hardware address); VLAN tags</td><td>Direct Connect virtual interfaces (each is a VLAN); MACsec encryption on Direct Connect</td></tr>
+        <tr><th>3 · Network</th><td>Moves packets between networks</td><td>IP addresses</td><td>Route tables, internet and NAT gateways, Transit Gateway, network ACL address rules, IPsec VPNs, Gateway Load Balancer</td></tr>
+        <tr><th>4 · Transport</th><td>Connects programs, reliably (TCP) or not (UDP)</td><td>Ports</td><td>Security groups and network ACL port rules, Network Load Balancer</td></tr>
+        <tr><th>7 · Application</th><td>Carries what the program means: an HTTP request, a DNS query</td><td>URLs, host names, headers</td><td>Application Load Balancer, AWS WAF, API Gateway, CloudFront, Route 53, Network Firewall domain rules</td></tr>
+      </tbody>
+    </table></div>
+    <p>Layer 1 is the physical cable or fibre (a Direct Connect cross-connect lives there). Layers 5 and 6 rarely come up; the encryption in HTTPS, TLS, sits somewhere between 4 and 7 depending on who is counting, and the exam does not care.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>The higher the layer, the more a device can see and decide on. A layer 4 device knows addresses and ports. Only a layer 7 device can route by URL path, read a host name, or block a request because of what is inside it.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A load balancer must send <code>/api/*</code> to one fleet and <code>/images/*</code> to another. Which layer must it work at?</summary>
+        <div class="reveal-body"><p>Layer 7. The path is part of the HTTP request; a layer 4 device sees only addresses and ports. In AWS that is an Application Load Balancer.</p></div></details>
+      <details class="reveal"><summary>Can a security group block requests that contain a SQL injection string?</summary>
+        <div class="reveal-body"><p>No. It works at layers 3 and 4, on addresses, protocols and ports, and never sees the request's content. That is a layer 7 job, for AWS WAF.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="tunnels">Tunnels, VPNs, BGP and VLANs</h2>
+    <ul class="chips nr-tags"><li class="chip accent">Exam tests this</li></ul>
+    <p>Connecting an office to a VPC raises a problem: both sides use private addresses, and the internet will not carry private addresses. The answer is a tunnel.</p>
+
+    <h3>Tunnels and VPNs</h3>
+    <p>A <strong>tunnel</strong> wraps a whole packet, headers and all, as the payload of a new packet. This is called <strong>encapsulation</strong>. The new outer header carries the public addresses of the tunnel's two ends, so the internet can deliver it. At the far end the wrapper is removed and the original packet, with its private addresses, continues as if the two networks were wired together. Routers in between only ever read the outer header.</p>
+    <p>A <strong>VPN</strong> (virtual private network) is a tunnel that also encrypts the inner packet, so nobody on the way can read or alter it. <strong>IPsec</strong> is the standard protocol suite for that at layer 3. In a <strong>site-to-site VPN</strong> the tunnel runs between two routers, one on each side, and the machines behind them need no VPN software at all. In a <strong>client VPN</strong>, software on a person's laptop is one end of the tunnel.</p>
+
+    <figure class="diagram nr-fig">
+      <svg viewBox="0 0 760 270" role="img" aria-labelledby="fig-nr-tunnel-title">
+        <title id="fig-nr-tunnel-title">An office network and a VPC joined by an IPsec tunnel across the internet; the inner packet with private addresses is encrypted and carried inside an outer packet addressed between the two tunnel endpoints' public addresses</title>
+        <defs><marker id="nr-arr-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker></defs>
+        <rect class="d-zone" x="10" y="20" width="200" height="160" rx="10"/>
+        <text class="d-title" x="24" y="42">Office 172.16.0.0/16</text>
+        <rect class="d-box-info" x="24" y="54" width="172" height="40" rx="8"/>
+        <text class="d-mono" x="110" y="79" text-anchor="middle">server 172.16.4.10</text>
+        <rect class="d-box" x="24" y="114" width="172" height="52" rx="8"/>
+        <text class="d-title" x="110" y="136" text-anchor="middle">Office router</text>
+        <text class="d-muted" x="110" y="155" text-anchor="middle">public 198.51.100.20</text>
+        <path class="d-line" d="M110 94V110" marker-end="url(#nr-arr-t)"/>
+        <rect class="d-zone" x="550" y="20" width="200" height="160" rx="10"/>
+        <text class="d-title" x="564" y="42">VPC 10.0.0.0/16</text>
+        <rect class="d-box-info" x="564" y="54" width="172" height="40" rx="8"/>
+        <text class="d-mono" x="650" y="79" text-anchor="middle">database 10.0.10.7</text>
+        <rect class="d-box" x="564" y="114" width="172" height="52" rx="8"/>
+        <text class="d-title" x="650" y="136" text-anchor="middle">AWS VPN endpoint</text>
+        <text class="d-muted" x="650" y="155" text-anchor="middle">public 203.0.113.50</text>
+        <path class="d-line" d="M650 114V98" marker-end="url(#nr-arr-t)"/>
+        <rect class="d-box-accent" x="200" y="125" width="360" height="30" rx="15"/>
+        <text class="d-accent" x="380" y="145" text-anchor="middle">IPsec tunnel across the internet</text>
+        <rect class="d-box" x="40" y="196" width="680" height="62" rx="8"/>
+        <text class="d-mono" x="56" y="220">outer: 198.51.100.20 → 203.0.113.50</text>
+        <text class="d-muted" x="56" y="240">all that internet routers read</text>
+        <rect class="d-box-allow" x="380" y="204" width="330" height="46" rx="8"/>
+        <text class="d-mono" x="545" y="224" text-anchor="middle">inner: 172.16.4.10 → 10.0.10.7</text>
+        <text class="d-muted" x="545" y="241" text-anchor="middle">encrypted, private addresses intact</text>
+      </svg>
+      <figcaption>A packet inside a packet. The internet delivers the outer one between public addresses; the inner one arrives as if the two networks were directly connected.</figcaption>
+    </figure>
+
+    <h3>BGP: routers telling each other what they can reach</h3>
+    <p>Once the tunnel exists, each side still needs routes: the office router must know that <code>10.0.0.0/16</code> is through the tunnel, and AWS must know that <code>172.16.0.0/16</code> is too. You can type those in as static routes. Or the two routers can tell each other, using the <strong>Border Gateway Protocol</strong> (BGP): each one <em>advertises</em> the blocks it can deliver to, and the other adds them to its route table. If a tunnel goes down, its advertisements stop, the routes learned through it disappear, and traffic moves to whatever other path is still advertised, with nobody editing anything. Each network taking part in BGP is identified by an <strong>autonomous system number</strong> (ASN). BGP is also how the whole internet learns where every public block lives.</p>
+
+    <h3>VLANs: several networks on one cable</h3>
+    <p>A <strong>VLAN</strong> (virtual LAN) splits one physical link into several separate networks by stamping each frame with a number, the VLAN ID. Devices treat frames with different IDs as belonging to different networks, so one cable can carry, say, a private network and a public one side by side without them mixing.</p>
+
+    <h3>Private is not encrypted</h3>
+    <p>A dedicated line keeps your traffic off the internet, but nothing about a private line encrypts it. Encryption is something you add, at the layer you choose: <strong>MACsec</strong> encrypts at layer 2 on one link, between two directly connected devices; <strong>IPsec</strong> encrypts at layer 3, from one end of a tunnel to the other; <strong>TLS</strong> encrypts between the two applications, as HTTPS does.</p>
+
+    <div class="nr-bridge"><span class="nr-bridge-label">In AWS</span>
+      <ul>
+        <li><strong>Site-to-Site VPN</strong> is an IPsec tunnel between your router (the <em>customer gateway</em>) and an AWS endpoint, either a <em>virtual private gateway</em> on one VPC or a transit gateway. AWS gives you two tunnels, and BGP is how traffic fails over between them automatically.</li>
+        <li><strong>Client VPN</strong> is the laptop-to-VPC kind.</li>
+        <li><strong>Direct Connect</strong> is a private physical line into AWS. You carve it into <em>virtual interfaces</em>, each one a VLAN (private, public or transit), and each exchanges routes with AWS over BGP. It is not encrypted unless you add MACsec or run a VPN over it.</li>
+      </ul>
+    </div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>How can a tunnel carry packets addressed to <code>10.0.10.7</code> across the internet, which refuses private addresses?</summary>
+        <div class="reveal-body"><p>The internet never sees that address. The packet travels inside an outer packet addressed between the two tunnel endpoints' public addresses, and is unwrapped at the far end.</p></div></details>
+      <details class="reveal"><summary>What does BGP give you that static routes do not?</summary>
+        <div class="reveal-body"><p>Automatic updates. Routes are learned from the neighbour and withdrawn when a path fails, so traffic shifts to a working path without anyone editing a route table.</p></div></details>
+      <details class="reveal"><summary>Traffic runs over a private line between the office and AWS. Is it encrypted?</summary>
+        <div class="reveal-body"><p>Not unless you add encryption. Private means off the internet, not unreadable. Add MACsec on the link, an IPsec VPN over it, or TLS in the application.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="life">The life of one request</h2>
+    <ul class="chips nr-tags"><li class="chip info">Background: everything above, in one trip</li></ul>
+    <p>A fan at home opens the Courtside site. Step through the trip and watch the packet's header change. Before you click Next, say out loud what you expect the next device to do to it. Everything on the next page, the VPC mental model, is this same trip with AWS names on the boxes.</p>
+    <div class="nr-play" id="nr-life">
+      <div aria-live="polite">
+        <div class="nr-life-head"><span class="nr-life-count" id="nr-life-count"></span><span class="nr-life-title" id="nr-life-title"></span></div>
+        <p class="nr-life-where" id="nr-life-where"></p>
+        <div class="nr-pk" id="nr-life-packet"></div>
+        <div class="nr-life-text" id="nr-life-text"></div>
+        <p class="nr-life-concept" id="nr-life-concept"></p>
+      </div>
+      <noscript><p>This walkthrough needs JavaScript. The same trip is described in the sections above.</p></noscript>
+      <div class="nr-buttons">
+        <button type="button" class="btn small" id="nr-life-prev">Previous</button>
+        <button type="button" class="btn small primary" id="nr-life-next">Next</button>
+      </div>
+      <div class="nr-dots" id="nr-life-dots" role="group" aria-label="Jump to a step"></div>
+    </div>
+
+    <h3>Your home network is a tiny VPC</h3>
+    <p>Almost every piece of a VPC has a counterpart in the box under your desk. The differences are mostly about scale: a VPC lets you have many of each piece, and asks you to configure what the home router decides for you.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>At home</th><th>In a VPC</th><th>What changes</th></tr></thead>
+      <tbody>
+        <tr><th>Your network, <code>192.168.1.0/24</code></th><td>The VPC's block, such as <code>10.0.0.0/16</code></td><td>You choose it, so you can, and must, avoid overlaps.</td></tr>
+        <tr><th>One flat network</th><td>Many subnets, each in one Availability Zone</td><td>Subnets separate tiers and spread them across data centres.</td></tr>
+        <tr><th>The router's route table: local plus a default route</th><td>A route table per subnet, with a <code>local</code> route you cannot remove</td><td>Whether a subnet is public is decided by its route table.</td></tr>
+        <tr><th>The router's NAT</th><td>NAT gateway</td><td>Same job, outbound only, as a managed service.</td></tr>
+        <tr><th>Port forwarding to one device</th><td>A public IPv4 address on an instance, translated by the internet gateway</td><td>One-to-one, for all ports, controlled by firewall rules.</td></tr>
+        <tr><th>The router's built-in firewall</th><td>Security groups on each interface, network ACLs on each subnet</td><td>Two layers, one stateful and one stateless.</td></tr>
+        <tr><th>The router's DNS</th><td>Route 53 Resolver at the VPC base address plus two</td><td>Also answers names in your private hosted zones.</td></tr>
+        <tr><th>The internet provider</th><td>The internet gateway, and AWS's network behind it</td><td>Highly available by design; nothing for you to size.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout checkpoint"><span class="label">Checkpoint</span><p>If you can step through the trip above and say why each header changed, you are ready for the <a href="concepts.html">VPC mental model</a>. Its packet tracer asks the same questions, hop by hop, with AWS's pieces.</p></div>
+  </section>
+
+  <section>
+    <h2 id="glossary">Glossary</h2>
+    <p>Every networking term the Module 2 pages use without stopping to explain it, in alphabetical order. The other pages link here.</p>
+    <dl class="nr-gloss">
+      <dt id="g-asn">ASN (autonomous system number)</dt>
+      <dd>The number that identifies a network in BGP. A Site-to-Site VPN's customer gateway and a Direct Connect virtual interface both ask for yours.</dd>
+      <dt id="g-authoritative">Authoritative DNS server</dt>
+      <dd>The server that holds the real records for a zone. Route 53 hosted zones are served by authoritative servers. <a href="#dns">DNS</a></dd>
+      <dt id="g-bgp">BGP (Border Gateway Protocol)</dt>
+      <dd>How routers in different networks advertise the address blocks they can reach to each other, so routes are learned, and withdrawn on failure, automatically. <a href="#tunnels">Tunnels</a></dd>
+      <dt id="g-broadcast">Broadcast address</dt>
+      <dd>The last address of a block, which traditionally means "every device on this network". VPCs do not support broadcast, but AWS still reserves the address.</dd>
+      <dt id="g-cidr">CIDR block</dt>
+      <dd>A range of addresses written as a start address and a prefix length, such as <code>10.0.0.0/16</code>. The block holds 2<sup>(32 − N)</sup> addresses. <a href="#cidr">Addresses and CIDR blocks</a></dd>
+      <dt id="g-forwarding">Conditional forwarding</dt>
+      <dd>A DNS rule that sends questions for one domain to a named server instead of resolving them normally. Route 53 Resolver endpoints and forwarding rules do this between a VPC and an office. <a href="#dns">DNS</a></dd>
+      <dt id="g-customer-gateway">Customer gateway</dt>
+      <dd>Your side of a Site-to-Site VPN: the router or firewall in your office, and the AWS resource that describes it (its public IP address and BGP ASN).</dd>
+      <dt id="g-default-route">Default route</dt>
+      <dd>A route to <code>0.0.0.0/0</code> (or <code>::/0</code> for IPv6). It matches every destination, so it is used whenever no more specific route matches. <a href="#routing">Routing</a></dd>
+      <dt id="g-edge-to-edge">Edge-to-edge routing</dt>
+      <dd>Using a connected network's gateway as if it were your own: reaching the internet through a peer VPC's internet or NAT gateway, or your office through its VPN. VPC peering does not allow it; traffic over a peering connection must start or end inside one of the two VPCs.</dd>
+      <dt id="g-elastic-ip">Elastic IP address</dt>
+      <dd>A public IPv4 address you allocate to your account and keep until you release it, so it survives stopping or replacing an instance. NAT gateways use one. <a href="#private">Private and public</a></dd>
+      <dt id="g-encapsulation">Encapsulation</dt>
+      <dd>Wrapping a packet, headers and all, inside another packet. Each network layer does it, and tunnels do it on purpose. <a href="#tunnels">Tunnels</a></dd>
+      <dt id="g-eni">ENI (elastic network interface)</dt>
+      <dd>A virtual network card in a subnet, with a private IP address, a MAC address and security groups. Instances, load balancer nodes, interface endpoints and Lambda functions in a VPC all reach the network through ENIs.</dd>
+      <dt id="g-ephemeral">Ephemeral port</dt>
+      <dd>The random, temporary source port a client picks for one connection. Replies come back to it, which is why stateless firewalls need a rule for 1024–65535. <a href="#ports">Ports</a></dd>
+      <dt id="g-five-tuple">Five-tuple (5-tuple)</dt>
+      <dd>Protocol, source address, source port, destination address, destination port: the five values that identify one connection. <a href="#ports">Ports</a></dd>
+      <dt id="g-hosted-zone">Hosted zone</dt>
+      <dd>Route 53's name for a DNS zone. A public hosted zone answers the internet; a private hosted zone answers only inside the VPCs associated with it.</dd>
+      <dt id="g-igw">Internet gateway</dt>
+      <dd>The VPC's connection to the internet: a route target that also does one-to-one NAT for instances with public IPv4 addresses. <a href="#nat">NAT</a></dd>
+      <dt id="g-ipsec">IPsec</dt>
+      <dd>The protocol suite that encrypts and authenticates IP packets inside a tunnel. AWS Site-to-Site VPN uses it. <a href="#tunnels">Tunnels</a></dd>
+      <dt id="g-link-local">Link-local address</dt>
+      <dd>An address in <code>169.254.0.0/16</code>, meaningful only on the local link and never routed. AWS's instance metadata service (<code>169.254.169.254</code>) and DNS server (<code>169.254.169.253</code>) live there. <a href="#private">Private and public</a></dd>
+      <dt id="g-local-route">Local route</dt>
+      <dd>The route for the VPC's own block, present in every VPC route table and impossible to remove: everything inside the VPC can be routed to. <a href="#routing">Routing</a></dd>
+      <dt id="g-lpm">Longest prefix match</dt>
+      <dd>The rule for choosing between routes that all match: the one with the largest /N (the most specific block) wins. <a href="#routing">Routing</a></dd>
+      <dt id="g-macsec">MACsec</dt>
+      <dd>Encryption at layer 2, between two directly connected devices. AWS offers it on some dedicated Direct Connect connections. <a href="#tunnels">Tunnels</a></dd>
+      <dt id="g-nat">NAT (network address translation)</dt>
+      <dd>Rewriting addresses (and usually ports) as packets pass through a device, recorded in a translation table so replies can be rewritten back. <a href="#nat">NAT</a></dd>
+      <dt id="g-network-address">Network address</dt>
+      <dd>The first address of a block, which names the block itself, such as <code>10.0.10.0</code> for <code>10.0.10.0/24</code>. Not assigned to any device.</dd>
+      <dt id="g-prefix">Prefix length</dt>
+      <dd>The /N in a CIDR block: how many leading bits are fixed. Larger N, smaller block. <a href="#cidr">Addresses and CIDR blocks</a></dd>
+      <dt id="g-prefix-list">Prefix list</dt>
+      <dd>A named set of CIDR blocks that route tables and security groups can refer to as one entry. AWS maintains one per Region for S3 and for DynamoDB; you can make your own. <a href="#routing">Routing</a></dd>
+      <dt id="g-private">Private address</dt>
+      <dd>An address in <code>10.0.0.0/8</code>, <code>172.16.0.0/12</code> or <code>192.168.0.0/16</code>: free for anyone to reuse and never routed on the internet. <a href="#private">Private and public</a></dd>
+      <dt id="g-resolver">Recursive resolver</dt>
+      <dd>The DNS server your machines ask. It finds answers by asking authoritative servers and caches them. In a VPC, the Route 53 Resolver. <a href="#dns">DNS</a></dd>
+      <dt id="g-route-table">Route table</dt>
+      <dd>A list of "destination block → next hop" lines that a router consults for every packet. In a VPC, each subnet is associated with one. <a href="#routing">Routing</a></dd>
+      <dt id="g-stateful">Stateful firewall</dt>
+      <dd>A firewall that records the connections it allows and lets their replies through automatically. Security groups are stateful. <a href="#firewalls">Firewalls</a></dd>
+      <dt id="g-stateless">Stateless firewall</dt>
+      <dd>A firewall that judges each packet on its own, so replies need their own rules. Network ACLs are stateless. <a href="#firewalls">Firewalls</a></dd>
+      <dt id="g-mask">Subnet mask</dt>
+      <dd>The older way of writing a prefix length, as an address: <code>/24</code> is <code>255.255.255.0</code>. <a href="#cidr">Addresses and CIDR blocks</a></dd>
+      <dt id="g-target">Target (next hop)</dt>
+      <dd>Where a route sends matching packets: <code>local</code>, an internet gateway, a NAT gateway, a peering connection, an endpoint, a transit gateway.</dd>
+      <dt id="g-transitive">Transitive routing</dt>
+      <dd>Reaching C from A by passing through B. A hub such as a transit gateway allows it; VPC peering does not.</dd>
+      <dt id="g-ttl">TTL (time to live)</dt>
+      <dd>In DNS, how many seconds a resolver may cache a record before asking again. <a href="#dns">DNS</a></dd>
+      <dt id="g-tunnel">Tunnel</dt>
+      <dd>A path between two endpoints that carries packets inside other packets, so two private networks can talk across a public one. <a href="#tunnels">Tunnels</a></dd>
+      <dt id="g-vif">Virtual interface (VIF)</dt>
+      <dd>A VLAN on a Direct Connect connection. A private VIF reaches VPCs, a public VIF reaches AWS's public service endpoints, a transit VIF reaches transit gateways. <a href="#tunnels">Tunnels</a></dd>
+      <dt id="g-vgw">Virtual private gateway</dt>
+      <dd>The AWS end of a Site-to-Site VPN or a private VIF when it attaches to a single VPC.</dd>
+      <dt id="g-vlan">VLAN (virtual LAN)</dt>
+      <dd>A separate logical network on a shared physical link, told apart by a number stamped on each frame. <a href="#tunnels">Tunnels</a></dd>
+      <dt id="g-vpn">VPN (virtual private network)</dt>
+      <dd>An encrypted tunnel. Site-to-site joins two networks; client VPN joins one person's device to a network. <a href="#tunnels">Tunnels</a></dd>
+    </dl>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  function el(id) { return document.getElementById(id); }
+  function fmt(n) { return n.toLocaleString("en-US"); }
+  var TWO32 = 4294967296;
+
+  /* ---------- IPv4 helpers: plain arithmetic, no bitwise operators, so nothing turns negative ---------- */
+  var IP_RE = /^\s*(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\s*(?:\/\s*(\d{1,2}))?\s*$/;
+
+  function parse(text) {
+    var m = IP_RE.exec(text || ""), ip = 0, i, o;
+    if (!m) { return null; }
+    for (i = 1; i <= 4; i++) {
+      o = Number(m[i]);
+      if (o > 255) { return null; }
+      ip = ip * 256 + o;
+    }
+    var has = m[5] !== undefined;
+    var p = has ? Number(m[5]) : 32;
+    if (p > 32) { return null; }
+    var size = Math.pow(2, 32 - p);
+    var first = Math.floor(ip / size) * size;
+    return { ip: ip, prefix: p, hasPrefix: has, size: size, first: first, last: first + size - 1 };
+  }
+
+  function dotted(n) {
+    return [Math.floor(n / 16777216) % 256, Math.floor(n / 65536) % 256, Math.floor(n / 256) % 256, n % 256].join(".");
+  }
+  function label(b) { return dotted(b.first) + "/" + b.prefix; }
+  function contains(a, b) { return b.first >= a.first && b.last <= a.last; }
+  function code(t) { return "<code>" + t + "</code>"; }
+  function verdict(cls, text) { return '<span class="nr-verdict' + (cls ? " " + cls : "") + '">' + text + "</span>"; }
+
+  function bitsHtml(n, p) {
+    var parts = [], o, i, oct, bits, k;
+    for (o = 0; o < 4; o++) {
+      oct = Math.floor(n / Math.pow(2, 24 - 8 * o)) % 256;
+      bits = "";
+      for (i = 7; i >= 0; i--) { bits += Math.floor(oct / Math.pow(2, i)) % 2; }
+      k = Math.max(0, Math.min(8, p - 8 * o));
+      parts.push((k ? '<span class="nr-net">' + bits.slice(0, k) + "</span>" : "") +
+                 (k < 8 ? '<span class="nr-host">' + bits.slice(k) + "</span>" : ""));
+    }
+    return parts.join(".");
+  }
+
+  /* ---------- CIDR explorer ---------- */
+  var SPECIAL = [
+    ["10.0.0.0/8", "Private: inside <code>10.0.0.0/8</code>, one of the three RFC 1918 blocks. Never routed on the internet."],
+    ["172.16.0.0/12", "Private: inside <code>172.16.0.0/12</code>, one of the three RFC 1918 blocks. Never routed on the internet."],
+    ["192.168.0.0/16", "Private: inside <code>192.168.0.0/16</code>, one of the three RFC 1918 blocks. Never routed on the internet."],
+    ["169.254.0.0/16", "Link-local: meaningful only on the local link. AWS keeps instance metadata (<code>169.254.169.254</code>) and DNS (<code>169.254.169.253</code>) here."],
+    ["127.0.0.0/8", "Loopback: a machine talking to itself."],
+    ["192.0.2.0/24", "Public, but set aside for documentation examples, so it belongs to nobody."],
+    ["198.51.100.0/24", "Public, but set aside for documentation examples, so it belongs to nobody."],
+    ["203.0.113.0/24", "Public, but set aside for documentation examples, so it belongs to nobody."]
+  ].map(function (s) { return { block: parse(s[0]), text: s[1] }; });
+
+  function kindOf(b) {
+    var i;
+    if (b.prefix === 0) { return "Every IPv4 address. As a route destination it is the default route; as a firewall source it means \"from anywhere\"."; }
+    for (i = 0; i < SPECIAL.length; i++) { if (contains(SPECIAL[i].block, b)) { return SPECIAL[i].text; } }
+    for (i = 0; i < SPECIAL.length; i++) { if (contains(b, SPECIAL[i].block)) { return "Mixed: this block holds private or special-purpose addresses as well as public ones."; } }
+    return "Public: unique on the internet, owned by whoever it was assigned to.";
+  }
+
+  function awsHtml(b) {
+    if (b.prefix < 16) { return "Too large for one VPC block: AWS allows /16 (65,536 addresses) at most."; }
+    if (b.prefix > 28) { return "Too small for a subnet: AWS allows /28 (16 addresses) at least."; }
+    var items = [[b.first, "network"], [b.first + 1, "VPC router"], [b.first + 2, "DNS"], [b.first + 3, "future use"]];
+    var list = items.map(function (x) { return "<li>" + code(dotted(x[0])) + " " + x[1] + "</li>"; }).join("");
+    list += '<li class="nr-yours">' + code(dotted(b.first + 4)) + " to " + code(dotted(b.last - 1)) + " yours: " + fmt(b.size - 5) + "</li>";
+    list += "<li>" + code(dotted(b.last)) + " broadcast</li>";
+    return "Valid size for a VPC block or a subnet (/16 to /28). As a subnet, AWS keeps five addresses and leaves you " +
+      fmt(b.size - 5) + ':<ul class="nr-reserved">' + list + "</ul>";
+  }
+
+  function compareHtml(a, text) {
+    if (!text || !text.trim()) { return ""; }
+    var c = parse(text);
+    if (!c) { return '<p class="nr-err">The comparison box needs an address such as 10.0.10.7 or a block such as 10.0.0.0/16.</p>'; }
+    if (!c.hasPrefix) {
+      var inside = c.ip >= a.first && c.ip <= a.last;
+      var why = a.prefix === 0 ? "every address is inside " + code(label(a)) + "."
+        : (inside ? "its first " + a.prefix + " bits match the block's fixed bits."
+                  : "its first " + a.prefix + " bits differ from the block's fixed bits.");
+      return "<p>" + verdict(inside ? "nr-yes" : "nr-no", inside ? "INSIDE" : "OUTSIDE") +
+        code(dotted(c.ip)) + (inside ? " is inside " : " is outside ") + code(label(a)) + ": " + why + "</p>";
+    }
+    var small, big;
+    if (c.first === a.first && c.prefix === a.prefix) {
+      return "<p>" + verdict("", "SAME BLOCK") + "Both boxes describe " + code(label(a)) + ".</p>";
+    }
+    if (contains(a, c)) { small = c; big = a; } else if (contains(c, a)) { small = a; big = c; }
+    if (small) {
+      return "<p>" + verdict("", "OVERLAP") + code(label(small)) + " sits entirely inside " + code(label(big)) +
+        ". That is exactly what a subnet inside its VPC looks like, and exactly what two separate networks you want to connect must avoid.</p>";
+    }
+    return "<p>" + verdict("nr-yes", "NO OVERLAP") + code(label(a)) + " and " + code(label(c)) +
+      " share no address, so networks using them could be connected and routed between.</p>";
+  }
+
+  function renderCidr() {
+    var out = el("nr-cidr-out");
+    var b = parse(el("nr-cidr-in").value);
+    if (!b) {
+      out.innerHTML = '<p class="nr-err">Type a block such as 10.0.0.0/16: four numbers from 0 to 255, a slash, and a prefix length from 0 to 32.</p>';
+      return;
+    }
+    if (!b.hasPrefix) {
+      out.innerHTML = '<p class="nr-err">Add a prefix length, for example ' + dotted(b.ip) + "/24.</p>";
+      return;
+    }
+    var html = "";
+    if (b.ip !== b.first) {
+      html += "<p>A /" + b.prefix + " block starts on a multiple of its size (" + fmt(b.size) + " addresses), so " +
+        code(dotted(b.ip) + "/" + b.prefix) + " means " + code(label(b)) + ".</p>";
+    }
+    html += '<p class="nr-bits" aria-hidden="true">' + bitsHtml(b.first, b.prefix) + "</p>";
+    html += "<p>" + (b.prefix === 0 ? "No bits are fixed" : "The first <strong>" + b.prefix + "</strong> bits (highlighted) are fixed") +
+      " and the last " + (32 - b.prefix) + " can be anything: 2<sup>" + (32 - b.prefix) + "</sup> = " + fmt(b.size) +
+      (b.size === 1 ? " address." : " addresses.") + "</p>";
+    html += '<dl class="nr-facts">' +
+      "<dt>Block</dt><dd>" + code(label(b)) + "</dd>" +
+      "<dt>Range</dt><dd>" + code(dotted(b.first)) + " to " + code(dotted(b.last)) + "</dd>" +
+      "<dt>Subnet mask</dt><dd>" + code(dotted(TWO32 - b.size)) + "</dd>" +
+      "<dt>Kind</dt><dd>" + kindOf(b) + "</dd>" +
+      "<dt>In AWS</dt><dd>" + awsHtml(b) + "</dd></dl>";
+    html += compareHtml(b, el("nr-cidr-cmp").value);
+    out.innerHTML = html;
+  }
+
+  /* ---------- Route lookup ---------- */
+  var ROUTES = ["10.0.0.0/16", "10.20.0.0/16", "10.20.5.0/24", "0.0.0.0/0"].map(parse);
+  var HOPS = ["is delivered locally, on this network", "goes to Router T", "goes to Router V", "goes to Router I, towards the internet"];
+
+  function renderRoute() {
+    var out = el("nr-route-out");
+    var d = parse(el("nr-route-in").value);
+    var rows = ROUTES.map(function (r, k) { return el("nr-rt-" + k); });
+    var i, best = -1, count = 0;
+    rows.forEach(function (row) { row.className = ""; row.querySelector(".nr-status").textContent = ""; });
+    if (!d || (d.hasPrefix && d.prefix !== 32)) {
+      out.innerHTML = '<p class="nr-err">Type one address, such as 10.20.5.9 (no /prefix).</p>';
+      return;
+    }
+    for (i = 0; i < ROUTES.length; i++) {
+      if (d.ip >= ROUTES[i].first && d.ip <= ROUTES[i].last) {
+        count++;
+        if (best < 0 || ROUTES[i].prefix > ROUTES[best].prefix) { best = i; }
+      }
+    }
+    for (i = 0; i < ROUTES.length; i++) {
+      var hit = d.ip >= ROUTES[i].first && d.ip <= ROUTES[i].last;
+      var status = rows[i].querySelector(".nr-status");
+      if (i === best) { rows[i].className = "nr-win"; status.textContent = "Wins: most specific (/" + ROUTES[i].prefix + ")"; }
+      else if (hit) { rows[i].className = "nr-match"; status.textContent = "Matches, less specific (/" + ROUTES[i].prefix + ")"; }
+      else { rows[i].className = "nr-nomatch"; status.textContent = "No match"; }
+    }
+    var ip = code(dotted(d.ip));
+    if (count === 1) {
+      out.innerHTML = "<p>" + ip + " matches only the default route, so the packet " + HOPS[best] + ".</p>";
+    } else {
+      out.innerHTML = "<p>" + ip + " matches " + count + " routes. The most specific is " + code(label(ROUTES[best])) +
+        ", so the packet " + HOPS[best] + ". The order of the lines plays no part.</p>";
+    }
+  }
+
+  /* ---------- Life of a request ---------- */
+  var STEPS = [
+    { title: "Look up the name", where: "Fan's laptop → DNS resolver", proto: "UDP",
+      src: "192.168.1.20:53001", dst: "192.168.1.1:53", changed: [],
+      text: "<p>The browser has a name, <code>www.courtside.example</code>, but packets need an address. It sends a DNS question over UDP port 53 to the resolver its network handed out, here the home router, which passes it on to the internet provider's resolver.</p><p>That resolver asks the root servers, then the <code>.example</code> servers, then Courtside's authoritative servers (Route 53, in AWS). The answer comes back: <code>203.0.113.10</code>.</p>",
+      concept: "Ideas used: <a href='#dns'>DNS</a>, <a href='#ports'>ports</a>" },
+    { title: "Open a connection", where: "Fan's laptop", proto: "TCP",
+      src: "192.168.1.20:51514", dst: "203.0.113.10:443", changed: [],
+      text: "<p>The browser opens a TCP connection to port 443, HTTPS, from a random ephemeral port, 51514. This packet is the first of the TCP handshake.</p><p>The laptop checks its own route table. <code>203.0.113.10</code> is not inside its network, <code>192.168.1.0/24</code>, so only the default route matches, and the packet goes to the home router.</p>",
+      concept: "Ideas used: <a href='#ports'>ports</a>, <a href='#routing'>routing</a>" },
+    { title: "NAT on the way out", where: "Home router", proto: "TCP",
+      src: "198.51.100.7:40001", dst: "203.0.113.10:443", changed: ["src"],
+      text: "<p><code>192.168.1.20</code> is a private address: no reply could find it across the internet. The router rewrites the source to its one public address and a free port, <code>198.51.100.7:40001</code>, and records the pair in its translation table.</p>",
+      concept: "Ideas used: <a href='#nat'>NAT</a>, <a href='#private'>private addresses</a>" },
+    { title: "Across the internet", where: "Internet routers, hop by hop", proto: "TCP",
+      src: "198.51.100.7:40001", dst: "203.0.113.10:443", changed: [],
+      text: "<p>Each router on the way reads only the destination, finds its longest matching route and hands the packet one hop on. They know where <code>203.0.113.10</code> lives because AWS's routers advertise that block to the rest of the internet with BGP. Nothing in the header changes here.</p>",
+      concept: "Ideas used: <a href='#routing'>routing</a>, <a href='#tunnels'>BGP</a>" },
+    { title: "Into the VPC", where: "Courtside VPC: the internet gateway", proto: "TCP",
+      src: "198.51.100.7:40001", dst: "10.0.0.9:443", changed: ["dst"],
+      text: "<p><code>203.0.113.10</code> is the public IPv4 address AWS mapped to the web server. The internet gateway translates it one to one into the server's private address, <code>10.0.0.9</code>, in the public subnet <code>10.0.0.0/24</code>. The server's operating system never sees its public address at all.</p>",
+      concept: "Ideas used: <a href='#nat'>one-to-one NAT</a>" },
+    { title: "Two firewalls let it in", where: "Subnet boundary, then the server's network interface", proto: "TCP",
+      src: "198.51.100.7:40001", dst: "10.0.0.9:443", changed: [],
+      text: "<p>Crossing into the subnet, the <strong>network ACL</strong> (stateless, ordered rules) finds <em>allow inbound TCP 443 from 0.0.0.0/0</em>. At the server's network interface, the <strong>security group</strong> (stateful) allows TCP 443 and records the connection. The web server receives the request.</p>",
+      concept: "Ideas used: <a href='#firewalls'>stateful and stateless firewalls</a>" },
+    { title: "The reply sets off", where: "Web server → subnet boundary → VPC router", proto: "TCP",
+      src: "10.0.0.9:443", dst: "198.51.100.7:40001", changed: ["src", "dst"], swap: true,
+      text: "<p>Source and destination swap. The security group finds the connection it recorded and lets the reply out without consulting any rule. The network ACL remembers nothing, so it needs an outbound rule that covers port 40001: <em>allow TCP 1024–65535</em> does.</p><p>Then the route table reads the destination. <code>198.51.100.7</code> is outside <code>10.0.0.0/16</code>, so the <code>local</code> route does not match, and <code>0.0.0.0/0</code> sends the reply to the internet gateway.</p>",
+      concept: "Ideas used: <a href='#firewalls'>firewalls</a>, <a href='#ports'>ephemeral ports</a>, <a href='#routing'>routing</a>" },
+    { title: "Out of the VPC", where: "Internet gateway → internet", proto: "TCP",
+      src: "203.0.113.10:443", dst: "198.51.100.7:40001", changed: ["src"],
+      text: "<p>The internet gateway translates the private source back to the public address, so the reply comes from the same address the browser called. Internet routers carry it back hop by hop, again reading only the destination.</p>",
+      concept: "Ideas used: <a href='#nat'>NAT</a>, <a href='#routing'>routing</a>" },
+    { title: "NAT on the way back", where: "Home router → fan's laptop", proto: "TCP",
+      src: "203.0.113.10:443", dst: "192.168.1.20:51514", changed: ["dst"],
+      text: "<p>The router finds port 40001 in its translation table and rewrites the destination to <code>192.168.1.20:51514</code>. The browser matches the packet to its connection, and the handshake carries on.</p><p>Every later packet of the page load (the TLS handshake, the HTTP request, the response) takes these same paths. A packet for <code>198.51.100.7</code> that matches no row, someone trying to start a connection inwards, is dropped right here.</p>",
+      concept: "Ideas used: <a href='#nat'>NAT</a>" }
+  ];
+  var cur = 0;
+
+  function field(name, value, changed, swap) {
+    return '<div class="' + (changed ? "nr-changed" + (swap ? " nr-swap" : "") : "") + '"><span class="nr-pk-label">' + name +
+      "</span><code>" + value + "</code></div>";
+  }
+
+  function renderLife() {
+    var s = STEPS[cur], i;
+    el("nr-life-count").textContent = "Step " + (cur + 1) + " of " + STEPS.length;
+    el("nr-life-title").textContent = s.title;
+    el("nr-life-where").textContent = "Where: " + s.where;
+    el("nr-life-packet").innerHTML = field("Protocol", s.proto, false) +
+      field("Source", s.src, s.changed.indexOf("src") >= 0, s.swap) +
+      field("Destination", s.dst, s.changed.indexOf("dst") >= 0, s.swap);
+    el("nr-life-text").innerHTML = s.text;
+    el("nr-life-concept").innerHTML = s.concept;
+    el("nr-life-prev").disabled = cur === 0;
+    el("nr-life-next").textContent = cur === STEPS.length - 1 ? "Start again" : "Next";
+    var dots = el("nr-life-dots").querySelectorAll("button");
+    for (i = 0; i < dots.length; i++) {
+      if (i === cur) { dots[i].setAttribute("aria-current", "step"); } else { dots[i].removeAttribute("aria-current"); }
+    }
+  }
+
+  function initLife() {
+    var box = el("nr-life-dots"), i, b;
+    if (!box) { return; }
+    for (i = 0; i < STEPS.length; i++) {
+      b = document.createElement("button");
+      b.type = "button";
+      b.textContent = String(i + 1);
+      b.setAttribute("aria-label", "Step " + (i + 1) + ": " + STEPS[i].title);
+      b.setAttribute("data-step", String(i));
+      box.appendChild(b);
+    }
+    box.addEventListener("click", function (e) {
+      var t = e.target.closest("button[data-step]");
+      if (t) { cur = Number(t.getAttribute("data-step")); renderLife(); }
+    });
+    el("nr-life-prev").addEventListener("click", function () { if (cur > 0) { cur--; renderLife(); } });
+    el("nr-life-next").addEventListener("click", function () { cur = cur === STEPS.length - 1 ? 0 : cur + 1; renderLife(); });
+    renderLife();
+  }
+
+  /* ---------- Wiring ---------- */
+  function initCidr() {
+    var box = el("nr-cidr");
+    if (!box) { return; }
+    el("nr-cidr-in").addEventListener("input", renderCidr);
+    el("nr-cidr-cmp").addEventListener("input", renderCidr);
+    box.querySelector(".nr-presets").addEventListener("click", function (e) {
+      var t = e.target.closest("button[data-cidr]");
+      if (!t) { return; }
+      el("nr-cidr-in").value = t.getAttribute("data-cidr");
+      el("nr-cidr-cmp").value = t.getAttribute("data-cmp") || "";
+      renderCidr();
+    });
+    renderCidr();
+  }
+
+  function initRoute() {
+    var box = el("nr-route");
+    if (!box) { return; }
+    el("nr-route-in").addEventListener("input", renderRoute);
+    box.querySelector(".nr-presets").addEventListener("click", function (e) {
+      var t = e.target.closest("button[data-dst]");
+      if (!t) { return; }
+      el("nr-route-in").value = t.getAttribute("data-dst");
+      renderRoute();
+    });
+    renderRoute();
+  }
+
+  initCidr();
+  initRoute();
+  initLife();
+})();
+</script>
+</body>
+</html>

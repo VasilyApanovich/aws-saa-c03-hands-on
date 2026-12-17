@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision guides · Module 8 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the decision guides. Prefix: dec- */
+  .dec-q { margin: 18px 0; padding: 18px 20px 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .dec-q-label { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  mark.dec-m { color: var(--text); background: var(--surface-2); padding: 1px 4px; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  mark.dec-m1 { background: var(--info-soft); box-shadow: inset 0 -2px 0 var(--info); }
+  mark.dec-m2 { background: var(--allow-soft); box-shadow: inset 0 -2px 0 var(--allow); }
+  mark.dec-m3 { background: var(--warn-soft); box-shadow: inset 0 -2px 0 var(--warn); }
+  mark.dec-m4 { background: var(--deny-soft); box-shadow: inset 0 -2px 0 var(--deny); }
+  mark.dec-m sup { font-size: 10px; font-weight: 700; margin-left: 2px; }
+  .dec-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 14px; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+  .dec-legend li { margin: 0; }
+  .dec-legend mark { font-weight: 700; margin-right: 4px; }
+  .dec-options details.reveal > summary { font-weight: 500; align-items: flex-start; }
+  .dec-options details.reveal > summary::before { margin-top: 3px; }
+  main details.reveal > summary::before { flex: none; }
+  .dec-options .dec-letter { flex: none; font-weight: 700; }
+  .dec-verdict { font-weight: 700; }
+  .dec-verdict.dec-ok { color: var(--allow); }
+  .dec-verdict.dec-no { color: var(--deny); }
+  table.dec-map td:first-child { font-weight: 600; width: 30%; }
+  table.dec-map td:nth-child(2) { width: 27%; }
+  table.dec-moves td:first-child { font-weight: 700; color: var(--accent-text); white-space: nowrap; }
+  .dec-guide { margin-top: 44px; }
+  table.dec-moves { min-width: 540px; }
+  table.dec-map { min-width: 640px; }
+  table.compare { min-width: 560px; }
+  table.compare.dec-cols4 { min-width: 660px; }
+  main table tbody tr:last-child > th { border-bottom: 0; }
+  @media print {
+    table.dec-moves, table.dec-map, table.compare, table.compare.dec-cols4 { min-width: 0; }
+  }
+</style>
+</head>
+<body data-root="../../" data-module="m08" data-page="decisions">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 8 · Decision guides</p>
+    <h1>Choosing DNS and edge services</h1>
+    <p class="lede">This page teaches nothing new. It trains you to spot the phrase in a DNS or edge question that decides between Route 53, CloudFront and Global Accelerator, and between the options inside each.</p>
+    <ul class="chips"><li class="chip">About 35 min</li><li class="chip accent">Exam tasks 2.2, 3.4, 4.4</li><li class="chip">10 confusable pairs</li><li class="chip">8 traps</li></ul>
+  </div>
+
+  <section>
+    <h2 id="how-to-read">How to read a DNS or edge question</h2>
+    <p>Edge questions look alike because three services all claim to make an application "faster and more available for global users". They work at different layers, and the question nearly always tells you which layer it means. Make four moves before you read the options.</p>
+
+    <div class="table-wrap"><table class="dec-moves">
+      <thead><tr><th>Move</th><th>Ask</th><th>What the answer settles</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><strong>What is the traffic?</strong> HTTP(S) content that can be cached, HTTP(S) that is dynamic, or non-HTTP (TCP or UDP: games, VoIP, IoT, MQTT).</td><td>The service family. Cacheable HTTP points to CloudFront (CDN, content delivery network). Non-HTTP rules CloudFront out and points to Global Accelerator.</td></tr>
+        <tr><td>2</td><td><strong>What does the client hold on to?</strong> A name it resolves each time, or a fixed IP address that someone allowlisted in a firewall.</td><td>DNS-based steering (Route 53) versus static anycast IPs (Global Accelerator). DNS answers are cached for the TTL (time to live), so DNS failover is never instant.</td></tr>
+        <tr><td>3</td><td><strong>Who must be routed where, and why?</strong> By lowest latency, by the user's country (law, licensing, language), by a percentage (canary), by health only, or by the client's IP range.</td><td>The routing policy. Each reason has exactly one policy built for it.</td></tr>
+        <tr><td>4</td><td><strong>Which phrase rules options out?</strong> "Zone apex", "fixed IP addresses", "only through CloudFront", "multiple files", "within seconds", "on-premises resolvers".</td><td>The eliminations. Each of those phrases removes at least one option that would otherwise work.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout why"><span class="label">Why</span><p>Route 53 only answers "which IP should this name resolve to?"; it never touches the packets afterwards. CloudFront terminates HTTP at the edge and can keep a copy. Global Accelerator carries packets over the AWS network from the nearest edge but caches nothing. Once you know which of those three jobs the question needs, most options fall away.</p></div>
+
+    <h3>One question, worked through</h3>
+    <p>Choose an option before opening any of them. The numbers on the highlights match the four moves.</p>
+
+    <ul class="dec-legend" aria-label="Highlight legend">
+      <li><mark class="dec-m dec-m1">1</mark>what the traffic is</li>
+      <li><mark class="dec-m dec-m2">2</mark>what the client holds on to</li>
+      <li><mark class="dec-m dec-m3">3</mark>the routing reason</li>
+      <li><mark class="dec-m dec-m4">4</mark>the phrase that rules options out</li>
+    </ul>
+
+    <div class="dec-q">
+      <p class="dec-q-label">Practice scenario, written for this course</p>
+      <p>Courtside streams live play-by-play to arena scoreboards using a <mark class="dec-m dec-m1">custom protocol over UDP<sup>1</sup></mark>. The backend runs on Network Load Balancers in us-east-1 and eu-west-1. Arena IT teams <mark class="dec-m dec-m2">allowlist outbound traffic by IP address<sup>2</sup></mark> and will not update those rules when Courtside changes infrastructure.</p>
+      <p>Each scoreboard should reach <mark class="dec-m dec-m3">the closest healthy Region<sup>3</sup></mark>, and if a Region fails, scoreboards must move to the other Region <mark class="dec-m dec-m4">within seconds, without waiting for DNS caches to expire<sup>4</sup></mark>.</p>
+      <p><strong>Which solution meets these requirements?</strong></p>
+    </div>
+
+    <div class="dec-options">
+      <details class="reveal"><summary><span class="dec-letter">A.</span><span>Create Route 53 latency records for both Network Load Balancers with health checks, and give the arenas the record name.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails on phrases 2 and 4.</span> Latency routing picks the closest healthy Region, so it looks right. But arenas allowlist IPs, and NLB addresses behind a name are not something they can pin. Failover also waits for resolvers to drop the cached answer, which is the TTL the question rules out.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">B.</span><span>Put a CloudFront distribution in front of both Network Load Balancers in an origin group, and give the arenas the distribution's IP ranges.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails on phrase 1.</span> CloudFront speaks HTTP and HTTPS (and WebSocket over them). A custom UDP protocol cannot pass through it. Its default IP ranges are also large and change, which breaks phrase 2 (CloudFront Anycast static IPs, added in late 2024 after the exam was written, change that, but not the UDP problem).</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">C.</span><span>Create an AWS Global Accelerator with an endpoint group per Region, each containing that Region's Network Load Balancer, and give the arenas the accelerator's two static IP addresses.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-ok">Correct.</span> Global Accelerator supports UDP, gives two static anycast IPv4 addresses that never change for the life of the accelerator, sends each client to the closest healthy endpoint group, and fails over by its own health checks without involving DNS at all.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">D.</span><span>Attach Elastic IP addresses to both Network Load Balancers and use Route 53 failover records with a primary in us-east-1 and a secondary in eu-west-1.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails on phrases 3 and 4.</span> Fixed IPs per NLB satisfy the allowlist, but failover routing sends everyone to the primary, so European arenas never get the closest Region. And failover still depends on DNS TTLs.</p></div></details>
+    </div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>"UDP" or "non-HTTP" plus "static IP" or "fast regional failover" is Global Accelerator. Any one of those phrases alone narrows the field; together they settle it.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Change one fact: the scoreboards speak HTTPS and fetch mostly unchanged score pages, and arenas allowlist by domain name. What wins now?</summary>
+        <div class="reveal-body"><p>CloudFront. The traffic is HTTP and cacheable, and nobody needs fixed IPs, so caching at the edge beats a network-layer accelerator. Add an origin group if one Region can fail.</p></div></details>
+      <details class="reveal"><summary>Change a different fact: failover may take a few minutes, and cost matters most. What wins?</summary>
+        <div class="reveal-body"><p>Route 53 latency records with health checks, but only if the arenas can allowlist by name or the NLBs have fixed Elastic IPs. Global Accelerator adds an hourly fee and data transfer premium that "minutes are fine" does not justify.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="keyword-map">Keyword map</h2>
+    <p>Phrases that point to one answer, and why they do.</p>
+    <div class="table-wrap"><table class="dec-map">
+      <thead><tr><th>Phrase in the question</th><th>Points to</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>"Zone apex", "naked domain", "example.com itself"</td><td>Route 53 alias record</td><td>DNS forbids a CNAME at the apex because the apex already holds SOA and NS records. An alias is a Route 53 extension that answers with the target's IPs directly.</td></tr>
+        <tr><td>"Send 10% of users to the new version"</td><td>Weighted routing</td><td>Weights split answers by proportion. Nothing else in Route 53 controls a percentage.</td></tr>
+        <tr><td>"Lowest latency", "best response time" across Regions</td><td>Latency routing (or Global Accelerator)</td><td>Latency routing uses measured latency between networks and AWS Regions, not distance or borders.</td></tr>
+        <tr><td>"Users in a country must be served from…", "content licensing", "language"</td><td>Geolocation routing</td><td>It routes by where the user is, which is the legal or business boundary. Add a default record or unmatched users get no answer.</td></tr>
+        <tr><td>"Shift more traffic toward one Region", "bias"</td><td>Geoproximity routing</td><td>Geoproximity routes by distance and lets you grow or shrink a Region's catchment with a bias value.</td></tr>
+        <tr><td>"Route by the client's ISP or IP range"</td><td>IP-based routing</td><td>You map CIDR blocks (in a CIDR collection) to endpoints, because you know something about those networks that latency data does not.</td></tr>
+        <tr><td>"Return several healthy IPs", "client-side load balancing"</td><td>Multivalue answer routing</td><td>It returns up to eight healthy records chosen at random. It is not a load balancer, but it does skip unhealthy targets.</td></tr>
+        <tr><td>"Standby site", "disaster recovery", "primary and secondary"</td><td>Failover routing with a health check</td><td>Active-passive: the secondary is answered only while the primary's health check fails.</td></tr>
+        <tr><td>"Health check a private resource", "endpoint in a private subnet"</td><td>CloudWatch alarm health check</td><td>Route 53 health checkers live on the internet and cannot reach private IPs; a health check can watch an alarm instead.</td></tr>
+        <tr><td>"On-premises servers resolve names in a private hosted zone"</td><td>Route 53 Resolver inbound endpoint</td><td>Inbound means into the VPC: on-premises resolvers forward queries to endpoint IPs in your VPC.</td></tr>
+        <tr><td>"EC2 instances resolve the corporate domain"</td><td>Resolver outbound endpoint with a forwarding rule</td><td>Outbound means out of the VPC: the rule sends queries for that domain to on-premises DNS servers.</td></tr>
+        <tr><td>"Static assets for global users", "reduce load on origin"</td><td>CloudFront</td><td>Edge caches serve repeat requests without touching the origin.</td></tr>
+        <tr><td>"S3 content only reachable through CloudFront"</td><td>Origin access control plus a bucket policy</td><td>OAC signs CloudFront's requests to S3; the bucket policy allows only that distribution, so direct S3 URLs fail.</td></tr>
+        <tr><td>"Paid subscribers", "premium videos", "private content"</td><td>Signed URLs or signed cookies</td><td>CloudFront checks a signature and an expiry before serving, so a link without one is refused at the edge.</td></tr>
+        <tr><td>"Two static IP addresses", "allowlist", "UDP", "gaming"</td><td>Global Accelerator</td><td>Anycast static IPs and TCP/UDP support are what it adds that CloudFront and Route 53 do not.</td></tr>
+        <tr><td>"Faster uploads to one S3 bucket from far away"</td><td>S3 Transfer Acceleration</td><td>Uploads enter at the nearest edge location and ride the AWS network to the bucket's Region.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="decision-guides">Decision guides</h2>
+
+    <div class="dec-guide">
+      <h3>Which edge service</h3>
+      <div class="table-wrap"><table class="compare dec-cols4">
+        <thead><tr><th></th><th>Route 53 latency routing</th><th>CloudFront</th><th>Global Accelerator</th></tr></thead>
+        <tbody>
+          <tr><th>Layer</th><td>DNS answer only</td><td>HTTP(S) proxy and cache at the edge</td><td>Network layer (TCP, UDP) proxy at the edge</td></tr>
+          <tr><th>Caches content</th><td>No</td><td>Yes</td><td>No</td></tr>
+          <tr><th>Client sees</th><td>Regional endpoint IPs, which can change</td><td>A distribution domain name</td><td>Two static anycast IPv4 addresses</td></tr>
+          <tr><th>Failover speed</th><td>Bounded by DNS TTL and resolver caching</td><td>Origin group retries the secondary on the same request</td><td>Seconds, no DNS involved</td></tr>
+          <tr><th>Protocols</th><td>Anything (it is just DNS)</td><td>HTTP, HTTPS, WebSocket</td><td>TCP and UDP</td></tr>
+          <tr><th>Pick it when</th><td>Cheapest multi-Region steering and a few minutes of failover is fine</td><td>Web content, APIs, video, anything cacheable</td><td>Non-HTTP, static IPs, or fast deterministic failover</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>Cacheable HTTP: CloudFront. Non-HTTP or static IPs: Global Accelerator. Only "which Region answers" with no other constraint: Route 53.</p></div>
+    </div>
+
+    <div class="dec-guide">
+      <h3>Which routing policy</h3>
+      <div class="table-wrap"><table class="compare dec-cols4">
+        <thead><tr><th>Reason in the question</th><th>Policy</th><th>Needs a health check?</th><th>Watch out for</th></tr></thead>
+        <tbody>
+          <tr><th>One resource, no logic</th><td>Simple</td><td>Not supported on simple records</td><td>Several values are returned in random order, with no health filtering</td></tr>
+          <tr><th>Percentages, canary, A/B</th><td>Weighted</td><td>Optional, recommended</td><td>Weight 0 on all records means they are returned equally</td></tr>
+          <tr><th>Fastest Region for the user</th><td>Latency</td><td>Optional, recommended</td><td>Latency is to the Region, not to a specific instance</td></tr>
+          <tr><th>Country or continent rules</th><td>Geolocation</td><td>Optional</td><td>Needs a default record for unmatched locations</td></tr>
+          <tr><th>Distance, with a dial to shift load</th><td>Geoproximity</td><td>Optional</td><td>Bias changes the size of each catchment area</td></tr>
+          <tr><th>Known client networks</th><td>IP-based</td><td>Optional</td><td>You maintain the CIDR collection</td></tr>
+          <tr><th>Several healthy IPs per answer</th><td>Multivalue answer</td><td>Optional, the point of it</td><td>Up to eight records; not a substitute for a load balancer</td></tr>
+          <tr><th>Standby only when primary fails</th><td>Failover</td><td>Required on the primary</td><td>Active-passive; secondary idles</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>Match the noun in the question to the policy: percentage to weighted, speed to latency, border to geolocation, distance to geoproximity, network range to IP-based, standby to failover.</p></div>
+    </div>
+
+    <div class="dec-guide">
+      <h3>Alias or CNAME</h3>
+      <div class="table-wrap"><table class="compare">
+        <thead><tr><th></th><th>Alias record</th><th>CNAME record</th></tr></thead>
+        <tbody>
+          <tr><th>At the zone apex</th><td>Allowed</td><td>Not allowed by the DNS standard</td></tr>
+          <tr><th>Targets</th><td>AWS resources: ELB, CloudFront, API Gateway, S3 website endpoint, Global Accelerator, another record in the same zone</td><td>Any DNS name anywhere</td></tr>
+          <tr><th>Query charge</th><td>None for queries to alias records that point to AWS resources</td><td>Charged as a normal query</td></tr>
+          <tr><th>TTL</th><td>Inherited from the target</td><td>You set it</td></tr>
+          <tr><th>Health</th><td>Can evaluate target health</td><td>Separate health check only</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>If the target is an AWS resource, use an alias. A CNAME is for names outside AWS, and never at the apex.</p></div>
+    </div>
+
+    <div class="dec-guide">
+      <h3>Protecting CloudFront content</h3>
+      <div class="table-wrap"><table class="compare dec-cols4">
+        <thead><tr><th>Goal</th><th>Feature</th><th>Where it acts</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><th>S3 origin reachable only via CloudFront</th><td>Origin access control (OAC)</td><td>Between CloudFront and S3</td><td>Works with SSE-KMS; replaces the legacy origin access identity (OAI)</td></tr>
+          <tr><th>ALB reachable only via CloudFront</th><td>Custom header checked by an ALB rule, plus the CloudFront managed prefix list in the security group</td><td>Between CloudFront and the ALB</td><td>Or a VPC origin with an internal ALB (newer)</td></tr>
+          <tr><th>Only paying users get a file</th><td>Signed URL</td><td>Viewer to edge</td><td>One object per URL; good for downloads</td></tr>
+          <tr><th>Only paying users get many files</th><td>Signed cookies</td><td>Viewer to edge</td><td>URLs do not change; good for a whole video segment set</td></tr>
+          <tr><th>Block countries</th><td>Geo restriction</td><td>Edge</td><td>Allowlist or blocklist of countries for the whole distribution</td></tr>
+          <tr><th>SQL injection, bots, rate limits</th><td>AWS WAF web ACL</td><td>Edge</td><td>Web ACLs for CloudFront are created in the global scope</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>OAC protects the origin from the internet; signed URLs and cookies protect content from unpaid viewers. Questions that need both are asking for both.</p></div>
+    </div>
+
+    <div class="dec-guide">
+      <h3>Code at the edge</h3>
+      <div class="table-wrap"><table class="compare">
+        <thead><tr><th></th><th>CloudFront Functions</th><th>Lambda@Edge</th></tr></thead>
+        <tbody>
+          <tr><th>Runtime</th><td>Lightweight JavaScript</td><td>Node.js or Python</td></tr>
+          <tr><th>Events</th><td>Viewer request and viewer response</td><td>Viewer and origin, request and response</td></tr>
+          <tr><th>Network and body access</th><td>No network calls, no request body</td><td>Can call other services and read the body</td></tr>
+          <tr><th>Runs at</th><td>All edge locations</td><td>Regional edge caches</td></tr>
+          <tr><th>Typical job</th><td>Header rewrites, URL redirects, cache-key normalisation, simple token checks</td><td>Auth against a service, origin selection, image resizing, generating responses</td></tr>
+          <tr><th>Cost and scale</th><td>Cheaper, very high request rates</td><td>Higher cost per request, longer runtime allowed</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>Simple, fast, header or URL work on every request: CloudFront Functions. Needs the network, the body, or origin-side events: Lambda@Edge.</p></div>
+    </div>
+
+    <div class="dec-guide">
+      <h3>Hybrid DNS</h3>
+      <div class="table-wrap"><table class="compare">
+        <thead><tr><th>Who is asking</th><th>Who knows the answer</th><th>Build</th></tr></thead>
+        <tbody>
+          <tr><th>On-premises clients</th><td>Route 53 private hosted zone</td><td>Resolver inbound endpoint; on-premises DNS forwards the domain to its IPs</td></tr>
+          <tr><th>VPC workloads</th><td>On-premises DNS servers</td><td>Resolver outbound endpoint plus a forwarding rule for the domain, associated with the VPC</td></tr>
+          <tr><th>Many VPCs in many accounts</th><td>On-premises DNS servers</td><td>Share the forwarding rule with AWS RAM (Resource Access Manager) and associate it with each VPC</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>Name the endpoint after the direction of the query, seen from the VPC: queries coming in use inbound, queries going out use outbound.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="pairs">Confusable pairs</h2>
+    <div class="pairs">
+      <article class="pair" id="pair-m08-alias-vs-cname">
+        <h3>Alias <span class="vs">vs</span> CNAME</h3>
+        <div class="pair-body"><p>An alias answers with the AWS target's IPs directly, works at the apex and costs nothing per query to AWS targets. A CNAME redirects the resolver to another name, cannot sit at the apex, and can point anywhere. The exam picks alias whenever the target is an AWS resource and especially for "example.com".</p></div>
+      </article>
+      <article class="pair" id="pair-m08-latency-vs-geolocation">
+        <h3>Latency <span class="vs">vs</span> geolocation routing</h3>
+        <div class="pair-body"><p>Latency routing optimises speed and ignores borders; a user near a border may land in another country's Region. Geolocation routing obeys borders and ignores speed. "Must", "law", "licensing" or "language" means geolocation; "fastest" means latency.</p></div>
+      </article>
+      <article class="pair" id="pair-m08-geolocation-vs-geoproximity">
+        <h3>Geolocation <span class="vs">vs</span> geoproximity</h3>
+        <div class="pair-body"><p>Geolocation maps named places (continent, country, US state) to records. Geoproximity uses the physical distance to each resource and a bias to stretch or shrink its area. "Shift some traffic toward a Region" is geoproximity.</p></div>
+      </article>
+      <article class="pair" id="pair-m08-weighted-vs-multivalue">
+        <h3>Weighted <span class="vs">vs</span> multivalue answer</h3>
+        <div class="pair-body"><p>Weighted returns one record per query, chosen in proportion to weights you set, so you control the split. Multivalue returns up to eight healthy records at once and lets the client choose. "Percentage" means weighted; "return multiple healthy IPs" means multivalue.</p></div>
+      </article>
+      <article class="pair" id="pair-m08-cloudfront-vs-ga">
+        <h3>CloudFront <span class="vs">vs</span> Global Accelerator</h3>
+        <div class="pair-body"><p>Both use edge locations and the AWS backbone. CloudFront understands HTTP and caches; Global Accelerator moves TCP and UDP packets and gives static IPs. Caching or HTTP features mean CloudFront; non-HTTP, static IPs or fast regional failover mean Global Accelerator.</p></div>
+      </article>
+      <article class="pair" id="pair-m08-signed-url-vs-cookie">
+        <h3>Signed URL <span class="vs">vs</span> signed cookie</h3>
+        <div class="pair-body"><p>A signed URL grants one object and carries the signature in the link, which also works for clients that do not keep cookies. Signed cookies grant many objects without changing their URLs. "One file download" is a URL; "all the files in a members area" or "HLS video segments" is cookies.</p></div>
+      </article>
+      <article class="pair" id="pair-m08-oac-vs-public">
+        <h3>OAC <span class="vs">vs</span> public bucket</h3>
+        <div class="pair-body"><p>A public bucket behind CloudFront works, but anyone can bypass the CDN, its WAF rules and its signed URLs by hitting S3 directly. With OAC the bucket stays private and the bucket policy allows only the distribution. Any question about restricting S3 access to CloudFront wants OAC (OAI in older wording).</p></div>
+      </article>
+      <article class="pair" id="pair-m08-lambdaedge-vs-cffunctions">
+        <h3>Lambda@Edge <span class="vs">vs</span> CloudFront Functions</h3>
+        <div class="pair-body"><p>CloudFront Functions are small JavaScript handlers on viewer events only, with no network access, at the lowest cost. Lambda@Edge runs Node.js or Python on viewer and origin events and can call other services. The word "origin request" or a network call in the question means Lambda@Edge.</p></div>
+      </article>
+      <article class="pair" id="pair-m08-r53-failover-vs-ga">
+        <h3>Route 53 failover <span class="vs">vs</span> Global Accelerator failover</h3>
+        <div class="pair-body"><p>Route 53 changes the DNS answer when a health check fails, but clients keep the old answer until their cached TTL runs out, and some resolvers hold it longer. Global Accelerator keeps the same IPs and reroutes behind them, typically within seconds. "Without relying on DNS caching" is Global Accelerator.</p></div>
+      </article>
+      <article class="pair" id="pair-m08-public-vs-private-zone">
+        <h3>Public <span class="vs">vs</span> private hosted zone</h3>
+        <div class="pair-body"><p>A public zone answers anyone on the internet. A private zone answers only queries from the VPCs associated with it, which need DNS resolution and DNS hostnames enabled. The same name can exist in both (split-horizon): the VPC sees the private answer.</p></div>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="traps">Traps</h2>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>A CNAME for the apex.</strong> "Create a CNAME for example.com pointing to the load balancer" sounds natural and is invalid DNS. The answer is an alias A (or AAAA) record.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>ACM certificate in the wrong Region.</strong> A certificate requested in eu-west-1 cannot be attached to a CloudFront distribution. CloudFront only uses certificates from us-east-1. The ALB behind it still needs a certificate in its own Region.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Expecting DNS failover to be instant.</strong> Route 53 changes the answer within the health-check interval and threshold, but clients obey cached TTLs. If the question says "seconds" or "clients cache DNS", the answer is Global Accelerator, or a lower TTL at the least.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Health-checking a private IP from Route 53.</strong> Route 53 health checkers are on the internet. For a resource in a private subnet, create a CloudWatch alarm on a metric and a health check that watches the alarm.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Geolocation without a default.</strong> If no record matches the user's location and there is no default record, Route 53 returns no answer. Users in an unlisted country get an error, not the nearest Region.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Invalidation as the routine fix for stale content.</strong> Invalidations work, but the cheaper and cleaner answer for content that changes on deploy is versioned file names; for content that changes often, a shorter TTL in the cache policy.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>OAC with an S3 website endpoint.</strong> An S3 static website endpoint is a custom HTTP origin and has to be public; OAC works with the S3 REST endpoint. If the question needs both a private bucket and CloudFront, use the bucket (REST) origin with OAC and set the default root object in CloudFront.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>CloudFront for UDP.</strong> CloudFront has many edge locations, which makes it tempting for "global low latency". It does not carry UDP or arbitrary TCP. That is Global Accelerator's job.</p></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

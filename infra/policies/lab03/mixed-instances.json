@@ -1,0 +1,16 @@
+{
+  "LaunchTemplate": {
+    "LaunchTemplateSpecification": {
+      "LaunchTemplateId": "__LAUNCH_TEMPLATE_ID__",
+      "Version": "$Latest"
+    },
+    "Overrides": [
+      { "InstanceType": "t4g.micro" }
+    ]
+  },
+  "InstancesDistribution": {
+    "OnDemandBaseCapacity": 2,
+    "OnDemandPercentageAboveBaseCapacity": 100,
+    "SpotAllocationStrategy": "lowest-price"
+  }
+}

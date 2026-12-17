@@ -1,0 +1,232 @@
+{
+ "game_id": "g001",
+ "count": 20,
+ "plays": [
+  {
+   "seq": 402,
+   "period": 4,
+   "clock": "00:00",
+   "type": "game_end",
+   "text": "Final buzzer",
+   "home_score": 120,
+   "away_score": 104
+  },
+  {
+   "seq": 401,
+   "period": 4,
+   "clock": "00:00",
+   "type": "period_end",
+   "text": "End of quarter 4",
+   "home_score": 120,
+   "away_score": 104
+  },
+  {
+   "seq": 400,
+   "period": 4,
+   "clock": "00:00",
+   "type": "shot",
+   "team": "falcons",
+   "player": "Silas Brennerman",
+   "text": "Silas Brennerman hits a three from the corner (+3)",
+   "home_score": 120,
+   "away_score": 104,
+   "points": 3
+  },
+  {
+   "seq": 399,
+   "period": 4,
+   "clock": "00:06",
+   "type": "rebound",
+   "team": "falcons",
+   "player": "Arlo Pennington",
+   "text": "Arlo Pennington defensive rebound",
+   "home_score": 117,
+   "away_score": 104
+  },
+  {
+   "seq": 398,
+   "period": 4,
+   "clock": "00:06",
+   "type": "shot",
+   "team": "pioneers",
+   "player": "Cyrus Pemberton-Achebe",
+   "text": "Cyrus Pemberton-Achebe misses a three from deep",
+   "home_score": 117,
+   "away_score": 104
+  },
+  {
+   "seq": 397,
+   "period": 4,
+   "clock": "00:26",
+   "type": "rebound",
+   "team": "pioneers",
+   "player": "Anselm Oduya",
+   "text": "Anselm Oduya defensive rebound",
+   "home_score": 117,
+   "away_score": 104
+  },
+  {
+   "seq": 396,
+   "period": 4,
+   "clock": "00:26",
+   "type": "shot",
+   "team": "falcons",
+   "player": "Tobias Wrenfield",
+   "text": "Tobias Wrenfield misses a three from deep",
+   "home_score": 117,
+   "away_score": 104
+  },
+  {
+   "seq": 395,
+   "period": 4,
+   "clock": "00:31",
+   "type": "foul",
+   "team": "pioneers",
+   "player": "Isidore Mensah-Larkin",
+   "text": "Personal foul by Isidore Mensah-Larkin on Kofi Marlowe",
+   "home_score": 117,
+   "away_score": 104
+  },
+  {
+   "seq": 394,
+   "period": 4,
+   "clock": "00:47",
+   "type": "shot",
+   "team": "pioneers",
+   "player": "Jasper Vukovic-Reyes",
+   "text": "Jasper Vukovic-Reyes hits a two at the rim (+2)",
+   "home_score": 117,
+   "away_score": 104,
+   "points": 2
+  },
+  {
+   "seq": 393,
+   "period": 4,
+   "clock": "01:04",
+   "type": "turnover",
+   "team": "falcons",
+   "player": "Wyatt Osei-Lindqvist",
+   "text": "Turnover by Wyatt Osei-Lindqvist: out of bounds",
+   "home_score": 117,
+   "away_score": 102
+  },
+  {
+   "seq": 392,
+   "period": 4,
+   "clock": "01:14",
+   "type": "rebound",
+   "team": "falcons",
+   "player": "Desmond Achterberg",
+   "text": "Desmond Achterberg defensive rebound",
+   "home_score": 117,
+   "away_score": 102
+  },
+  {
+   "seq": 391,
+   "period": 4,
+   "clock": "01:14",
+   "type": "shot",
+   "team": "pioneers",
+   "player": "Jasper Vukovic-Reyes",
+   "text": "Jasper Vukovic-Reyes misses a two at the rim",
+   "home_score": 117,
+   "away_score": 102
+  },
+  {
+   "seq": 390,
+   "period": 4,
+   "clock": "01:25",
+   "type": "shot",
+   "team": "falcons",
+   "player": "Silas Brennerman",
+   "text": "Silas Brennerman hits a two at the rim (+2)",
+   "home_score": 117,
+   "away_score": 102,
+   "points": 2
+  },
+  {
+   "seq": 389,
+   "period": 4,
+   "clock": "01:33",
+   "type": "rebound",
+   "team": "falcons",
+   "player": "Desmond Achterberg",
+   "text": "Desmond Achterberg defensive rebound",
+   "home_score": 115,
+   "away_score": 102
+  },
+  {
+   "seq": 388,
+   "period": 4,
+   "clock": "01:33",
+   "type": "shot",
+   "team": "pioneers",
+   "player": "Ondrej Lafleur",
+   "text": "Ondrej Lafleur misses a two from midrange",
+   "home_score": 115,
+   "away_score": 102
+  },
+  {
+   "seq": 387,
+   "period": 4,
+   "clock": "01:55",
+   "type": "shot",
+   "team": "falcons",
+   "player": "Desmond Achterberg",
+   "text": "Desmond Achterberg hits a two from midrange (+2)",
+   "home_score": 115,
+   "away_score": 102,
+   "points": 2
+  },
+  {
+   "seq": 386,
+   "period": 4,
+   "clock": "02:06",
+   "type": "rebound",
+   "team": "falcons",
+   "player": "Desmond Achterberg",
+   "text": "Desmond Achterberg defensive rebound",
+   "home_score": 113,
+   "away_score": 102
+  },
+  {
+   "seq": 385,
+   "period": 4,
+   "clock": "02:06",
+   "type": "shot",
+   "team": "pioneers",
+   "player": "Anselm Oduya",
+   "text": "Anselm Oduya misses a two in the paint",
+   "home_score": 113,
+   "away_score": 102
+  },
+  {
+   "seq": 384,
+   "period": 4,
+   "clock": "02:28",
+   "type": "rebound",
+   "team": "pioneers",
+   "player": "Anselm Oduya",
+   "text": "Anselm Oduya defensive rebound",
+   "home_score": 113,
+   "away_score": 102
+  },
+  {
+   "seq": 383,
+   "period": 4,
+   "clock": "02:28",
+   "type": "shot",
+   "team": "falcons",
+   "player": "Arlo Pennington",
+   "text": "Arlo Pennington misses a three from the corner",
+   "home_score": 113,
+   "away_score": 102
+  }
+ ],
+ "official": {
+  "type": "official",
+  "text": "Final confirmed by the league office",
+  "by": "league office",
+  "decided_at": "2026-11-16T18:02:11.204Z"
+ }
+}

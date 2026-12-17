@@ -1,0 +1,27 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AnyBucketTheCourtsideAccountOwns",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "s3:*",
+      "Resource": "*",
+      "Condition": { "StringEquals": { "aws:ResourceAccount": "__ACCOUNT__" } }
+    },
+    {
+      "Sid": "ReadOnlyFromTheAwsOwnedBucketsInstancesNeed",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "s3:GetObject",
+      "Resource": [
+        "arn:aws:s3:::al2023-repos-__REGION__-de612dc2/*",
+        "arn:aws:s3:::prod-__REGION__-starport-layer-bucket/*",
+        "arn:aws:s3:::amazon-ssm-__REGION__/*",
+        "arn:aws:s3:::aws-ssm-__REGION__/*",
+        "arn:aws:s3:::patch-baseline-snapshot-__REGION__/*",
+        "arn:aws:s3:::__REGION__-birdwatcher-prod/*"
+      ]
+    }
+  ]
+}

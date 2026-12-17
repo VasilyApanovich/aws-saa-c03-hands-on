@@ -1,0 +1,182 @@
+{
+  "state": "ready",
+  "team": "pioneers",
+  "name": "Pioneers",
+  "short": "PIO",
+  "arena": "Frontier Fieldhouse",
+  "wins": 0,
+  "losses": 3,
+  "roster": [
+    {
+      "id": "pio-00",
+      "name": "Barnaby Asante-Wolfe",
+      "number": 0,
+      "position": "G"
+    },
+    {
+      "id": "pio-04",
+      "name": "Gideon Thistlewood",
+      "number": 4,
+      "position": "G"
+    },
+    {
+      "id": "pio-12",
+      "name": "Anselm Oduya",
+      "number": 12,
+      "position": "G"
+    },
+    {
+      "id": "pio-14",
+      "name": "Cyrus Pemberton-Achebe",
+      "number": 14,
+      "position": "F"
+    },
+    {
+      "id": "pio-20",
+      "name": "Quentin Haverkamp",
+      "number": 20,
+      "position": "F"
+    },
+    {
+      "id": "pio-25",
+      "name": "Jasper Vukovic-Reyes",
+      "number": 25,
+      "position": "F"
+    },
+    {
+      "id": "pio-31",
+      "name": "Ondrej Lafleur",
+      "number": 31,
+      "position": "C"
+    },
+    {
+      "id": "pio-41",
+      "name": "Isidore Mensah-Larkin",
+      "number": 41,
+      "position": "C"
+    }
+  ],
+  "games": [
+    {
+      "game_id": "g001",
+      "date": "2026-11-03",
+      "home": false,
+      "opponent": "falcons",
+      "score_for": 104,
+      "score_against": 120,
+      "status": "final",
+      "result": "L"
+    },
+    {
+      "game_id": "g004",
+      "date": "2026-11-06",
+      "home": true,
+      "opponent": "comets",
+      "score_for": 93,
+      "score_against": 104,
+      "status": "final",
+      "result": "L"
+    },
+    {
+      "game_id": "g006",
+      "date": "2026-11-09",
+      "home": false,
+      "opponent": "tide",
+      "score_for": 115,
+      "score_against": 116,
+      "status": "final",
+      "result": "L"
+    },
+    {
+      "game_id": "g007",
+      "date": "2026-11-12",
+      "home": true,
+      "opponent": "falcons",
+      "score_for": 0,
+      "score_against": 0,
+      "status": "scheduled",
+      "result": null
+    },
+    {
+      "game_id": "g010",
+      "date": "2026-11-15",
+      "home": false,
+      "opponent": "comets",
+      "score_for": 0,
+      "score_against": 0,
+      "status": "scheduled",
+      "result": null
+    },
+    {
+      "game_id": "g012",
+      "date": "2026-11-18",
+      "home": true,
+      "opponent": "tide",
+      "score_for": 0,
+      "score_against": 0,
+      "status": "scheduled",
+      "result": null
+    },
+    {
+      "game_id": "g013",
+      "date": "2026-11-21",
+      "home": true,
+      "opponent": "falcons",
+      "score_for": 0,
+      "score_against": 0,
+      "status": "scheduled",
+      "result": null
+    },
+    {
+      "game_id": "g016",
+      "date": "2026-11-24",
+      "home": false,
+      "opponent": "comets",
+      "score_for": 0,
+      "score_against": 0,
+      "status": "scheduled",
+      "result": null
+    },
+    {
+      "game_id": "g018",
+      "date": "2026-11-27",
+      "home": true,
+      "opponent": "tide",
+      "score_for": 0,
+      "score_against": 0,
+      "status": "scheduled",
+      "result": null
+    },
+    {
+      "game_id": "g019",
+      "date": "2026-11-30",
+      "home": false,
+      "opponent": "falcons",
+      "score_for": 0,
+      "score_against": 0,
+      "status": "scheduled",
+      "result": null
+    },
+    {
+      "game_id": "g022",
+      "date": "2026-12-03",
+      "home": true,
+      "opponent": "comets",
+      "score_for": 0,
+      "score_against": 0,
+      "status": "scheduled",
+      "result": null
+    },
+    {
+      "game_id": "g024",
+      "date": "2026-12-06",
+      "home": false,
+      "opponent": "tide",
+      "score_for": 0,
+      "score_against": 0,
+      "status": "scheduled",
+      "result": null
+    }
+  ],
+  "as_of": "2026-11-12T21:40:00Z"
+}

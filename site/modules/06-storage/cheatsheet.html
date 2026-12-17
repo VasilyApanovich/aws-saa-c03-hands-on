@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheat sheet · Module 6 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the cheat sheet. Prefix: cs- */
+  .cs-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 12px; }
+  .cs-tools p { margin: 0; font-size: 13px; color: var(--muted); }
+  .cs-abbr { margin: 0 0 16px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .cs-abbr b { color: var(--text); font-weight: 650; }
+  .cs-grid { column-count: 2; column-gap: 14px; }
+  .cs-card { display: inline-block; width: 100%; margin: 0 0 14px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 13.5px; line-height: 1.45; break-inside: avoid; page-break-inside: avoid; -webkit-column-break-inside: avoid; }
+  .cs-card h2 { margin: 0 0 8px; padding: 0; font-size: 12.5px; line-height: 1.3; letter-spacing: .07em; text-transform: uppercase; color: var(--accent-text); }
+  .cs-card p { margin: 0 0 6px; }
+  .cs-card > :last-child { margin-bottom: 0; }
+  .cs-card ul { margin: 0 0 6px; padding-left: 18px; }
+  .cs-card li { margin: 3px 0; }
+  .cs-card code { font-size: .86em; padding: 1px 3px; }
+  .cs-card table { font-size: 12.5px; }
+  .cs-card th, .cs-card td { padding: 4px 6px; }
+  .cs-card thead th { font-size: 10.5px; }
+  .cs-card tbody th { white-space: normal; font-weight: 650; }
+  .cs-card tbody tr:last-child > th { border-bottom: 0; }
+  .cs-card .table-wrap { margin: 0 0 6px; }
+  .cs-card.cs-new { border-left: 4px solid var(--new); }
+  .cs-card.cs-new h2 { color: var(--new); }
+  .cs-card.cs-trap { border-left: 4px solid var(--deny); }
+  .cs-card.cs-trap h2 { color: var(--deny); }
+  @media (max-width: 720px) { .cs-grid { column-count: 1; } }
+  @media print {
+    @page { margin: 7mm; }
+    .cs-noprint { display: none !important; }
+    .page-head .lede, .page-head .chips { display: none; }
+    .page-head .eyebrow { font-size: 6.5pt; margin: 0; }
+    h1 { font-size: 13pt; margin: 0 0 3pt; }
+    .cs-abbr { font-size: 5.8pt; line-height: 1.25; margin: 0 0 4pt; }
+    .cs-grid { column-count: 3; column-gap: 6pt; }
+    .cs-card { font-size: 6.5pt; line-height: 1.24; margin: 0 0 4pt; padding: 4pt 6pt; border-radius: 3pt; }
+    .cs-card h2 { font-size: 6.3pt; margin: 0 0 2pt; }
+    .cs-card p { margin: 0 0 2pt; }
+    .cs-card ul { margin: 0 0 2pt; padding-left: 10pt; }
+    .cs-card li { margin: .8pt 0; }
+    .cs-card table { font-size: 6.1pt; }
+    .cs-card th, .cs-card td { padding: 1.5pt 3pt; }
+    .cs-card thead th { font-size: 5.4pt; letter-spacing: 0; }
+    .cs-card .table-wrap { margin: 0 0 2pt; overflow: visible; }
+  }
+</style>
+</head>
+<body data-root="../../" data-module="m06" data-page="cheatsheet">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 6 · Cheat sheet</p>
+    <h1>Storage on one page</h1>
+    <p class="lede">Everything from Module 6 worth rereading the night before the exam. No explanations: if a line surprises you, go back to the mental-model page.</p>
+    <ul class="chips"><li class="chip">About 5 min</li><li class="chip">Reference</li><li class="chip accent">Exam tasks 1.3, 3.1, 4.1</li></ul>
+  </div>
+
+  <section class="wide">
+    <div class="cs-tools cs-noprint">
+      <button class="btn small" type="button" id="cs-print">Print this page</button>
+      <p>Laid out to print on one sheet: three columns, light theme.</p>
+    </div>
+
+    <p class="cs-abbr"><b>Abbreviations.</b> <b>IA</b> Infrequent Access · <b>EBS</b> Elastic Block Store · <b>EFS</b> Elastic File System · <b>NFS</b> Network File System · <b>SMB</b> Server Message Block · <b>AZ</b> Availability Zone · <b>KMS</b> Key Management Service · <b>SSE</b> server-side encryption · <b>CRR/SRR</b> cross-Region / same-Region replication · <b>WORM</b> write once, read many · <b>AD</b> Active Directory · <b>iSCSI</b> block storage over IP · <b>HPC</b> high-performance computing · <b>DLM</b> Data Lifecycle Manager · <b>DR</b> disaster recovery</p>
+
+    <div class="cs-grid">
+
+      <article class="cs-card">
+        <h2 id="classes">S3 storage classes</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Class</th><th>First byte</th><th>Min days</th><th>AZs</th></tr></thead>
+          <tbody>
+            <tr><th>Standard</th><td>ms</td><td>none</td><td>3+</td></tr>
+            <tr><th>Intelligent-Tiering</th><td>ms (archive tiers optional)</td><td>none</td><td>3+</td></tr>
+            <tr><th>Standard-IA</th><td>ms</td><td>30</td><td>3+</td></tr>
+            <tr><th>One Zone-IA</th><td>ms</td><td>30</td><td>1</td></tr>
+            <tr><th>Glacier Instant</th><td>ms</td><td>90</td><td>3+</td></tr>
+            <tr><th>Glacier Flexible</th><td>1–5 min expedited, 3–5 h standard, 5–12 h bulk</td><td>90</td><td>3+</td></tr>
+            <tr><th>Glacier Deep Archive</th><td>≤12 h standard, ≤48 h bulk</td><td>180</td><td>3+</td></tr>
+          </tbody>
+        </table></div>
+        <p>IA and Glacier Instant bill a 128 KB minimum object size. Intelligent-Tiering: monitoring fee per object, no retrieval fee, objects under 128 KB stay in the frequent tier.</p>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="basics">S3 basics</h2>
+        <ul>
+          <li>Strong read-after-write consistency for all operations.</li>
+          <li>Durability designed for eleven nines in every class.</li>
+          <li>Single PUT up to 5 GB; multipart upload above that, recommended from 100 MB. Up to 10,000 parts. Maximum object size: 5 TB on the exam; AWS raised it to 50 TB in December 2025.</li>
+          <li>Transfer Acceleration: uploads enter at edge locations.</li>
+          <li>Requester Pays: the caller pays requests and transfer out; must be authenticated.</li>
+          <li>Website endpoint: HTTP only. HTTPS needs CloudFront. Cross-origin calls need a CORS rule on the bucket being called. A Route 53 alias to the website endpoint needs the bucket named exactly like the host (<code>example.com</code>), because S3 picks the bucket from the Host header (Module 8).</li>
+          <li>Event notifications to SNS, SQS, Lambda or EventBridge.</li>
+          <li>Query in place: Athena (SQL over many objects).</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="lifecycle">Lifecycle and versioning</h2>
+        <ul>
+          <li>Lifecycle: transition actions and expiration actions, by prefix or tag, for current and noncurrent versions.</li>
+          <li>Standard → Standard-IA or One Zone-IA only after 30 days.</li>
+          <li>Abort incomplete multipart uploads with a rule.</li>
+          <li>Versioning: every overwrite or delete keeps the prior version, so you can roll back. Once on, it can only be suspended, never removed.</li>
+          <li>Delete without a version ID adds a delete marker; remove the marker to restore.</li>
+          <li>MFA delete: enabled by the root user only, via CLI or API; guards version deletes and versioning changes.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="replication">Replication</h2>
+        <ul>
+          <li>Needs versioning on source and destination.</li>
+          <li>CRR: other Region (disaster recovery, latency, compliance). SRR: same Region (log aggregation, prod-to-test, account separation).</li>
+          <li>Only new objects. Existing ones: S3 Batch Replication.</li>
+          <li>Delete markers: optional. Version deletes: never replicated.</li>
+          <li>No chaining: A → B → C does not copy A's objects to C.</li>
+          <li>Replication Time Control: SLA of 99.9% of objects within 15 minutes.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="encryption">Encryption</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Type</th><th>Key held by</th><th>Pick when</th></tr></thead>
+          <tbody>
+            <tr><th>SSE-S3</th><td>S3</td><td>Default since 2023</td></tr>
+            <tr><th>SSE-KMS</th><td>KMS key</td><td>Audit, key policy, separation of duties</td></tr>
+            <tr><th>DSSE-KMS</th><td>KMS, two layers</td><td>Rules demand dual-layer</td></tr>
+            <tr><th>SSE-C</th><td>You, per request</td><td>You keep keys, S3 encrypts; HTTPS required; off by default on new buckets since April 2026</td></tr>
+            <tr><th>Client-side</th><td>You</td><td>AWS must never see plaintext</td></tr>
+          </tbody>
+        </table></div>
+        <p>S3 Bucket Keys cut KMS calls and cost. Enforce in transit with <code>aws:SecureTransport</code> in the bucket policy.</p>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="access">Access control</h2>
+        <ul>
+          <li>Block Public Access: on by default; account or bucket level; overrides any policy that would make data public.</li>
+          <li>Object Ownership "bucket owner enforced": default, ACLs disabled. Use policies.</li>
+          <li>Bucket policy: cross-account, conditions (<code>aws:SourceVpce</code>, <code>aws:PrincipalOrgID</code>).</li>
+          <li>Access points: one policy and name per application or team; can be VPC-only.</li>
+          <li>Presigned URL: signer's permissions, time-limited; ends early if the signer's credentials expire.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="lock">Object Lock</h2>
+        <ul>
+          <li>WORM per object version; requires versioning.</li>
+          <li><strong>Governance:</strong> bypass with <code>s3:BypassGovernanceRetention</code>.</li>
+          <li><strong>Compliance:</strong> no one, root included, can shorten or delete.</li>
+          <li><strong>Legal hold:</strong> no end date; on until removed with <code>s3:PutObjectLegalHold</code>.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="block-file">Block and file</h2>
+        <ul>
+          <li><strong>Instance store:</strong> disks on the host, fastest. Survives reboot; lost on stop, hibernate, terminate or disk failure, because it never leaves that host. Scratch, cache, buffers only.</li>
+          <li><strong>EBS:</strong> network volume that outlives the instance; detach and reattach, but only within its AZ, normally to one instance at a time. Elastic Volumes change size, type and IOPS while attached.</li>
+          <li><strong>Multi-Attach:</strong> io1/io2 only, same AZ, up to 16 Nitro instances; needs a cluster-aware file system, because XFS or ext4 assume a single writer.</li>
+          <li><strong>Snapshots:</strong> incremental, kept in S3 by AWS (not in your buckets), Regional; copy to another Region for DR.</li>
+          <li><strong>EFS:</strong> NFS, Linux, many instances across AZs at once; Regional or One Zone. Throughput: Elastic (default), Provisioned, Bursting. Performance: General Purpose, Max I/O. Classes: Standard, IA, Archive, moved by lifecycle.</li>
+          <li><strong>FSx for Windows:</strong> SMB, AD, NTFS, DFS; Single- or Multi-AZ.</li>
+          <li><strong>FSx for Lustre:</strong> HPC and ML; links to S3; scratch (short jobs) or persistent.</li>
+          <li><strong>FSx for NetApp ONTAP:</strong> NFS and SMB files plus iSCSI and NVMe/TCP block, Multi-AZ; SnapMirror. Pick it when Windows needs block storage or one store must serve Linux and Windows, since no other FSx type does both.</li>
+          <li><strong>FSx for OpenZFS:</strong> NFS; ZFS migrations; snapshots and clones.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="hybrid">Hybrid and transfer</h2>
+        <ul>
+          <li><strong>S3 File Gateway:</strong> NFS/SMB share on premises, files stored as S3 objects, local cache.</li>
+          <li><strong>Volume Gateway:</strong> iSCSI. Cached (primary in S3) or stored (primary on premises, async backup as EBS snapshots).</li>
+          <li><strong>Tape Gateway:</strong> virtual tape library for existing backup software; archives to Glacier classes.</li>
+          <li><strong>DataSync:</strong> online copy and sync to S3, EFS, FSx; scheduled, verified. Writes straight into any S3 class, Deep Archive included, so cold data needs no lifecycle hop.</li>
+          <li>Storage Gateway = ongoing hybrid access. DataSync = moving the data.</li>
+          <li><strong>Offline bulk:</strong> AWS Data Transfer Terminal (bring your own drives to an AWS site; Enterprise Support only for now) or Snowball Edge (existing customers only, see Traps).</li>
+          <li><strong>Direct Connect:</strong> ongoing private link; a physical circuit, slow to provision, so not for a one-time move.</li>
+          <li><strong>Transfer Family:</strong> SFTP, FTPS, FTP, AS2 into S3 or EFS.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="backup">AWS Backup and DLM</h2>
+        <ul>
+          <li>Backup plan: schedule, retention, lifecycle to cold storage, copy rules.</li>
+          <li>Vault: where recovery points live; its own access policy and KMS key.</li>
+          <li>Vault Lock: WORM for backups (governance or compliance mode).</li>
+          <li>Cross-Region and cross-account copies with AWS Organizations.</li>
+          <li><strong>DLM:</strong> EBS snapshots and EBS-backed AMIs only; tag-targeted policies create, retain, delete and copy across Regions or accounts. Free; simplest when only EBS is in scope. AWS Backup: many services, central plans.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card cs-trap">
+        <h2 id="traps">Traps</h2>
+        <ul>
+          <li>One Zone-IA when the stem says "survive an AZ loss".</li>
+          <li>Flexible or Deep Archive when the stem says "immediately".</li>
+          <li>Governance mode when the stem says "no one".</li>
+          <li>Expecting replication to copy existing objects.</li>
+          <li>A bucket policy denying <code>DeleteObject</code> as "protection": it does not stop overwrites. Versioning or Object Lock does.</li>
+          <li>Snowball Edge: exam answer for "petabytes, slow link", but closed to new customers since 7 Nov 2025; Snowcone and Snowmobile retired.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card cs-new">
+        <h2 id="newer">Newer, recognition only</h2>
+        <ul>
+          <li>S3 Express One Zone: directory buckets, single-AZ, lowest latency.</li>
+          <li>S3 Tables: managed Apache Iceberg tables.</li>
+          <li>Mountpoint for Amazon S3: mount a bucket as a file system.</li>
+          <li>Conditional writes: <code>If-None-Match</code> prevents overwrites.</li>
+        </ul>
+      </article>
+
+    </div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  "use strict";
+  /* Print in the light theme whatever the screen theme is, then restore it. */
+  var root = document.documentElement;
+  var saved = null;
+  var switched = false;
+  function toLight() {
+    if (switched) return;
+    saved = root.getAttribute("data-theme");
+    root.setAttribute("data-theme", "light");
+    switched = true;
+  }
+  function restore() {
+    if (!switched) return;
+    if (saved === null) root.removeAttribute("data-theme");
+    else root.setAttribute("data-theme", saved);
+    switched = false;
+  }
+  window.addEventListener("beforeprint", toLight);
+  window.addEventListener("afterprint", restore);
+  var btn = document.getElementById("cs-print");
+  if (btn) {
+    btn.addEventListener("click", function () {
+      window.print();
+    });
+  }
+})();
+</script>
+</body>
+</html>

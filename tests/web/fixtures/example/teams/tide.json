@@ -1,0 +1,47 @@
+{
+  "id": "tide",
+  "name": "Tide",
+  "arena": "Harborfront Arena",
+  "roster": [
+    {
+      "number": 2,
+      "name": "Malik Ostrander",
+      "position": "G"
+    },
+    {
+      "number": 6,
+      "name": "Felix Abernethy-Oyelaran",
+      "position": "G"
+    },
+    {
+      "number": 15,
+      "name": "Ignatius Moreau-Kibe",
+      "position": "F"
+    },
+    {
+      "number": 23,
+      "name": "Corwin Takahashi-Dunn",
+      "position": "F"
+    },
+    {
+      "number": 33,
+      "name": "Lucian Mbatha",
+      "position": "C"
+    },
+    {
+      "number": 10,
+      "name": "Rowan Elsworth-Ibarra",
+      "position": "G"
+    },
+    {
+      "number": 19,
+      "name": "Dashiell Kowalczyk",
+      "position": "F"
+    },
+    {
+      "number": 50,
+      "name": "Ambrose Nwachukwu-Tate",
+      "position": "C"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "$comment": "Fixture routes for the made-up 'example' panel used by tests/web. Data from tools/gamesim.py.",
+  "/api/example/teams": "teams.json",
+  "/api/example/teams/{team}": "teams/{team}.json",
+  "/api/example/teams/latest": "teams/tide.json",
+  "/api/example/teams/falcons/roster": "teams/falcons.json",
+  "/api/example/down": {
+    "status": 503,
+    "file": "unavailable.json"
+  },
+  "/api/example/locked": {
+    "status": 403
+  }
+}

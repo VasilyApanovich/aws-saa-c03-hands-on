@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheat sheet · Module 11 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the cheat sheet. Prefix: cs- */
+  .cs-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 12px; }
+  .cs-tools p { margin: 0; font-size: 13px; color: var(--muted); }
+  .cs-abbr { margin: 0 0 16px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .cs-abbr b { color: var(--text); font-weight: 650; }
+  .cs-grid { column-count: 2; column-gap: 14px; }
+  .cs-card { display: inline-block; width: 100%; margin: 0 0 14px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 13.5px; line-height: 1.45; break-inside: avoid; page-break-inside: avoid; -webkit-column-break-inside: avoid; }
+  .cs-card h2 { margin: 0 0 8px; padding: 0; font-size: 12.5px; line-height: 1.3; letter-spacing: .07em; text-transform: uppercase; color: var(--accent-text); }
+  .cs-card p { margin: 0 0 6px; }
+  .cs-card > :last-child { margin-bottom: 0; }
+  .cs-card ul { margin: 0 0 6px; padding-left: 18px; }
+  .cs-card li { margin: 3px 0; }
+  .cs-card code { font-size: .86em; padding: 1px 3px; }
+  .cs-card table { font-size: 12.5px; }
+  .cs-card th, .cs-card td { padding: 4px 6px; }
+  .cs-card thead th { font-size: 10.5px; }
+  .cs-card tbody th { white-space: normal; font-weight: 650; }
+  .cs-card .table-wrap { margin: 0 0 6px; }
+  .cs-kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; margin: 0; }
+  .cs-kv dt { font-weight: 700; color: var(--accent-text); white-space: nowrap; }
+  .cs-kv dd { margin: 0; }
+  .cs-card.cs-new { border-left: 4px solid var(--new); }
+  .cs-card.cs-new h2 { color: var(--new); }
+  .cs-card.cs-trap { border-left: 4px solid var(--deny); }
+  .cs-card.cs-trap h2 { color: var(--deny); }
+  @media (max-width: 720px) { .cs-grid { column-count: 1; } .cs-kv dt { white-space: normal; } }
+  @media print {
+    @page { margin: 7mm; }
+    .cs-noprint { display: none !important; }
+    .page-head .lede, .page-head .chips { display: none; }
+    h1 { font-size: 13pt; margin: 0 0 3pt; }
+    .cs-abbr { font-size: 5.8pt; line-height: 1.25; margin: 0 0 4pt; }
+    .cs-grid { column-count: 3; column-gap: 6pt; }
+    .cs-card { font-size: 6.5pt; line-height: 1.24; margin: 0 0 4pt; padding: 4pt 6pt; }
+    .cs-card h2 { font-size: 6.3pt; margin: 0 0 2pt; }
+    .cs-card ul { margin: 0 0 2pt; padding-left: 10pt; }
+    .cs-card li { margin: .8pt 0; }
+    .cs-card table { font-size: 6.1pt; }
+    .cs-card th, .cs-card td { padding: 1.5pt 3pt; }
+    .cs-card .table-wrap { overflow: visible; }
+    .cs-kv dt { white-space: normal; }
+  }
+</style>
+</head>
+<body data-root="../../" data-module="m11" data-page="cheatsheet">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 11 · Cheat sheet</p>
+    <h1>Analytics and ingestion on one page</h1>
+    <p class="lede">Everything from Module 11 worth rereading the night before the exam. No explanations here; follow a surprising line back to the mental-model page.</p>
+    <ul class="chips"><li class="chip">About 5 min</li><li class="chip">Reference</li><li class="chip accent">Exam task 3.5</li><li class="chip">Domain 3 · 24% of the exam</li></ul>
+  </div>
+
+  <section class="wide">
+    <div class="cs-tools cs-noprint">
+      <button class="btn small" type="button" id="cs-print">Print this page</button>
+      <p>Laid out to print on one sheet: three columns, light theme.</p>
+    </div>
+
+    <p class="cs-abbr"><b>Abbreviations.</b> <b>KDS</b> Kinesis Data Streams · <b>MSK</b> Managed Streaming for Apache Kafka · <b>ETL</b> extract, transform, load · <b>BI</b> business intelligence · <b>EMR</b> Elastic MapReduce · <b>ORC</b> Optimized Row Columnar · <b>PII</b> personally identifiable information</p>
+
+    <div class="cs-grid">
+      <article class="cs-card">
+        <h2 id="pipeline">The pipeline in six stages</h2>
+        <dl class="cs-kv">
+          <dt>Ingest</dt><dd>KDS, Firehose, MSK; batch: DataSync, Snow Family, Transfer Family, DMS</dd>
+          <dt>Store</dt><dd>S3 as the data lake</dd>
+          <dt>Catalog</dt><dd>Glue Data Catalog, crawlers; Lake Formation for permissions</dd>
+          <dt>Transform</dt><dd>Glue ETL, EMR, Lambda, Firehose conversion</dd>
+          <dt>Query</dt><dd>Athena, Redshift (and Spectrum), EMR, OpenSearch</dd>
+          <dt>Visualise</dt><dd>QuickSight on the exam (now Quick Sight in AWS Quick)</dd>
+        </dl>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="kds">Kinesis Data Streams</h2>
+        <ul>
+          <li>Shard: 1 MB/s or 1,000 records/s in; 2 MB/s out, shared by standard consumers.</li>
+          <li>Enhanced fan-out: each registered consumer gets its own 2 MB/s per shard.</li>
+          <li>Retention: 24 hours default, extendable up to 365 days. Replay within it.</li>
+          <li>Order kept per shard; partition key picks the shard. Hot key = hot shard.</li>
+          <li>Capacity modes: provisioned (you set shards) or on-demand.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="firehose">Amazon Data Firehose</h2>
+        <ul>
+          <li>Fully managed delivery; no shards, no consumers.</li>
+          <li>Destinations: S3, Redshift (through S3 and <code>COPY</code>), OpenSearch, Splunk, Snowflake, Apache Iceberg tables, HTTP endpoints and partner tools. Not DynamoDB.</li>
+          <li>Buffers by size and time, so near real time.</li>
+          <li>Transform with Lambda; convert JSON to Parquet or ORC using a Glue table schema.</li>
+          <li>Dynamic partitioning writes S3 prefixes from record fields.</li>
+          <li>No replay; failed records go to an S3 backup.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="choose-ingest">Pick the ingest service</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Signal</th><th>Service</th></tr></thead>
+          <tbody>
+            <tr><th>Real time, many readers, replay</th><td>KDS</td></tr>
+            <tr><th>Land it in S3 or Redshift, least effort</th><td>Firehose</td></tr>
+            <tr><th>Existing Kafka</th><td>MSK</td></tr>
+            <tr><th>Stream SQL, windows, state</th><td>Managed Service for Apache Flink</td></tr>
+            <tr><th>Decouple, one worker per message</th><td>SQS</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="athena">Athena and cheaper queries</h2>
+        <ul>
+          <li>Serverless SQL on S3; billed by data scanned.</li>
+          <li>Parquet or ORC: reads only named columns.</li>
+          <li>Partition on the filter column (often date): skips whole prefixes.</li>
+          <li>Compress, and prefer fewer, larger files over many tiny ones.</li>
+          <li>Federated query reaches other sources through Lambda connectors.</li>
+          <li>Workgroups set per-query data limits and separate costs.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="redshift">Redshift</h2>
+        <ul>
+          <li>Columnar data warehouse for BI, joins and concurrency.</li>
+          <li>RA3 nodes: compute sized apart from managed storage.</li>
+          <li>Serverless: no nodes; pay for compute used.</li>
+          <li>Spectrum: query S3 from Redshift without loading.</li>
+          <li>Concurrency scaling adds capacity for bursts.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="glue">Glue and Lake Formation</h2>
+        <ul>
+          <li>Data Catalog: one metastore for Athena, Spectrum, EMR, Glue.</li>
+          <li>Crawler: infers schema and partitions, writes tables.</li>
+          <li>ETL jobs: serverless Spark; job bookmarks skip processed data.</li>
+          <li>Crawler finds the schema, a job rewrites CSV as Parquet: no cluster to run, so it is the least-overhead ETL answer. EMR (even EMR Serverless) only when you need Spark or Hadoop control or already have big-data jobs.</li>
+          <li>Lake Formation: grants on databases, tables, columns, rows; enforced by integrated engines; central cross-account sharing.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="others">Other engines</h2>
+        <dl class="cs-kv">
+          <dt>EMR</dt><dd>Spark, Hadoop, Hive, Presto; on EC2, EKS or Serverless; Spot task nodes cut cost</dd>
+          <dt>OpenSearch</dt><dd>Search, log analytics, dashboards; also Serverless</dd>
+          <dt>Quick</dt><dd>BI dashboards; SPICE in-memory engine; per-user pricing</dd>
+          <dt>Data Exchange</dt><dd>Subscribe to third-party data sets</dd>
+        </dl>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="batch">Batch and transfer recap</h2>
+        <dl class="cs-kv">
+          <dt>DataSync</dt><dd>Online copy from NFS, SMB, HDFS, other clouds to S3, EFS, FSx</dd>
+          <dt>Snow Family</dt><dd>Offline transfer when the network is too slow (exam answer; today Snowball Edge is closed to new customers and Snowcone is retired)</dd>
+          <dt>Transfer Family</dt><dd>SFTP, FTPS, FTP into S3 or EFS for partners</dd>
+          <dt>DMS</dt><dd>Database migration and ongoing replication (CDC)</dd>
+        </dl>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="ml">AI services: input to output</h2>
+        <dl class="cs-kv">
+          <dt>Rekognition</dt><dd>Images, video: faces, labels, moderation</dd>
+          <dt>Textract</dt><dd>Documents: text, forms, tables</dd>
+          <dt>Comprehend</dt><dd>Text: sentiment, entities, PII</dd>
+          <dt>Translate</dt><dd>Text to another language</dd>
+          <dt>Transcribe</dt><dd>Speech to text</dd>
+          <dt>Polly</dt><dd>Text to speech</dd>
+          <dt>Lex</dt><dd>Chatbots, intents</dd>
+          <dt>Kendra</dt><dd>Enterprise document search</dd>
+          <dt>SageMaker AI</dt><dd>Build, train, host your own models</dd>
+        </dl>
+      </article>
+
+      <article class="cs-card cs-trap">
+        <h2 id="traps">Traps</h2>
+        <ul>
+          <li>Firehose is not real time; it buffers.</li>
+          <li>KDS has no built-in S3 writer.</li>
+          <li>More shards do not fix a hot partition key.</li>
+          <li>SQS cannot feed several readers the same message.</li>
+          <li>Bucket policies cannot hide a column.</li>
+          <li>Redshift for occasional queries wastes money; use Athena.</li>
+          <li>Stream into DynamoDB is not Firehose (no such target): KDS plus a Lambda consumer.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card cs-new">
+        <h2 id="newer">Newer, recognise only</h2>
+        <ul>
+          <li>Apache Iceberg tables; Amazon S3 Tables.</li>
+          <li>Zero-ETL integrations into Redshift.</li>
+          <li>Amazon Bedrock: managed foundation models.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  var saved = null;
+  var switched = false;
+  function toLight() {
+    if (switched) return;
+    saved = root.getAttribute("data-theme");
+    root.setAttribute("data-theme", "light");
+    switched = true;
+  }
+  function restore() {
+    if (!switched) return;
+    if (saved === null) root.removeAttribute("data-theme");
+    else root.setAttribute("data-theme", saved);
+    switched = false;
+  }
+  window.addEventListener("beforeprint", toLight);
+  window.addEventListener("afterprint", restore);
+  var btn = document.getElementById("cs-print");
+  if (btn) {
+    btn.addEventListener("click", function () { window.print(); });
+  }
+})();
+</script>
+</body>
+</html>

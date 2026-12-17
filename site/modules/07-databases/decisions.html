@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision guides · Module 7 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the database decision guides. Prefix: dbd- */
+  .dbd-q { margin: 18px 0; padding: 18px 20px 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .dbd-q-label { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  mark.dbd-m { color: var(--text); background: var(--surface-2); padding: 1px 4px; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  mark.dbd-m1 { background: var(--info-soft); box-shadow: inset 0 -2px 0 var(--info); }
+  mark.dbd-m2 { background: var(--allow-soft); box-shadow: inset 0 -2px 0 var(--allow); }
+  mark.dbd-m3 { background: var(--warn-soft); box-shadow: inset 0 -2px 0 var(--warn); }
+  mark.dbd-m4 { background: var(--deny-soft); box-shadow: inset 0 -2px 0 var(--deny); }
+  mark.dbd-m sup { font-size: 10px; font-weight: 700; margin-left: 2px; }
+  .dbd-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 14px; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+  .dbd-legend li { margin: 0; }
+  .dbd-legend mark { font-weight: 700; margin-right: 4px; }
+  .dbd-options details.reveal > summary { font-weight: 500; align-items: flex-start; }
+  .dbd-options details.reveal > summary::before { margin-top: 3px; }
+  main details.reveal > summary::before { flex: none; }
+  .dbd-options .dbd-letter { flex: none; font-weight: 700; }
+  .dbd-verdict { font-weight: 700; }
+  .dbd-verdict.dbd-ok { color: var(--allow); }
+  .dbd-verdict.dbd-no { color: var(--deny); }
+  table.dbd-moves td:first-child { font-weight: 700; color: var(--accent-text); white-space: nowrap; }
+  table.dbd-map td:first-child { font-weight: 600; width: 30%; }
+  table.dbd-map td:nth-child(2) { width: 27%; }
+  .dbd-guide { margin-top: 44px; }
+  table.dbd-moves { min-width: 540px; }
+  table.dbd-map { min-width: 640px; }
+  table.compare { min-width: 560px; }
+  table.compare.dbd-cols4 { min-width: 660px; }
+  table.compare.dbd-cols5 { min-width: 760px; }
+  main table tbody tr:last-child > th { border-bottom: 0; }
+  @media print {
+    table.dbd-moves, table.dbd-map, table.compare, table.compare.dbd-cols4, table.compare.dbd-cols5 { min-width: 0; }
+  }
+</style>
+</head>
+<body data-root="../../" data-module="m07" data-page="decisions">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 7 · Decision guides</p>
+    <h1>Choosing the right database feature</h1>
+    <p class="lede">This page teaches nothing new. It trains the exam skill for database questions: find the phrase that names the data model, the failure or the load problem, and match it to the one feature built for it.</p>
+    <ul class="chips"><li class="chip">About 35 min</li><li class="chip accent">Exam tasks 2.2, 3.3, 4.3</li><li class="chip">10 confusable pairs</li><li class="chip">8 traps</li></ul>
+  </div>
+
+  <section>
+    <h2 id="how-to-read">How to read a database question</h2>
+    <p>Database questions are long, and most of the words describe an application you do not need to understand. Four moves pull out the parts that decide the answer.</p>
+
+    <div class="table-wrap"><table class="dbd-moves">
+      <thead><tr><th>Move</th><th>Ask</th><th>What the answer settles</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><strong>What is the data model and access pattern?</strong> Joins and transactions across tables, lookups by key at any scale, documents, a graph of relationships, time-stamped metrics, or analytics over billions of rows.</td><td>The service family. Relational points to RDS or Aurora, key lookups at scale to DynamoDB, analytics to Redshift or Athena.</td></tr>
+        <tr><td>2</td><td><strong>Is the problem availability or load?</strong> "Survive an Availability Zone (AZ) failure" is availability. "Reports slow down the application" or "too many connections" is load.</td><td>Which feature inside the service. Availability is Multi-AZ or failover; read load is replicas or a cache; connection load is RDS Proxy.</td></tr>
+        <tr><td>3</td><td><strong>What is the qualifier?</strong> "Least operational overhead", "most cost-effective", "lowest latency", "minimal code changes".</td><td>Which of the working options wins. "Minimal code changes" rules out anything that needs a new client library or a new data model.</td></tr>
+        <tr><td>4</td><td><strong>What are the numbers?</strong> Recovery point objective (RPO) and recovery time objective (RTO), "microsecond" versus "millisecond", "unpredictable" traffic, "another Region".</td><td>The eliminations. "Sub-second RPO across Regions" removes snapshot copies; "microseconds" removes everything but DAX or an in-memory store.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout why"><span class="label">Why</span><p>Move 2 is where most database questions are won or lost. Multi-AZ and read replicas both create a second copy of the database, so they sound interchangeable. They are built for different problems: one for a failure you cannot see coming, one for load you can measure. Name the problem first and the feature follows.</p></div>
+
+    <h3>One question, worked through</h3>
+    <p>Read the scenario and choose before opening the options. The numbers on the highlights match the four moves.</p>
+
+    <ul class="dbd-legend" aria-label="Highlight legend">
+      <li><mark class="dbd-m dbd-m1">1</mark>data model</li>
+      <li><mark class="dbd-m dbd-m2">2</mark>availability or load</li>
+      <li><mark class="dbd-m dbd-m3">3</mark>the qualifier</li>
+      <li><mark class="dbd-m dbd-m4">4</mark>the numbers</li>
+    </ul>
+
+    <div class="dbd-q">
+      <p class="dbd-q-label">Practice scenario, written for this course</p>
+      <p>Courtside stores teams, players and game results in <mark class="dbd-m dbd-m1">an Amazon RDS for PostgreSQL database<sup>1</sup></mark> deployed as a Multi-AZ DB instance. On game nights, the league office runs season statistics reports against it, and <mark class="dbd-m dbd-m2">the scoreboard API slows down while the reports run<sup>2</sup></mark>. The reports may show data that is <mark class="dbd-m dbd-m4">a few seconds old<sup>4</sup></mark>.</p>
+      <p>Which solution resolves the slowdown with the <mark class="dbd-m dbd-m3">least change to the application<sup>3</sup></mark>?</p>
+    </div>
+
+    <div class="dbd-options">
+      <details class="reveal"><summary><span class="dbd-letter">A.</span><span>Point the reporting tool at the standby instance of the Multi-AZ deployment.</span></summary>
+        <div class="reveal-body"><p><span class="dbd-verdict dbd-no">Not possible.</span> In a Multi-AZ DB instance deployment the standby takes no traffic at all; it exists only to be promoted. Readable standbys exist in a Multi-AZ DB cluster, which is a different deployment you would have to migrate to.</p></div></details>
+      <details class="reveal"><summary><span class="dbd-letter">B.</span><span>Create a read replica and point the reporting tool at the replica's endpoint.</span></summary>
+        <div class="reveal-body"><p><span class="dbd-verdict dbd-ok">Correct.</span> The problem is read load, and the reports tolerate a few seconds of lag, which is exactly what asynchronous replication gives. Only the reporting tool's connection string changes; the scoreboard API is untouched.</p></div></details>
+      <details class="reveal"><summary><span class="dbd-letter">C.</span><span>Put Amazon ElastiCache in front of the database and cache the report queries.</span></summary>
+        <div class="reveal-body"><p><span class="dbd-verdict dbd-no">Too much change.</span> A cache helps repeated identical reads, but reports scan different data each time, and the application would need caching code. The qualifier rules it out.</p></div></details>
+      <details class="reveal"><summary><span class="dbd-letter">D.</span><span>Scale the DB instance up to a larger instance class.</span></summary>
+        <div class="reveal-body"><p><span class="dbd-verdict dbd-no">Works, but misses the point.</span> A bigger instance delays the contention instead of separating the workloads, costs more around the clock, and the reports still compete with the API on the same machine.</p></div></details>
+    </div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>If the question says a workload can read slightly stale data, it is inviting a read replica. If it says "no data loss" during a failure, it is asking for synchronous replication: Multi-AZ.</p></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="keyword-map">Keyword map: phrase to feature</h2>
+    <p>Cover the two right-hand columns and say the feature and the reason before you look. The reason matters more than the name, because the exam rewords the phrase.</p>
+
+    <div class="table-wrap"><table class="dbd-map">
+      <thead><tr><th>Phrase in the question</th><th>What it points to</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>"Automatic failover to another AZ", "no data loss if the AZ fails"</td><td>RDS Multi-AZ</td><td>The standby is written synchronously, so a committed transaction already exists in the second AZ when the primary dies. The DNS name moves to the standby.</td></tr>
+        <tr><td>"Read-heavy", "reporting slows the application", "stale data is acceptable"</td><td>Read replicas</td><td>Replicas are fed asynchronously and have their own endpoints, so reads move off the writer at the price of a little lag.</td></tr>
+        <tr><td>"Thousands of Lambda invocations exhaust database connections"</td><td>RDS Proxy</td><td>The proxy keeps a pool of connections open to the database and multiplexes short-lived client connections onto them. It also shortens failover for the client.</td></tr>
+        <tr><td>"Disaster recovery in another Region, RPO of about a second"</td><td>Aurora Global Database</td><td>Storage-level replication to secondary Regions with typical lag under a second, and a secondary can be promoted to take writes.</td></tr>
+        <tr><td>"Undo a bad change in minutes without restoring", Aurora MySQL</td><td>Aurora Backtrack</td><td>Backtrack rewinds the same cluster in place to a chosen time. A point-in-time restore creates a new cluster, which takes longer.</td></tr>
+        <tr><td>"A copy of production for testing, quickly and cheaply"</td><td>Aurora cloning</td><td>A clone shares the original's storage pages and copies only the pages that change (copy-on-write), so it is fast and costs little until the data diverges.</td></tr>
+        <tr><td>"Unpredictable or spiky relational workload", "scale capacity automatically"</td><td>Aurora Serverless v2</td><td>Capacity scales in fine steps of Aurora capacity units (ACUs) as load changes, so you stop sizing an instance for the peak.</td></tr>
+        <tr><td>"Key-value", "single-digit millisecond at any scale", "serverless"</td><td>DynamoDB</td><td>Data is spread across partitions by partition key, so performance stays flat as the table grows, with no servers to manage.</td></tr>
+        <tr><td>"Microsecond read latency" for DynamoDB, "minimal code changes"</td><td>DynamoDB Accelerator (DAX)</td><td>DAX is an in-memory cache that speaks the DynamoDB API, so the application swaps the client and keeps its calls.</td></tr>
+        <tr><td>"Unpredictable traffic", "new application with unknown load"</td><td>DynamoDB on-demand capacity</td><td>You pay per request and never set capacity, so spikes do not throttle on a forecast you got wrong.</td></tr>
+        <tr><td>"Query by an attribute that is not the key"</td><td>A global secondary index (GSI)</td><td>A GSI has its own partition key, can be added at any time, and has its own capacity.</td></tr>
+        <tr><td>"React to every change in a table", "trigger a Lambda function on insert"</td><td>DynamoDB Streams</td><td>A stream records each item change in order, and Lambda can poll it through an event source mapping.</td></tr>
+        <tr><td>"Delete expired sessions automatically at no cost"</td><td>DynamoDB Time to Live (TTL)</td><td>DynamoDB deletes items after the epoch time in the TTL attribute, in the background, without consuming write capacity.</td></tr>
+        <tr><td>"Leaderboard", "ranking", "sorted set", "pub/sub" in memory</td><td>ElastiCache for Redis OSS or Valkey</td><td>Rich data structures such as sorted sets do the ranking in memory. Memcached has only simple keys and values.</td></tr>
+        <tr><td>"Migrate Oracle to Aurora PostgreSQL with minimal downtime"</td><td>AWS Schema Conversion Tool (SCT) then AWS Database Migration Service (DMS) with change data capture</td><td>Different engines need the schema and code converted first; DMS then copies the data and keeps replicating changes until you cut over.</td></tr>
+        <tr><td>"Petabyte-scale analytics", "columnar", "business intelligence over historical data"</td><td>Amazon Redshift</td><td>A columnar data warehouse reads only the columns a query needs, which suits large aggregations, not row-at-a-time transactions.</td></tr>
+        <tr><td>"Graph of relationships", "friends of friends", "fraud rings"</td><td>Amazon Neptune</td><td>A graph database follows relationships directly instead of through repeated joins.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="decision-guides">Decision guides</h2>
+    <p>Six comparisons cover most database choices on the exam. Each ends in a rule short enough to recall under time pressure.</p>
+
+    <div class="dbd-guide">
+    <h3 id="guide-model">Which database family</h3>
+    <div class="table-wrap"><table class="compare dbd-cols5">
+      <thead><tr><th></th><th>RDS</th><th>Aurora</th><th>DynamoDB</th><th>Redshift</th></tr></thead>
+      <tbody>
+        <tr><th>Data model</th><td>Relational: MySQL, PostgreSQL, MariaDB, Oracle, SQL Server, Db2</td><td>Relational: MySQL- and PostgreSQL-compatible</td><td>Key-value and document</td><td>Relational, columnar warehouse</td></tr>
+        <tr><th>Best at</th><td>Lift-and-shift of an existing engine, commercial engines</td><td>High availability and read scale with less operations work</td><td>Key lookups at any scale, serverless</td><td>Aggregations over very large data sets</td></tr>
+        <tr><th>Scaling writes</th><td>Bigger instance</td><td>Bigger writer (or Serverless v2)</td><td>Horizontal, by partition</td><td>Add nodes or use Redshift Serverless</td></tr>
+        <tr><th>Points to it</th><td>"Oracle", "SQL Server", "keep the same engine"</td><td>"MySQL-compatible", "replicas with low lag", "Global Database"</td><td>"millions of requests per second", "session data", "no servers"</td><td>"data warehouse", "BI", "complex analytical queries"</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Choose by access pattern first: transactions and joins go relational, known key lookups at scale go DynamoDB, scans and aggregations go to a warehouse. Then choose the engine.</p></div>
+    </div>
+
+    <div class="dbd-guide">
+    <h3 id="guide-copies">Second copies of an RDS database</h3>
+    <div class="table-wrap"><table class="compare dbd-cols4">
+      <thead><tr><th></th><th>Multi-AZ DB instance</th><th>Multi-AZ DB cluster</th><th>Read replica</th></tr></thead>
+      <tbody>
+        <tr><th>Solves</th><td>AZ failure</td><td>AZ failure, plus some read scale</td><td>Read load, cross-Region disaster recovery</td></tr>
+        <tr><th>Replication</th><td>Synchronous</td><td>Semi-synchronous to two standbys</td><td>Asynchronous</td></tr>
+        <tr><th>Standby readable?</th><td>No</td><td>Yes, through the reader endpoint</td><td>Yes, its own endpoint</td></tr>
+        <tr><th>Failover</th><td>Automatic, DNS name moves</td><td>Automatic, usually faster</td><td>Manual promotion to a standalone database</td></tr>
+        <tr><th>Engines</th><td>All RDS engines</td><td>MySQL and PostgreSQL</td><td>Most engines; cross-Region supported</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Multi-AZ is for failures, replicas are for load. A replica becomes a failover target only when you promote it, and promotion breaks replication for good.</p></div>
+    </div>
+
+    <div class="dbd-guide">
+    <h3 id="guide-capacity">DynamoDB capacity and indexes</h3>
+    <div class="table-wrap"><table class="compare dbd-cols4">
+      <thead><tr><th></th><th>On-demand</th><th>Provisioned with auto scaling</th><th>Provisioned with reserved capacity</th></tr></thead>
+      <tbody>
+        <tr><th>Traffic shape</th><td>Unknown, spiky, or idle for long stretches</td><td>Predictable with gradual changes</td><td>Steady and long-term</td></tr>
+        <tr><th>You manage</th><td>Nothing</td><td>Minimum, maximum, target utilisation</td><td>Capacity plus a one- or three-year commitment</td></tr>
+        <tr><th>Cost at steady load</th><td>Highest per request</td><td>Lower</td><td>Lowest</td></tr>
+      </tbody>
+    </table></div>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Global secondary index</th><th>Local secondary index</th></tr></thead>
+      <tbody>
+        <tr><th>Keys</th><td>Any partition key and sort key</td><td>Same partition key as the table, different sort key</td></tr>
+        <tr><th>When created</th><td>Any time</td><td>Only at table creation</td></tr>
+        <tr><th>Consistency</th><td>Eventually consistent reads only</td><td>Strongly consistent reads available</td></tr>
+        <tr><th>Write capacity</th><td>Its own, set separately; too little throttles the table's writes</td><td>Taken from the table's; nothing separate to set</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Unknown traffic means on-demand; steady traffic means provisioned. For a new query pattern on an existing table, the answer is a GSI, because an LSI cannot be added later.</p></div>
+    </div>
+
+    <div class="dbd-guide">
+    <h3 id="guide-cache">Caching in front of a database</h3>
+    <div class="table-wrap"><table class="compare dbd-cols4">
+      <thead><tr><th></th><th>DAX</th><th>ElastiCache for Redis OSS / Valkey</th><th>ElastiCache for Memcached</th></tr></thead>
+      <tbody>
+        <tr><th>Sits in front of</th><td>DynamoDB only</td><td>Anything; the application decides</td><td>Anything; the application decides</td></tr>
+        <tr><th>Code change</th><td>Swap the client</td><td>Caching logic in the application</td><td>Caching logic in the application</td></tr>
+        <tr><th>Data structures</th><td>DynamoDB items</td><td>Strings, hashes, lists, sets, sorted sets, streams</td><td>Strings only</td></tr>
+        <tr><th>Durability and HA</th><td>Cluster across AZs</td><td>Replication, Multi-AZ failover, snapshots</td><td>None; a lost node is lost data</td></tr>
+        <tr><th>Points to it</th><td>"microseconds", "DynamoDB", "no code changes"</td><td>"leaderboard", "session store with failover", "pub/sub"</td><td>"simplest cache", "multithreaded", "scale out by adding nodes"</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>DynamoDB plus "minimal code changes" is DAX. Anything that needs ranking, persistence or failover is Redis or Valkey. Memcached wins only when the question asks for the simplest possible cache.</p></div>
+    </div>
+
+    <div class="dbd-guide">
+    <h3 id="guide-recovery">Getting data back after a mistake</h3>
+    <p>A failure of hardware and a mistake by a person need different tools. Multi-AZ and replicas copy a bad <code>DELETE</code> faithfully, so they never answer "someone dropped the table".</p>
+    <div class="table-wrap"><table class="compare dbd-cols5">
+      <thead><tr><th></th><th>Point-in-time restore</th><th>Manual snapshot</th><th>Aurora Backtrack</th><th>Aurora clone</th></tr></thead>
+      <tbody>
+        <tr><th>Result</th><td>A new instance or cluster at a chosen second</td><td>A new instance from the snapshot moment</td><td>The same cluster rewound in place</td><td>A new cluster sharing storage, for inspection</td></tr>
+        <tr><th>Speed</th><td>Slow for large data</td><td>Slow for large data</td><td>Minutes</td><td>Fast</td></tr>
+        <tr><th>Limits</th><td>Within the backup retention window</td><td>Kept until you delete it</td><td>Aurora MySQL, set window</td><td>Same Region and account by default</td></tr>
+        <tr><th>Points to it</th><td>"restore to just before the error"</td><td>"keep beyond the retention period", "copy to another Region"</td><td>"undo quickly, no new endpoint"</td><td>"test against production data"</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Replication protects against failures, not mistakes. For a mistake, restore from backups; for a fast in-place undo on Aurora MySQL, Backtrack; for long-term or cross-Region retention, a manual snapshot copy (or AWS Backup).</p></div>
+    </div>
+
+    <div class="dbd-guide">
+    <h3 id="guide-regions">Multi-Region databases</h3>
+    <div class="table-wrap"><table class="compare dbd-cols4">
+      <thead><tr><th></th><th>RDS cross-Region read replica</th><th>Aurora Global Database</th><th>DynamoDB global tables</th></tr></thead>
+      <tbody>
+        <tr><th>Writes</th><td>Primary Region only</td><td>Primary Region (write forwarding is optional)</td><td>Every Region (active-active)</td></tr>
+        <tr><th>Replication</th><td>Asynchronous, engine-level</td><td>Asynchronous, storage-level, typically about a second</td><td>Asynchronous by default, last writer wins</td></tr>
+        <tr><th>Regional failover</th><td>Promote the replica by hand</td><td>Managed switchover or failover to a secondary</td><td>Nothing to fail over; send traffic to another Region</td></tr>
+        <tr><th>Points to it</th><td>"cheap DR (disaster recovery) for RDS"</td><td>"relational", "RPO of seconds, RTO about a minute"</td><td>"users write in several Regions", "key-value"</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Writes in many Regions at once means DynamoDB global tables. Relational with fast cross-Region recovery means Aurora Global Database. A cross-Region replica is the budget option with a manual recovery.</p></div>
+    <div class="callout new"><span class="label">Newer feature</span><p>DynamoDB global tables now offer a multi-Region strong consistency mode, and Aurora DSQL is a distributed SQL database with active-active writes across Regions. Both arrived after the exam was written; know the names only.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="pairs">Confusable pairs</h2>
+    <p>Say the distinguishing rule out loud before opening each pair.</p>
+    <div class="pairs">
+      <article class="pair" id="pair-m07-multiaz-vs-replica">
+        <h3>Multi-AZ <span class="vs">vs</span> read replica</h3>
+        <div class="pair-body"><p>Multi-AZ replicates synchronously to a standby that serves no reads and takes over automatically. A read replica replicates asynchronously, serves reads, and must be promoted by hand. Failure or "no data loss" points to Multi-AZ; read load or "stale is acceptable" points to a replica.</p></div>
+      </article>
+      <article class="pair" id="pair-m07-rds-vs-aurora">
+        <h3>RDS <span class="vs">vs</span> Aurora</h3>
+        <div class="pair-body"><p>RDS runs a standard engine on an instance with its own volume. Aurora separates compute from a shared storage layer that keeps six copies across three AZs, which gives faster failover, more replicas with low lag, cloning and Global Database. Commercial engines or "same engine as on premises" points to RDS; "MySQL or PostgreSQL with higher availability and less management" points to Aurora.</p></div>
+      </article>
+      <article class="pair" id="pair-m07-aurora-replica-vs-rds-replica">
+        <h3>Aurora Replica <span class="vs">vs</span> RDS read replica</h3>
+        <div class="pair-body"><p>An Aurora Replica reads the same shared storage as the writer, so lag is usually milliseconds and it is an automatic failover target. An RDS read replica holds its own copy fed by engine replication, lags more, and fails over only by manual promotion.</p></div>
+      </article>
+      <article class="pair" id="pair-m07-ondemand-vs-provisioned">
+        <h3>DynamoDB on-demand <span class="vs">vs</span> provisioned</h3>
+        <div class="pair-body"><p>On-demand charges per request and needs no planning; provisioned charges for capacity you set (and auto scaling adjusts). "Unpredictable" or "new" points to on-demand; "steady, predictable, cost-optimised" points to provisioned, with reserved capacity for the long term.</p></div>
+      </article>
+      <article class="pair" id="pair-m07-gsi-vs-lsi">
+        <h3>GSI <span class="vs">vs</span> LSI</h3>
+        <div class="pair-body"><p>A GSI can use any key, can be added any time, and is eventually consistent. An LSI keeps the table's partition key, must exist at table creation, and supports strongly consistent reads. "Add a query to an existing table" is always a GSI.</p></div>
+      </article>
+      <article class="pair" id="pair-m07-dax-vs-elasticache">
+        <h3>DAX <span class="vs">vs</span> ElastiCache</h3>
+        <div class="pair-body"><p>DAX is a write-through cache for DynamoDB only, reached through a DynamoDB-compatible client, so code barely changes. ElastiCache caches anything but your code decides what to cache and when to invalidate it. DynamoDB plus "microseconds" plus "minimal changes" is DAX.</p></div>
+      </article>
+      <article class="pair" id="pair-m07-redis-vs-memcached">
+        <h3>Redis OSS / Valkey <span class="vs">vs</span> Memcached</h3>
+        <div class="pair-body"><p>Redis and Valkey have rich data types, replication, Multi-AZ failover, persistence and pub/sub. Memcached is a plain multithreaded key-value cache with no replication. Any need for durability, failover, sorting or messaging rules out Memcached.</p></div>
+      </article>
+      <article class="pair" id="pair-m07-global-db-vs-global-tables">
+        <h3>Aurora Global Database <span class="vs">vs</span> DynamoDB global tables</h3>
+        <div class="pair-body"><p>Aurora Global Database has one writing Region and read-only secondaries you can promote. Global tables accept writes in every replica Region and resolve conflicts by last writer wins. Relational with a primary Region: Aurora. Active-active key-value: DynamoDB.</p></div>
+      </article>
+      <article class="pair" id="pair-m07-proxy-vs-replica">
+        <h3>RDS Proxy <span class="vs">vs</span> read replica</h3>
+        <div class="pair-body"><p>RDS Proxy fixes too many connections by pooling them; it adds no capacity to run queries. A read replica adds capacity for reads. "Too many connections" or "Lambda" points to the proxy; "CPU is high from reads" points to a replica.</p></div>
+      </article>
+      <article class="pair" id="pair-m07-dms-vs-sct">
+        <h3>DMS <span class="vs">vs</span> Schema Conversion Tool</h3>
+        <div class="pair-body"><p>DMS moves the data, and with change data capture keeps the target in sync until cutover. SCT converts the schema and database code from one engine to another. Same engine (homogeneous) needs only DMS or native tools; different engines (heterogeneous) need SCT first, then DMS.</p></div>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="traps">Eight exam traps</h2>
+    <p>Each is a plausible wrong answer and the reason it fails.</p>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Send read traffic to the Multi-AZ standby."</strong> In a Multi-AZ DB instance deployment, the standby cannot be read. It exists only to take over. Readable standbys belong to a Multi-AZ DB cluster or to Aurora; otherwise use a read replica.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"A read replica gives automatic failover."</strong> An RDS read replica must be promoted by hand (or by your own automation), and promotion makes it a standalone database. Automatic failover is Multi-AZ, or an Aurora Replica inside an Aurora cluster.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Enable encryption on the existing unencrypted RDS instance."</strong> You cannot switch encryption on in place. Take a snapshot, copy it with encryption enabled, and restore from the copy. Replicas of an unencrypted instance cannot be encrypted either, because they share the source's encryption state.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Add a local secondary index to support the new query."</strong> An LSI can be created only with the table. On an existing table the only option is a GSI, or a new table and a migration.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Use a larger instance to fix connection errors from Lambda."</strong> The limit being hit is connections, not compute, and each concurrent function instance may open its own. RDS Proxy pools and reuses connections, which fixes the cause.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Use ElastiCache for Memcached for a session store that must survive a node failure."</strong> Memcached has no replication, so a lost node loses its sessions. Use Redis OSS or Valkey with Multi-AZ, or DynamoDB with TTL.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Use Redshift for the application's order transactions."</strong> Redshift is a warehouse built for large scans and aggregations, not many small row updates. Transactions go to RDS, Aurora or DynamoDB; Redshift receives the data later for analysis.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Choose Amazon QLDB for an immutable ledger."</strong> QLDB reached end of support in July 2025. Older questions may still name it as the answer to "cryptographically verifiable history"; in a real design today, AWS points customers to Aurora PostgreSQL with audit features. Recognise the name, do not design with it.</p></div>
+
+    <p>Next, put the features to work in the <a href="lab.html">league database lab plan</a>, then take the <a href="quiz.html">quiz</a>. If a pair is still fuzzy, reread its section on the <a href="concepts.html">mental model</a> page.</p>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

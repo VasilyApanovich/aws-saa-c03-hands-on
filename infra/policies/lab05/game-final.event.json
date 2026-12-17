@@ -1,0 +1,19 @@
+{
+  "id": "6a7e8feb-b491-4cf7-a9f1-bf3703467718",
+  "version": "0",
+  "account": "111122223333",
+  "region": "us-west-2",
+  "time": "2026-11-12T21:04:00Z",
+  "source": "courtside.scoreboard",
+  "detail-type": "Game final",
+  "resources": [],
+  "detail": {
+    "game_id": "g007",
+    "home": "pioneers",
+    "away": "falcons",
+    "home_score": 117,
+    "away_score": 127,
+    "winner": "falcons",
+    "seq": 368
+  }
+}

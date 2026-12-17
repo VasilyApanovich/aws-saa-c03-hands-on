@@ -1,0 +1,1 @@
+Offline data for `python tools/webdev.py`: one subdirectory per panel (`dev-fixtures/<panel>/routes.json` plus JSON files), written by the lab that owns the panel. Format: `src/web/README.md`, "Fixtures".

@@ -1,0 +1,1158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Networking in pictures: building blocks · Module 2 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+/* Page-local styles. Everything is prefixed nw-. */
+figure.diagram.nw-fig { overflow-x: auto; }
+figure.diagram.nw-fig svg { min-width: 620px; }
+
+/* The layer map */
+.nw-map { display: grid; gap: 10px; margin: 20px 0; }
+.nw-layer { display: grid; grid-template-columns: 230px 1fr; gap: 0; border: 1.5px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.nw-layer-head { padding: 12px 14px; background: var(--surface-2); border-right: 1.5px solid var(--border-strong); }
+.nw-layer-head b { display: block; font-size: 15px; }
+.nw-layer-head span { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); }
+.nw-layer-body { padding: 10px 14px; display: flex; flex-wrap: wrap; align-content: center; gap: 6px 8px; }
+.nw-layer-body p { flex-basis: 100%; margin: 2px 0 0; font-size: 13.5px; color: var(--muted); }
+.nw-layer.nw-l0 { border-color: var(--new); } .nw-layer.nw-l0 .nw-layer-head { background: var(--new-soft); border-color: var(--new); }
+.nw-layer.nw-l1 { border-color: var(--info); } .nw-layer.nw-l1 .nw-layer-head { background: var(--info-soft); border-color: var(--info); }
+.nw-layer.nw-l2 { border-color: var(--allow); } .nw-layer.nw-l2 .nw-layer-head { background: var(--allow-soft); border-color: var(--allow); }
+.nw-layer.nw-l3 { border-color: var(--accent); } .nw-layer.nw-l3 .nw-layer-head { background: var(--accent-soft); border-color: var(--accent); }
+.nw-layer.nw-l4 { border-color: var(--warn); } .nw-layer.nw-l4 .nw-layer-head { background: var(--warn-soft); border-color: var(--warn); }
+.nw-layer.nw-l5 { border-color: var(--deny); } .nw-layer.nw-l5 .nw-layer-head { background: var(--deny-soft); border-color: var(--deny); }
+.nw-tag { display: inline-block; padding: 3px 9px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface-2); font-size: 13.5px; font-weight: 600; }
+.nw-tag small { font-weight: 400; color: var(--muted); }
+
+/* Step lists under packet walks */
+.nw-steps { list-style: none; counter-reset: nw; margin: 0 0 18px; padding: 0; display: grid; gap: 6px; }
+.nw-steps li { counter-increment: nw; position: relative; padding-left: 34px; font-size: 14.5px; }
+.nw-steps li::before { content: counter(nw); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); border: 1.5px solid var(--accent); color: var(--accent-text); font-weight: 700; font-size: 13px; text-align: center; line-height: 21px; }
+.nw-steps li.nw-back::before { background: var(--allow-soft); border-color: var(--allow); color: var(--allow); }
+
+/* Scenario cards */
+.nw-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 16px; }
+.nw-filter button[aria-pressed="true"] { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.nw-cards { display: grid; gap: 12px; grid-template-columns: 1fr; }
+.nw-card { margin: 0; border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: var(--radius-sm); background: var(--surface); }
+.nw-card > summary { cursor: pointer; padding: 12px 14px; list-style: none; }
+.nw-card > summary::-webkit-details-marker { display: none; }
+.nw-card > summary b { display: block; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.nw-card > summary span { font-size: 14.5px; }
+.nw-card > summary::after { content: "Show the derivation ▾"; display: block; margin-top: 6px; font-size: 12.5px; color: var(--accent-text); font-weight: 600; }
+.nw-card[open] > summary::after { content: "Hide ▴"; }
+.nw-card .nw-ans { padding: 0 14px 12px; font-size: 14px; }
+.nw-card .nw-ans p { margin: 6px 0; }
+.nw-signal { color: var(--accent-text); font-weight: 650; }
+.nw-yes { color: var(--allow); font-weight: 700; }
+.nw-no { color: var(--deny); font-weight: 700; }
+.nw-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 8px 0; font-size: 12.5px; }
+.nw-flow span { padding: 2px 7px; border: 1px solid var(--border-strong); border-radius: 5px; background: var(--surface-2); }
+.nw-flow i { font-style: normal; color: var(--muted); }
+.nw-flow span.nw-x { border-color: var(--deny); background: var(--deny-soft); color: var(--deny); }
+.nw-flow span.nw-ok { border-color: var(--allow); background: var(--allow-soft); }
+
+/* NACL evaluator */
+.nw-play { margin: 22px 0; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.nw-play label { display: block; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 10px 0 4px; }
+.nw-play textarea, .nw-play input, .nw-play select { width: 100%; box-sizing: border-box; padding: 7px 9px; font: 14px/1.5 var(--mono); color: var(--text); background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 6px; }
+.nw-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.nw-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.nw-out { margin-top: 14px; padding: 12px 14px; border: 1.5px solid var(--border-strong); border-radius: 8px; background: var(--surface-2); font-size: 14px; }
+.nw-out.nw-allow { border-color: var(--allow); background: var(--allow-soft); }
+.nw-out.nw-deny { border-color: var(--deny); background: var(--deny-soft); }
+.nw-out ol { margin: 8px 0 0; padding-left: 20px; }
+.nw-out li { margin: 3px 0; font-family: var(--mono); font-size: 13px; }
+.nw-out .nw-m { font-weight: 700; }
+
+/* Quiz */
+.nw-q { margin: 14px 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.nw-q h3 { margin: 0 0 6px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.nw-q p { margin: 0 0 10px; font-size: 15px; }
+.nw-opts { display: grid; gap: 6px; }
+.nw-opts button { text-align: left; padding: 8px 12px; font: inherit; font-size: 14.5px; color: var(--text); background: var(--surface-2); border: 1.5px solid var(--border-strong); border-radius: 6px; cursor: pointer; }
+.nw-opts button.nw-right { border-color: var(--allow); background: var(--allow-soft); }
+.nw-opts button.nw-wrong { border-color: var(--deny); background: var(--deny-soft); }
+.nw-explain { margin-top: 10px; font-size: 14px; }
+.nw-score { font-weight: 700; }
+
+/* Method strip */
+.nw-method { list-style: none; margin: 18px 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
+.nw-method li { margin: 0; padding: 10px 12px; border: 1.5px solid var(--accent); border-radius: var(--radius-sm); background: var(--accent-soft); }
+.nw-method b { display: block; font-size: 14.5px; color: var(--accent-text); }
+.nw-method span { display: block; margin-top: 4px; font-size: 13.5px; }
+
+/* Building blocks */
+.nw-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; margin: 12px 0 14px; }
+.nw-tools .nw-filter { margin: 0; flex-basis: 100%; }
+.nw-search { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.nw-search input { width: 260px; max-width: 70vw; padding: 6px 9px; font: 14px var(--font); color: var(--text); background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 6px; }
+.nw-count { margin: 0; font-size: 13px; color: var(--muted); }
+.nw-blocks { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.nw-block { margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--border-strong); border-radius: var(--radius-sm); }
+.nw-block.nw-g-inst { border-top-color: var(--info); } .nw-block.nw-g-vpc { border-top-color: var(--allow); }
+.nw-block.nw-g-edge { border-top-color: var(--accent); } .nw-block.nw-g-link { border-top-color: var(--warn); }
+.nw-block.nw-g-move { border-top-color: var(--muted); } .nw-block.nw-g-glob { border-top-color: var(--new); }
+.nw-block.nw-g-prot { border-top-color: var(--deny); }
+.nw-block-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.nw-block-head h3 { margin: 0 auto 0 0; font-size: 15.5px; }
+.nw-props { display: grid; grid-template-columns: 78px 1fr; gap: 4px 10px; margin: 0; font-size: 13.5px; line-height: 1.45; }
+.nw-props dt { font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
+.nw-props dd { margin: 0; }
+.nw-props .nw-cannot { color: var(--deny); }
+.nw-props dd.nw-cannot { font-weight: 600; }
+.nw-like { display: block; color: var(--muted); font-style: italic; }
+.nw-table { font-size: 13px; }
+.nw-table th, .nw-table td { padding: 7px 9px; }
+.nw-table tbody th { white-space: normal; min-width: 130px; }
+.nw-table td.nw-cannot { color: var(--deny); }
+.nw-table thead button { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted; }
+.nw-table thead th[aria-sort="ascending"] button::after { content: " ▲"; }
+.nw-table thead th[aria-sort="descending"] button::after { content: " ▼"; }
+.nw-tablewrap { max-height: 70vh; overflow: auto; }
+
+/* Derivations */
+.nw-steps4 { display: grid; grid-template-columns: 92px 1fr; gap: 3px 10px; margin: 6px 0 10px; font-size: 13.5px; }
+.nw-steps4 dt { font-weight: 700; color: var(--accent-text); }
+.nw-steps4 dd { margin: 0; }
+.nw-elim { width: 100%; margin: 6px 0 8px; font-size: 13.5px; border: 1px solid var(--border); border-radius: 6px; }
+.nw-elim td { padding: 6px 8px; vertical-align: top; }
+.nw-elim td:first-child { width: 36%; }
+.nw-elim tr.nw-pick td { background: var(--allow-soft); }
+.nw-flip { padding: 8px 10px; border-left: 3px solid var(--info); background: var(--info-soft); border-radius: 0 6px 6px 0; }
+
+@media (max-width: 640px) {
+  .nw-layer { grid-template-columns: 1fr; }
+  .nw-layer-head { border-right: 0; border-bottom: 1.5px solid var(--border-strong); }
+  .nw-row { grid-template-columns: 1fr; }
+  .nw-blocks { grid-template-columns: 1fr; }
+  .nw-elim td:first-child { width: 40%; }
+  .nw-search input { width: 100%; }
+  .nw-play { padding: 14px; }
+}
+</style>
+</head>
+<body data-root="../../" data-module="m02" data-page="scenarios">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 2 · Networking in pictures</p>
+    <h1>Networking in pictures: building blocks</h1>
+    <p class="lede">Learn about 25 networking building blocks by the same few properties: what each one connects, in which direction, at what scope, where it sits, what it cannot do and what it costs. Then use one short method to work out answers to questions you have never seen, by ruling options out on those properties.</p>
+    <ul class="chips"><li class="chip">About 75–90 min</li><li class="chip accent">Exam tasks 1.2, 2.1, 3.4, 4.4</li><li class="chip">Review page</li></ul>
+  </div>
+
+  <section>
+    <p>This page assumes you have read the <a href="concepts.html">mental model</a> once, or at least the <a href="refresher.html">networking refresher</a>. It does not ask you to memorise "phrase → service" pairs. Memorised pairs break when a question changes one word. Properties don't: if you know that an ALB cannot hold a static IP, you can answer every allow-listing question, however it is worded.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>At each hop, ask two things: <strong>is there a route?</strong> and <strong>is there a rule that lets it through?</strong> Most wrong answers fail one of them.</p></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="method">How to reason about any networking question</h2>
+    <p>Think of it like a detective eliminating suspects. You do not need to know who did it; you need a fact that clears each innocent one. In a networking question, the facts are block properties.</p>
+    <ol class="nw-method" aria-label="Five reasoning steps">
+      <li><b>1 · Connect</b><span>What must reach what? Instance, subnet, VPC, AWS service, other VPC, office, users.</span></li>
+      <li><b>2 · Direction</b><span>Who starts the connection? Outbound only, inbound, both? Must replies come back?</span></li>
+      <li><b>3 · Scope</b><span>One AZ, one Region, several Regions, global users?</span></li>
+      <li><b>4 · Constraint</b><span>Cost, setup time, latency, bandwidth, operational overhead, security, fixed IPs, encryption.</span></li>
+      <li><b>5 · Eliminate</b><span>Go through the options. Rule each one out by one property. The answer is the one left standing.</span></li>
+    </ol>
+    <p>Step 4 is where most mistakes happen. Two traps repeat. <strong>Over-engineering:</strong> picking a powerful block (Direct Connect, a second Region, Transit Gateway) when the constraint says cheapest, quickest or one-time. <strong>Look-alikes:</strong> two blocks that seem to do the same job but differ in one property (WAF vs Network Firewall, NAT gateway vs egress-only IGW, failover routing vs weighted routing).</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>The question says</th><th>Property it tests</th><th>Rules out</th></tr></thead>
+      <tbody>
+        <tr><th>"must not accept inbound connections"</th><td>Direction: outbound only</td><td>Internet gateway route, Elastic IP, public subnet</td></tr>
+        <tr><th>"IPv6"</th><td>NAT applies to IPv4 only</td><td>NAT gateway (use the egress-only IGW)</td></tr>
+        <tr><th>"allow-list", "fixed IP"</th><td>Can it hold a static IP?</td><td>ALB (use NLB + Elastic IP, or Global Accelerator)</td></tr>
+        <tr><th>"block an IP"</th><td>Has deny rules?</td><td>Security groups (use NACL or WAF)</td></tr>
+        <tr><th>"different domains", "certificate per domain"</th><td>One listener, many certificates (SNI)</td><td>Wildcard certificate (one domain only)</td></tr>
+        <tr><th>"from on premises" + S3/DynamoDB endpoint</th><td>Reachable over VPN/DX?</td><td>Gateway endpoint (use interface endpoint)</td></tr>
+        <tr><th>"on premises reaches several VPCs"</th><td>Transitive?</td><td>VPC peering</td></tr>
+        <tr><th>"one-time", "slow link", tens of TB</th><td>Setup time, permanence</td><td>Direct Connect, anything over the existing link</td></tr>
+        <tr><th>"within days", "quickly"</th><td>Setup time</td><td>Direct Connect (weeks)</td></tr>
+        <tr><th>"consistent latency", "dedicated bandwidth"</th><td>Path: internet or private?</td><td>Site-to-Site VPN alone</td></tr>
+        <tr><th>"inspect all traffic", "domain names", "IPS"</th><td>Which traffic can it see?</td><td>WAF (HTTP only), security groups (no domains)</td></tr>
+        <tr><th>"SQL injection", "XSS", "rate limit requests"</th><td>Understands HTTP?</td><td>NACL, security group, Shield</td></tr>
+        <tr><th>"Region outage", "global users"</th><td>Scope: does it span Regions?</td><td>ELB, ASG, VPC alone (use Route 53 or Global Accelerator above per-Region stacks)</td></tr>
+        <tr><th>"survive a data centre failure" (no Region named)</th><td>Scope: AZ</td><td>A second Region (meets it, but over-engineered)</td></tr>
+        <tr><th>"share subnets or a TGW with other accounts"</th><td>Which service shares resources?</td><td>Control Tower (governance), peering (separate VPCs)</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="map">The map: five layers and a roof</h2>
+    <p>Think of your AWS network as an <strong>office building</strong>. Each desk has a phone line (layer 1). Floors have corridors and locked doors (layer 2). The building has entrances, a mail room and a reception desk (layer 3). Tunnels and bridges link it to other buildings (layer 4). And once in a while a moving truck carries everything at once (layer 5). On the roof is the building's listing in the city directory and its courier service: DNS and the edge.</p>
+    <p>When you read a question, first decide <em>which layer</em> it is about. That alone removes most wrong options, because they usually come from a different layer.</p>
+
+    <div class="nw-map" role="list">
+      <div class="nw-layer nw-l0" role="listitem">
+        <div class="nw-layer-head"><b>Roof · DNS and edge</b><span>The city directory and couriers. Global.</span></div>
+        <div class="nw-layer-body">
+          <span class="nw-tag">Route 53 <small>DNS, health checks, routing policies</small></span>
+          <span class="nw-tag">CloudFront <small>cache near users</small></span>
+          <span class="nw-tag">Global Accelerator <small>2 static anycast IPs, no cache</small></span>
+          <p>Picks <em>which</em> Region or endpoint a user reaches. Never replaces a load balancer inside a Region.</p>
+        </div>
+      </div>
+      <div class="nw-layer nw-l1" role="listitem">
+        <div class="nw-layer-head"><b>1 · One instance</b><span>A desk and its phone line.</span></div>
+        <div class="nw-layer-body">
+          <span class="nw-tag">ENI <small>elastic network interface, lives in one subnet</small></span>
+          <span class="nw-tag">Private IP <small>stays through stop/start</small></span>
+          <span class="nw-tag">Public IPv4 <small>auto-assigned, changes on stop/start</small></span>
+          <span class="nw-tag">Elastic IP <small>static public IPv4 you remap</small></span>
+          <p>Failover trick: move a <em>secondary</em> ENI to a standby instance; its private IPs and Elastic IP move with it.</p>
+        </div>
+      </div>
+      <div class="nw-layer nw-l2" role="listitem">
+        <div class="nw-layer-head"><b>2 · Inside the VPC</b><span>Floors, corridors and door locks.</span></div>
+        <div class="nw-layer-body">
+          <span class="nw-tag">Subnet <small>one AZ</small></span>
+          <span class="nw-tag">Route table <small>longest prefix wins</small></span>
+          <span class="nw-tag">Security group <small>stateful, allow only, per ENI</small></span>
+          <span class="nw-tag">Network ACL <small>stateless, allow + deny, per subnet</small></span>
+          <span class="nw-tag">Network Firewall <small>deep inspection, domain lists</small></span>
+          <p>Routes decide where a packet <em>can</em> go. SGs, NACLs and the firewall decide whether it <em>may</em>.</p>
+        </div>
+      </div>
+      <div class="nw-layer nw-l3" role="listitem">
+        <div class="nw-layer-head"><b>3 · The VPC edge</b><span>Entrances, mail room and reception.</span></div>
+        <div class="nw-layer-body">
+          <span class="nw-tag">Internet gateway <small>both ways</small></span>
+          <span class="nw-tag">NAT gateway <small>IPv4 out only</small></span>
+          <span class="nw-tag">Egress-only IGW <small>IPv6 out only</small></span>
+          <span class="nw-tag">Gateway endpoint <small>S3, DynamoDB; free</small></span>
+          <span class="nw-tag">Interface endpoint <small>PrivateLink ENI; hourly</small></span>
+          <span class="nw-tag">ALB / NLB <small>reception desks</small></span>
+          <p>How traffic enters, leaves, or reaches AWS services without the internet.</p>
+        </div>
+      </div>
+      <div class="nw-layer nw-l4" role="listitem">
+        <div class="nw-layer-head"><b>4 · Between networks</b><span>Bridges and tunnels to other buildings.</span></div>
+        <div class="nw-layer-body">
+          <span class="nw-tag">VPC peering <small>1-to-1, not transitive</small></span>
+          <span class="nw-tag">Transit Gateway <small>regional hub</small></span>
+          <span class="nw-tag">PrivateLink <small>one service, not a whole network</small></span>
+          <span class="nw-tag">Site-to-Site VPN <small>IPsec over internet, minutes</small></span>
+          <span class="nw-tag">Direct Connect <small>private line, weeks</small></span>
+          <p>Ongoing connectivity between VPCs, accounts and on-premises networks.</p>
+        </div>
+      </div>
+      <div class="nw-layer nw-l5" role="listitem">
+        <div class="nw-layer-head"><b>5 · Moving data once</b><span>A moving truck, not a new road.</span></div>
+        <div class="nw-layer-body">
+          <span class="nw-tag">DataSync <small>online copy over the wire</small></span>
+          <span class="nw-tag">Offline transfer <small>Snowball Edge on the exam; Data Transfer Terminal today</small></span>
+          <p>A one-time bulk move over a slow link is a truck, not a Direct Connect order.</p>
+        </div>
+      </div>
+    </div>
+    <div class="callout new"><span class="label">Newer feature</span><p>Snowball Edge is closed to new customers since November 2025, and AWS Data Transfer Terminal (you bring your own drives to an AWS site) is the newer offline path. The exam, written in 2022, still answers "petabytes over a slow link" with the Snow Family.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>"Users in Europe see slow responses from an app in us-west-2." Which layer, and which family of answers?</summary>
+        <div class="reveal-body"><p>The roof: CloudFront (cacheable content) or Global Accelerator (non-cacheable, TCP/UDP), or a second Region behind Route 53 latency routing. Nothing inside the VPC fixes distance.</p></div></details>
+      <details class="reveal"><summary>"Instances in a private subnet cannot download patches." Which layer?</summary>
+        <div class="reveal-body"><p>Layer 3, the VPC edge: the subnet needs a route to a NAT gateway (and the NAT gateway a route to an internet gateway). Then check layer 2 rules.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="blocks">The building blocks</h2>
+    <p>Every card has the same rows, in the same order, so you compare like with like. The <strong>Cannot</strong> row is the most useful one in an exam: it is what you use to rule an option out. Filter by group, or search for a word such as "IPv6", "static" or "on premises".</p>
+    <div class="nw-tools">
+      <div class="nw-filter" role="group" aria-label="Filter building blocks by group" id="nw-groups"></div>
+      <label class="nw-search"><span>Search</span><input type="search" id="nw-q" placeholder="e.g. static IP, IPv6, on premises" autocomplete="off"></label>
+      <p class="nw-count" id="nw-count" aria-live="polite"></p>
+    </div>
+    <div class="nw-blocks" id="nw-blocks"></div>
+
+    <h3 id="blocks-table-h">All blocks in one table</h3>
+    <p>The same data, side by side. The group filter and search above apply here too. Click a column heading to sort.</p>
+    <div class="table-wrap nw-tablewrap"><table class="nw-table" id="nw-table">
+      <thead><tr>
+        <th><button type="button" data-sort="name">Block</button></th>
+        <th><button type="button" data-sort="group">Group</button></th>
+        <th><button type="button" data-sort="scope">Scope</button></th>
+        <th>Direction and state</th>
+        <th>Sits on</th>
+        <th>Cannot</th>
+        <th><button type="button" data-sort="cost">Cost and setup</button></th>
+      </tr></thead>
+      <tbody></tbody>
+    </table></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Name three blocks that are stateful and one that is stateless.</summary>
+        <div class="reveal-body"><p>Stateful: security group, NAT gateway, egress-only IGW (also Network Firewall's stateful rules). Stateless: network ACL. Stateful means replies to a connection you allowed are let back in automatically.</p></div></details>
+      <details class="reveal"><summary>Which blocks can give clients a fixed IP address to allow-list?</summary>
+        <div class="reveal-body"><p>NLB (one Elastic IP per AZ), Global Accelerator (two static anycast IPs), an Elastic IP on an instance or NAT gateway. Not an ALB.</p></div></details>
+      <details class="reveal"><summary>Which blocks are global, and why does that matter?</summary>
+        <div class="reveal-body"><p>Route 53, CloudFront, Global Accelerator, Shield (and WAF when attached to CloudFront). Only a global block can steer users between Regions; everything inside a VPC is Regional or zonal.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="walks">Packet walks</h2>
+    <p>Follow the numbered steps. Orange arrows are the request, green arrows are the reply. Each walk ends with the exam signal: the phrase that points at this picture.</p>
+
+    <h3>Walk 1 · Internet → ALB in a public subnet → EC2 in a private subnet</h3>
+    <figure class="diagram nw-fig">
+      <svg viewBox="0 0 820 300" role="img" aria-labelledby="nw-f1-t">
+        <title id="nw-f1-t">A client on the internet reaches an Application Load Balancer in a public subnet through the internet gateway; the load balancer forwards to an EC2 instance in a private subnet; the reply returns the same way</title>
+        <defs>
+          <marker id="nw-m1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="nw-m1g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-allow" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-box" x="10" y="110" width="110" height="60" rx="8"/>
+        <text class="d-title" x="65" y="135" text-anchor="middle">Client</text>
+        <text class="d-mono" x="65" y="156" text-anchor="middle">port 51544</text>
+        <rect class="d-box-accent" x="170" y="110" width="80" height="60" rx="8"/>
+        <text class="d-title" x="210" y="145" text-anchor="middle">IGW</text>
+        <rect class="d-zone" x="280" y="20" width="530" height="270" rx="12"/>
+        <text class="d-title" x="296" y="42">VPC 10.0.0.0/16</text>
+        <rect class="d-zone" x="295" y="58" width="200" height="220" rx="10"/>
+        <text class="d-muted" x="309" y="78">Public subnet</text>
+        <text class="d-mono" x="309" y="264">0.0.0.0/0 → igw</text>
+        <rect class="d-box-allow" x="330" y="110" width="140" height="60" rx="8"/>
+        <text class="d-title" x="400" y="135" text-anchor="middle">ALB</text>
+        <text class="d-muted" x="400" y="156" text-anchor="middle">SG: 443 from all</text>
+        <rect class="d-zone" x="520" y="58" width="275" height="220" rx="10"/>
+        <text class="d-muted" x="534" y="78">Private subnet</text>
+        <text class="d-mono" x="534" y="264">no route to igw</text>
+        <rect class="d-box-info" x="545" y="110" width="225" height="60" rx="8"/>
+        <text class="d-title" x="657" y="135" text-anchor="middle">EC2 10.0.10.5</text>
+        <text class="d-muted" x="657" y="156" text-anchor="middle">SG: 8080 from the ALB's SG</text>
+        <path class="d-line-accent" d="M120 128H168" marker-end="url(#nw-m1a)"/>
+        <path class="d-line-accent" d="M250 128H328" marker-end="url(#nw-m1a)"/>
+        <path class="d-line-accent" d="M470 128H543" marker-end="url(#nw-m1a)"/>
+        <path class="d-line-allow" d="M545 155H472" marker-end="url(#nw-m1g)"/>
+        <path class="d-line-allow" d="M330 155H252" marker-end="url(#nw-m1g)"/>
+        <path class="d-line-allow" d="M170 155H122" marker-end="url(#nw-m1g)"/>
+        <circle class="d-box-accent" cx="145" cy="98" r="10"/><text class="d-title" x="145" y="103" text-anchor="middle">1</text>
+        <circle class="d-box-accent" cx="265" cy="98" r="10"/><text class="d-title" x="265" y="103" text-anchor="middle">2</text>
+        <circle class="d-box-accent" cx="507" cy="98" r="10"/><text class="d-title" x="507" y="103" text-anchor="middle">3</text>
+        <circle class="d-box-allow" cx="507" cy="188" r="10"/><text class="d-title" x="507" y="193" text-anchor="middle">4</text>
+        <circle class="d-box-allow" cx="265" cy="188" r="10"/><text class="d-title" x="265" y="193" text-anchor="middle">5</text>
+        <circle class="d-box-allow" cx="145" cy="188" r="10"/><text class="d-title" x="145" y="193" text-anchor="middle">6</text>
+      </svg>
+      <figcaption>The instance has no public IP and its subnet has no internet route, yet it serves internet users. The ALB is the only thing in the public subnet.</figcaption>
+    </figure>
+    <ol class="nw-steps">
+      <li>The client resolves the ALB's DNS name and sends to port 443 from a random ephemeral source port (here 51544).</li>
+      <li>The internet gateway translates the ALB node's public address to its private one and delivers the packet into the public subnet. The ALB's security group allows 443 from anywhere.</li>
+      <li>The ALB ends the client's connection and opens a <em>new</em> one to the instance's private IP. The instance's SG allows 8080 only from the ALB's SG, so nothing else can reach it.</li>
+      <li class="nw-back">The instance replies. Security groups are stateful, so no outbound rule is needed. A custom NACL on the private subnet must allow outbound to ephemeral ports.</li>
+      <li class="nw-back">The ALB replies on the client's connection, back through the internet gateway.</li>
+      <li class="nw-back">The reply arrives at port 51544. A custom NACL on the public subnet must allow outbound 1024–65535 for this.</li>
+    </ol>
+    <div class="callout rule"><span class="label">Exam signal</span><p>"Instances must not be directly reachable from the internet" → instances in private subnets, a load balancer in public subnets, instance SG referencing the load balancer's SG.</p></div>
+
+    <h3>Walk 2 · Private EC2 → NAT gateway → internet</h3>
+    <figure class="diagram nw-fig">
+      <svg viewBox="0 0 820 300" role="img" aria-labelledby="nw-f2-t">
+        <title id="nw-f2-t">An instance in a private subnet sends to the internet through a NAT gateway in a public subnet and the internet gateway; connections started from the internet are dropped</title>
+        <defs>
+          <marker id="nw-m2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="nw-m2g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-allow" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="nw-m2d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-deny" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-box" x="10" y="110" width="110" height="60" rx="8"/>
+        <text class="d-title" x="65" y="135" text-anchor="middle">Internet</text>
+        <text class="d-muted" x="65" y="156" text-anchor="middle">patch server</text>
+        <rect class="d-box-accent" x="170" y="110" width="80" height="60" rx="8"/>
+        <text class="d-title" x="210" y="145" text-anchor="middle">IGW</text>
+        <rect class="d-zone" x="280" y="20" width="530" height="270" rx="12"/>
+        <text class="d-title" x="296" y="42">VPC 10.0.0.0/16</text>
+        <rect class="d-zone" x="295" y="58" width="200" height="220" rx="10"/>
+        <text class="d-muted" x="309" y="78">Public subnet</text>
+        <text class="d-mono" x="309" y="264">0.0.0.0/0 → igw</text>
+        <rect class="d-box-accent" x="320" y="110" width="150" height="60" rx="8"/>
+        <text class="d-title" x="395" y="135" text-anchor="middle">NAT gateway</text>
+        <text class="d-mono" x="395" y="156" text-anchor="middle">EIP 203.0.113.10</text>
+        <text class="d-muted" x="395" y="212" text-anchor="middle">rewrites the source</text>
+        <text class="d-muted" x="395" y="228" text-anchor="middle">to its Elastic IP</text>
+        <rect class="d-zone" x="520" y="58" width="275" height="220" rx="10"/>
+        <text class="d-muted" x="534" y="78">Private subnet</text>
+        <text class="d-mono" x="534" y="264">0.0.0.0/0 → nat-gw</text>
+        <rect class="d-box-info" x="545" y="110" width="225" height="60" rx="8"/>
+        <text class="d-title" x="657" y="135" text-anchor="middle">EC2 10.0.10.5</text>
+        <text class="d-muted" x="657" y="156" text-anchor="middle">no public IP</text>
+        <path class="d-line-accent" d="M545 128H472" marker-end="url(#nw-m2a)"/>
+        <path class="d-line-accent" d="M320 128H252" marker-end="url(#nw-m2a)"/>
+        <path class="d-line-accent" d="M170 128H122" marker-end="url(#nw-m2a)"/>
+        <path class="d-line-allow" d="M120 155H168" marker-end="url(#nw-m2g)"/>
+        <path class="d-line-allow" d="M250 155H318" marker-end="url(#nw-m2g)"/>
+        <path class="d-line-allow" d="M470 155H543" marker-end="url(#nw-m2g)"/>
+        <circle class="d-box-accent" cx="507" cy="98" r="10"/><text class="d-title" x="507" y="103" text-anchor="middle">1</text>
+        <circle class="d-box-accent" cx="265" cy="98" r="10"/><text class="d-title" x="265" y="103" text-anchor="middle">2</text>
+        <circle class="d-box-accent" cx="145" cy="98" r="10"/><text class="d-title" x="145" y="103" text-anchor="middle">3</text>
+        <circle class="d-box-allow" cx="145" cy="188" r="10"/><text class="d-title" x="145" y="193" text-anchor="middle">4</text>
+        <path class="d-line-deny" d="M40 172V240H268" marker-end="url(#nw-m2d)"/>
+        <text class="d-deny" x="22" y="262">new inbound connection:</text>
+        <text class="d-deny" x="22" y="280">no NAT entry, dropped</text>
+      </svg>
+      <figcaption>Two route tables do the work: the private subnet points at the NAT gateway, the public subnet (where the NAT gateway lives) points at the internet gateway.</figcaption>
+    </figure>
+    <ol class="nw-steps">
+      <li>The instance sends to a public address. Its subnet's default route sends the packet to the NAT gateway.</li>
+      <li>The NAT gateway replaces the source with its own Elastic IP, remembers the mapping, and sends via its subnet's route to the internet gateway.</li>
+      <li>The packet reaches the server with the NAT gateway's address as source.</li>
+      <li class="nw-back">The reply comes back to the NAT gateway, which finds the mapping and forwards it to 10.0.10.5. A connection <em>started</em> from the internet has no mapping, so it is dropped.</li>
+    </ol>
+    <div class="callout trap"><span class="label">Exam trap</span><p>One NAT gateway lives in one AZ. If that AZ fails, every private subnet that routes to it loses the internet. For high availability: one NAT gateway per AZ, each private subnet routed to the one in its own AZ (which also avoids cross-AZ data charges).</p></div>
+
+    <h3>Walk 3 · Private EC2 → S3 through a gateway endpoint</h3>
+    <figure class="diagram nw-fig">
+      <svg viewBox="0 0 820 300" role="img" aria-labelledby="nw-f3-t">
+        <title id="nw-f3-t">An instance in a private subnet reaches Amazon S3 through a gateway endpoint chosen by a route-table entry for the S3 prefix list; the endpoint policy controls what may leave, the bucket policy controls who may enter</title>
+        <defs>
+          <marker id="nw-m3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="nw-m3g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-allow" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-zone" x="10" y="20" width="560" height="245" rx="12"/>
+        <text class="d-title" x="26" y="42">VPC (one Region)</text>
+        <rect class="d-zone" x="25" y="58" width="320" height="190" rx="10"/>
+        <text class="d-muted" x="39" y="78">Private subnet</text>
+        <rect class="d-box-info" x="50" y="110" width="250" height="60" rx="8"/>
+        <text class="d-title" x="175" y="135" text-anchor="middle">EC2 10.0.10.5</text>
+        <text class="d-muted" x="175" y="156" text-anchor="middle">no NAT, no public IP</text>
+        <text class="d-mono" x="39" y="210">S3 prefix list → vpce-…</text>
+        <text class="d-muted" x="39" y="232">(route added by the endpoint)</text>
+        <rect class="d-box-accent" x="440" y="110" width="160" height="60" rx="8"/>
+        <text class="d-title" x="520" y="135" text-anchor="middle">Gateway endpoint</text>
+        <text class="d-muted" x="520" y="156" text-anchor="middle">endpoint policy</text>
+        <text class="d-accent" x="520" y="96" text-anchor="middle">what may leave</text>
+        <rect class="d-box-info" x="660" y="105" width="150" height="70" rx="8"/>
+        <text class="d-title" x="735" y="130" text-anchor="middle">Amazon S3</text>
+        <text class="d-muted" x="735" y="150" text-anchor="middle">bucket policy</text>
+        <text class="d-mono" x="735" y="167" text-anchor="middle">aws:SourceVpce</text>
+        <text class="d-accent" x="735" y="96" text-anchor="middle">who may enter</text>
+        <path class="d-line-accent" d="M300 128H438" marker-end="url(#nw-m3a)"/>
+        <path class="d-line-accent" d="M600 128H658" marker-end="url(#nw-m3a)"/>
+        <path class="d-line-allow" d="M660 155H602" marker-end="url(#nw-m3g)"/>
+        <path class="d-line-allow" d="M440 155H302" marker-end="url(#nw-m3g)"/>
+        <circle class="d-box-accent" cx="370" cy="110" r="10"/><text class="d-title" x="370" y="115" text-anchor="middle">1</text>
+        <circle class="d-box-accent" cx="630" cy="110" r="10"/><text class="d-title" x="630" y="115" text-anchor="middle">2</text>
+        <circle class="d-box-allow" cx="370" cy="175" r="10"/><text class="d-title" x="370" y="180" text-anchor="middle">3</text>
+        <text class="d-muted" x="20" y="290">Gateway endpoints: S3 and DynamoDB only, no charge, same Region, not usable from on premises or peered VPCs.</text>
+      </svg>
+      <figcaption>A gateway endpoint is a route target, not a box in a subnet. The route for the S3 prefix list is more specific than 0.0.0.0/0, so S3 traffic takes it.</figcaption>
+    </figure>
+    <ol class="nw-steps">
+      <li>The instance calls S3. The route for the S3 prefix list (more specific than the default route) sends it to the gateway endpoint. The endpoint policy checks which buckets and actions are allowed through.</li>
+      <li>S3 receives the request with the endpoint's ID attached. A bucket policy condition on <code>aws:SourceVpce</code> can refuse anything that did not come through this endpoint.</li>
+      <li class="nw-back">The reply returns the same way. No NAT gateway was used, so no NAT data-processing charge.</li>
+    </ol>
+    <div class="callout rule"><span class="label">Exam signal</span><p>"Private instances use S3 heavily; reduce NAT gateway cost" → gateway endpoint. "Access to S3 or DynamoDB without traversing the internet" → gateway endpoint. Any other service, or reaching it from on premises → interface endpoint.</p></div>
+
+    <h3>Walk 4 · On premises → VPN or Direct Connect → Transit Gateway → VPCs</h3>
+    <figure class="diagram nw-fig">
+      <svg viewBox="0 0 820 340" role="img" aria-labelledby="nw-f4-t">
+        <title id="nw-f4-t">An on-premises router connects to a Transit Gateway in two ways: a Site-to-Site VPN over the internet and a Direct Connect private line through a Direct Connect location; the Transit Gateway connects three VPCs</title>
+        <defs>
+          <marker id="nw-m4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-zone" x="10" y="40" width="170" height="260" rx="12"/>
+        <text class="d-title" x="26" y="64">On premises</text>
+        <rect class="d-box" x="25" y="145" width="140" height="60" rx="8"/>
+        <text class="d-title" x="95" y="170" text-anchor="middle">Router</text>
+        <text class="d-muted" x="95" y="190" text-anchor="middle">customer gateway</text>
+        <rect class="d-box" x="240" y="70" width="160" height="40" rx="8"/>
+        <text class="d-title" x="320" y="95" text-anchor="middle">Internet</text>
+        <text class="d-accent" x="320" y="56" text-anchor="middle">Site-to-Site VPN: IPsec, minutes</text>
+        <rect class="d-box" x="240" y="220" width="160" height="40" rx="8"/>
+        <text class="d-title" x="320" y="245" text-anchor="middle">DX location</text>
+        <text class="d-accent" x="320" y="284" text-anchor="middle">Direct Connect: private line, weeks</text>
+        <path class="d-line-accent" d="M165 160L238 95" marker-end="url(#nw-m4a)"/>
+        <path class="d-line-accent" d="M165 190L238 238" marker-end="url(#nw-m4a)"/>
+        <path class="d-line-accent" d="M400 90H530V138" marker-end="url(#nw-m4a)"/>
+        <path class="d-line-accent" d="M400 240H530V212" marker-end="url(#nw-m4a)"/>
+        <rect class="d-box-accent" x="460" y="140" width="140" height="70" rx="8"/>
+        <text class="d-title" x="530" y="170" text-anchor="middle">Transit Gateway</text>
+        <text class="d-muted" x="530" y="190" text-anchor="middle">regional hub</text>
+        <rect class="d-box-info" x="660" y="60" width="140" height="50" rx="8"/>
+        <text class="d-title" x="730" y="90" text-anchor="middle">VPC A</text>
+        <rect class="d-box-info" x="660" y="150" width="140" height="50" rx="8"/>
+        <text class="d-title" x="730" y="180" text-anchor="middle">VPC B</text>
+        <rect class="d-box-info" x="660" y="240" width="140" height="50" rx="8"/>
+        <text class="d-title" x="730" y="270" text-anchor="middle">VPC C</text>
+        <path class="d-line" d="M600 160L660 85"/>
+        <path class="d-line" d="M600 175H660"/>
+        <path class="d-line" d="M600 190L660 265"/>
+        <text class="d-muted" x="805" y="326" text-anchor="end">A virtual private gateway (VGW) joins one VPC; a TGW joins many.</text>
+      </svg>
+      <figcaption>Two roads, one hub. The VPN is quick and cheap but rides the internet; Direct Connect is consistent private bandwidth but takes weeks and is not encrypted by itself.</figcaption>
+    </figure>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Site-to-Site VPN</th><th>Direct Connect (DX)</th></tr></thead>
+      <tbody>
+        <tr><th>Path</th><td>IPsec tunnels over the public internet (two per connection)</td><td>Private fibre from a DX location into AWS</td></tr>
+        <tr><th>Time to set up</th><td>Minutes to hours</td><td>Weeks</td></tr>
+        <tr><th>Bandwidth</th><td>About 1.25 Gbps per tunnel, variable latency</td><td>Dedicated 1, 10, 100 or 400 Gbps, consistent latency</td></tr>
+        <tr><th>Encrypted</th><td>Yes</td><td>No by default; run a VPN over it, or MACsec on supported links</td></tr>
+        <tr><th>Typical role</th><td>First link, or cheap backup for DX</td><td>Steady, high-volume hybrid traffic</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Connect within a day" rules out Direct Connect. "Consistent network performance" rules out a VPN. "Encrypted" with DX means adding a VPN on top (or MACsec), because DX alone is private but not encrypted.</p></div>
+
+    <h3>Walk 5 · VPC to VPC: peering vs Transit Gateway</h3>
+    <figure class="diagram nw-fig">
+      <svg viewBox="0 0 820 310" role="img" aria-labelledby="nw-f5-t">
+        <title id="nw-f5-t">Left: VPC A peers with B and B peers with C, but A cannot reach C through B. Right: VPCs A, B, C and on premises all attach to one Transit Gateway</title>
+        <rect class="d-zone" x="10" y="20" width="395" height="280" rx="12"/>
+        <text class="d-title" x="26" y="44">Peering: 1-to-1, not transitive</text>
+        <rect class="d-box-info" x="40" y="170" width="90" height="46" rx="8"/>
+        <text class="d-title" x="85" y="198" text-anchor="middle">VPC A</text>
+        <rect class="d-box-info" x="160" y="70" width="90" height="46" rx="8"/>
+        <text class="d-title" x="205" y="98" text-anchor="middle">VPC B</text>
+        <rect class="d-box-info" x="280" y="170" width="90" height="46" rx="8"/>
+        <text class="d-title" x="325" y="198" text-anchor="middle">VPC C</text>
+        <path class="d-line-allow" d="M95 170L185 116"/>
+        <path class="d-line-allow" d="M225 116L315 170"/>
+        <text class="d-allow" x="100" y="132">peered</text>
+        <text class="d-allow" x="268" y="132">peered</text>
+        <path class="d-line-deny" d="M130 193H280" stroke-dasharray="6 5"/>
+        <text class="d-deny" x="205" y="186" text-anchor="middle">✗</text>
+        <text class="d-deny" x="205" y="250" text-anchor="middle">A cannot reach C through B</text>
+        <text class="d-muted" x="205" y="274" text-anchor="middle">Fix: add an A–C peering. n VPCs need n(n−1)/2.</text>
+        <rect class="d-zone" x="420" y="20" width="390" height="280" rx="12"/>
+        <text class="d-title" x="436" y="44">Transit Gateway: hub and spoke</text>
+        <rect class="d-box-accent" x="550" y="127" width="130" height="46" rx="8"/>
+        <text class="d-title" x="615" y="155" text-anchor="middle">TGW</text>
+        <rect class="d-box-info" x="440" y="60" width="80" height="46" rx="8"/>
+        <text class="d-title" x="480" y="88" text-anchor="middle">VPC A</text>
+        <rect class="d-box-info" x="710" y="60" width="80" height="46" rx="8"/>
+        <text class="d-title" x="750" y="88" text-anchor="middle">VPC B</text>
+        <rect class="d-box-info" x="440" y="200" width="80" height="46" rx="8"/>
+        <text class="d-title" x="480" y="228" text-anchor="middle">VPC C</text>
+        <rect class="d-box" x="700" y="200" width="100" height="46" rx="8"/>
+        <text class="d-title" x="750" y="228" text-anchor="middle">On premises</text>
+        <path class="d-line-allow" d="M520 90L555 127"/>
+        <path class="d-line-allow" d="M710 90L675 127"/>
+        <path class="d-line-allow" d="M520 215L555 173"/>
+        <path class="d-line-allow" d="M700 215L675 173"/>
+        <text class="d-muted" x="615" y="280" text-anchor="middle">Attachments reach each other per the TGW route tables</text>
+      </svg>
+      <figcaption>Peering also has no "edge-to-edge" routing: VPC C cannot use VPC B's VPN, Direct Connect, internet gateway, NAT gateway or gateway endpoint. A Transit Gateway can carry on-premises traffic to every attached VPC.</figcaption>
+    </figure>
+    <div class="callout rule"><span class="label">Exam signal</span><p>Two or three VPCs, lowest cost, no on premises → peering (no hourly charge). "Dozens of VPCs", "hub", "simplify", "on premises reaches every VPC" → Transit Gateway. Overlapping CIDRs → neither peering nor plain TGW routing; expose the one service with PrivateLink.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>In walk 1, why does the instance need no public IP?</summary>
+        <div class="reveal-body"><p>The client never talks to the instance. It talks to the ALB, which opens its own connection to the instance's private IP inside the VPC.</p></div></details>
+      <details class="reveal"><summary>Office → VPN → VPC B, and B peers with C. Can the office reach C?</summary>
+        <div class="reveal-body"><p>No. Peering has no edge-to-edge routing, so C cannot use B's VPN. Attach the VPN and both VPCs to a Transit Gateway, or give C its own VPN.</p></div></details>
+      <details class="reveal"><summary>Why does the S3 traffic take the gateway endpoint and not the NAT gateway, when both routes match?</summary>
+        <div class="reveal-body"><p>Longest prefix wins. The S3 prefix list holds S3's specific ranges, which are more specific than <code>0.0.0.0/0</code>.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="firewalls">Security group vs network ACL</h2>
+    <p><strong>Analogy.</strong> A security group is a <em>bodyguard</em> who walks with one person (one ENI). He remembers who you came in with, so whoever you started a conversation with may answer you. A network ACL is a <em>gate guard</em> at the floor entrance (the subnet). He has no memory: he checks a numbered list for every packet, in both directions, and the first line that fits decides.</p>
+    <figure class="diagram nw-fig">
+      <svg viewBox="0 0 820 300" role="img" aria-labelledby="nw-f6-t">
+        <title id="nw-f6-t">A client request to port 443 passes the subnet's network ACL and then the instance's security group; the reply goes from port 443 back to the client's ephemeral port 51544 and must pass the network ACL outbound</title>
+        <defs>
+          <marker id="nw-m6a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="nw-m6g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-allow" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-box" x="10" y="95" width="130" height="80" rx="8"/>
+        <text class="d-title" x="75" y="120" text-anchor="middle">Client</text>
+        <text class="d-mono" x="75" y="142" text-anchor="middle">198.51.100.7</text>
+        <text class="d-muted" x="75" y="162" text-anchor="middle">picks port 51544</text>
+        <rect class="d-zone" x="200" y="30" width="610" height="255" rx="12"/>
+        <text class="d-title" x="250" y="52">Subnet</text>
+        <rect class="d-box-info" x="190" y="65" width="34" height="140" rx="6"/>
+        <text class="d-title" x="207" y="140" text-anchor="middle" transform="rotate(-90 207 135)">NACL</text>
+        <rect class="d-box-allow" x="470" y="70" width="300" height="135" rx="12"/>
+        <text class="d-allow" x="486" y="92">Security group (stateful)</text>
+        <rect class="d-box" x="530" y="105" width="180" height="80" rx="8"/>
+        <text class="d-title" x="620" y="140" text-anchor="middle">Web server</text>
+        <text class="d-mono" x="620" y="162" text-anchor="middle">listens on 443</text>
+        <path class="d-line-accent" d="M140 120H528" marker-end="url(#nw-m6a)"/>
+        <text class="d-mono" x="345" y="112" text-anchor="middle">:51544 → :443</text>
+        <path class="d-line-allow" d="M530 165H142" marker-end="url(#nw-m6g)"/>
+        <text class="d-mono" x="345" y="185" text-anchor="middle">:443 → :51544</text>
+        <text class="d-muted" x="250" y="236">NACL: inbound allow 443 · outbound allow 1024–65535 (the reply)</text>
+        <text class="d-muted" x="250" y="258">SG: inbound allow 443 · outbound: nothing needed, it remembers</text>
+      </svg>
+      <figcaption>The reply goes <em>to</em> the client's random high port, not to 443. A stateless NACL must allow that port range outbound, or the reply dies at the gate.</figcaption>
+    </figure>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Security group</th><th>Network ACL</th></tr></thead>
+      <tbody>
+        <tr><th>Attached to</th><td>An ENI (so, an instance, ALB, Lambda ENI…)</td><td>A subnet; every ENI in it</td></tr>
+        <tr><th>Memory</th><td>Stateful: replies allowed automatically</td><td>Stateless: replies need their own rule</td></tr>
+        <tr><th>Rule types</th><td>Allow only. No deny.</td><td>Allow and deny</td></tr>
+        <tr><th>Evaluation</th><td>All rules together; any allow wins</td><td>Lowest number first; first match decides</td></tr>
+        <tr><th>Source can be</th><td>CIDR, prefix list, another SG</td><td>CIDR only</td></tr>
+        <tr><th>Default</th><td>New SG: no inbound, all outbound</td><td>Default NACL allows all; a new custom NACL denies all</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout why"><span class="label">Why ephemeral ports are 1024–65535</span><p>The client's operating system picks the source port, and different systems use different ranges (many Linux kernels 32768–61000, Windows 49152–65535; NAT gateways, load balancers and Lambda use 1024–65535). You cannot know which client you will get, so the safe outbound NACL rule covers 1024–65535.</p></div>
+
+    <h3>Try it: NACL evaluator (inbound)</h3>
+    <div class="nw-play" id="nw-eval">
+      <p style="margin:0 0 6px;font-size:14.5px;color:var(--muted)">One rule per line: <code>number allow|deny CIDR port</code>, where port is a number, a range like <code>1024-65535</code>, or <code>all</code>. Rules are sorted by number; the first one that matches decides. If none match, the final <code>*</code> rule denies.</p>
+      <label for="nw-rules">Inbound rules</label>
+      <textarea id="nw-rules" rows="5" spellcheck="false"></textarea>
+      <div class="nw-row">
+        <div><label for="nw-src">Packet source IP</label><input id="nw-src" type="text" value="198.51.100.23" spellcheck="false"></div>
+        <div><label for="nw-port">Destination port</label><input id="nw-port" type="number" min="0" max="65535" value="443"></div>
+        <div><label for="nw-ex">Load an example</label><select id="nw-ex">
+          <option value="trap">Block one IP: wrong</option>
+          <option value="fix">Block one IP: fixed</option>
+          <option value="ssh">SSH from office only</option>
+        </select></div>
+      </div>
+      <div class="nw-btns"><button class="btn primary" type="button" id="nw-run">Evaluate</button><button class="btn" type="button" id="nw-load">Load example</button></div>
+      <div class="nw-out" id="nw-result" aria-live="polite">Press Evaluate.</div>
+    </div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Block one abusive IP address." Security groups cannot deny, so the answer is a NACL deny rule, and it must have a <em>lower</em> number than the allow it overrides. A deny at 110 behind an allow at 100 never fires.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A custom NACL allows inbound 443 and nothing else outbound. HTTPS clients time out. Why?</summary>
+        <div class="reveal-body"><p>The replies go to the clients' ephemeral ports and the NACL is stateless, so they are denied outbound. Add an outbound allow for 1024–65535.</p></div></details>
+      <details class="reveal"><summary>The app tier should accept traffic only from the web tier, even as web instances come and go. Which control?</summary>
+        <div class="reveal-body"><p>A security group rule whose source is the web tier's security group. NACLs only know CIDRs, which do not follow instances.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="scope">Scope: AZ, Region, global</h2>
+    <p><strong>Analogy.</strong> An AZ is one building, a Region is a campus of buildings in one city, and global services are the head office that serves every campus. A thing can only fail over inside the scope it lives in.</p>
+    <figure class="diagram nw-fig">
+      <svg viewBox="0 0 820 440" role="img" aria-labelledby="nw-f7-t">
+        <title id="nw-f7-t">Nested scopes: global services at the top route users to one load balancer per Region; each Region has its own VPC, load balancer and Auto Scaling group spanning two Availability Zones; subnets, EBS volumes, instance store and cluster placement groups live in one Availability Zone</title>
+        <defs>
+          <marker id="nw-m7a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-zone" x="10" y="10" width="800" height="420" rx="14"/>
+        <text class="d-title" x="26" y="34">Global</text>
+        <text class="d-muted" x="84" y="34">IAM · Route 53 · CloudFront · Global Accelerator</text>
+        <rect class="d-box-new" x="280" y="50" width="260" height="44" rx="8"/>
+        <text class="d-title" x="410" y="77" text-anchor="middle">Route 53 or Global Accelerator</text>
+        <path class="d-line-accent" d="M350 94L215 166" marker-end="url(#nw-m7a)"/>
+        <path class="d-line-accent" d="M470 94L605 166" marker-end="url(#nw-m7a)"/>
+        <rect class="d-zone" x="30" y="120" width="365" height="275" rx="12"/>
+        <text class="d-title" x="46" y="142">Region us-west-2</text>
+        <text class="d-muted" x="190" y="142">VPC · ELB · ASG · S3 bucket</text>
+        <rect class="d-box-allow" x="50" y="168" width="325" height="40" rx="8"/>
+        <text class="d-title" x="212" y="193" text-anchor="middle">ALB + ASG across the AZs</text>
+        <rect class="d-zone" x="50" y="222" width="155" height="160" rx="10"/>
+        <text class="d-muted" x="64" y="243">AZ a</text>
+        <text x="64" y="268">subnet</text><text x="64" y="290">EBS volume</text><text x="64" y="312">instance store</text><text x="64" y="334">cluster PG</text>
+        <rect class="d-zone" x="220" y="222" width="155" height="160" rx="10"/>
+        <text class="d-muted" x="234" y="243">AZ b</text>
+        <text x="234" y="268">subnet</text><text x="234" y="290">EBS volume</text><text x="234" y="312">instance store</text>
+        <rect class="d-zone" x="425" y="120" width="365" height="275" rx="12"/>
+        <text class="d-title" x="441" y="142">Region us-east-2</text>
+        <text class="d-muted" x="585" y="142">VPC · ELB · ASG · S3 bucket</text>
+        <rect class="d-box-allow" x="445" y="168" width="325" height="40" rx="8"/>
+        <text class="d-title" x="607" y="193" text-anchor="middle">ALB + ASG across the AZs</text>
+        <rect class="d-zone" x="445" y="222" width="155" height="160" rx="10"/>
+        <text class="d-muted" x="459" y="243">AZ a</text>
+        <text x="459" y="268">subnet</text><text x="459" y="290">EBS volume</text>
+        <rect class="d-zone" x="615" y="222" width="155" height="160" rx="10"/>
+        <text class="d-muted" x="629" y="243">AZ b</text>
+        <text x="629" y="268">subnet</text><text x="629" y="290">EBS volume</text>
+        <text class="d-deny" x="410" y="418" text-anchor="middle">An ELB, ASG or VPC never crosses a Region line</text>
+      </svg>
+      <figcaption>PG = placement group. Multi-Region is always "one full stack per Region, joined from above" by Route 53 or Global Accelerator.</figcaption>
+    </figure>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Scope</th><th>Examples</th><th>What it means for a design</th></tr></thead>
+      <tbody>
+        <tr><th>One AZ</th><td>Subnet, ENI, EBS volume, instance store, cluster placement group, NAT gateway</td><td>Survives nothing beyond its AZ. Need two of them for HA.</td></tr>
+        <tr><th>Region</th><td>VPC, ALB/NLB, Auto Scaling group, S3 bucket, security group, AMI, EBS snapshot</td><td>Spans AZs automatically or by your choice of subnets. Survives an AZ failure.</td></tr>
+        <tr><th>Global</th><td>IAM, Route 53, CloudFront, Global Accelerator</td><td>Used to steer users between Regions.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Default HA answer: several AZs in one Region. Choose multi-Region only when the question names a Region-wide outage, disaster recovery to another Region, or users around the world, because it multiplies cost.</p></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="derivations">Worked derivations</h2>
+    <p>Each card applies the five steps to one situation. Before you open it, try the steps yourself: write down connect, direction, scope and constraint, then rule out each candidate with a property. The last line of each card changes one constraint; check that you can follow the answer as it moves.</p>
+    <div class="nw-cards">
+
+      <details class="nw-card"><summary><b>Derivation 1 · Outbound only</b><span>Instances in private subnets must download patches from the internet. Nothing on the internet may start a connection to them.</span></summary><div class="nw-ans">
+        <dl class="nw-steps4"><dt>Connect</dt><dd>private instance → internet</dd><dt>Direction</dt><dd>outbound only; replies must return</dd><dt>Scope</dt><dd>every AZ that has private subnets</dd><dt>Constraint</dt><dd>no inbound connections, managed</dd></dl>
+        <table class="nw-elim"><tbody>
+          <tr><td class="nw-no">✗ Elastic IP per instance</td><td>Works only with an IGW route, which makes the subnet public, and exposes the instance to inbound traffic.</td></tr>
+          <tr><td class="nw-no">✗ IGW route on the private subnet</td><td>The IGW carries traffic both ways, so the subnet becomes public.</td></tr>
+          <tr><td class="nw-no">✗ Egress-only IGW</td><td>IPv6 only.</td></tr>
+          <tr><td class="nw-no">✗ Gateway endpoint</td><td>Reaches only S3 and DynamoDB, not the internet.</td></tr>
+          <tr class="nw-pick"><td class="nw-yes">✓ NAT gateway</td><td>IPv4, outbound only, stateful. It sits in a public subnet; the private route table sends <code>0.0.0.0/0</code> to it. One per AZ for HA.</td></tr>
+        </tbody></table>
+        <p class="nw-flip"><b>Change one constraint:</b> the instances use <em>IPv6</em> → egress-only internet gateway, because IPv6 addresses are public and there is nothing to translate. (NAT64 is a different thing: it lets IPv6-only clients reach IPv4 services.)</p>
+      </div></details>
+
+      <details class="nw-card"><summary><b>Derivation 2 · Fixed IPs for a partner</b><span>A partner's firewall only allows outbound traffic to listed IP addresses. They call your HTTPS API, which uses path-based routing on an ALB.</span></summary><div class="nw-ans">
+        <dl class="nw-steps4"><dt>Connect</dt><dd>partner → your API</dd><dt>Direction</dt><dd>inbound from the internet</dd><dt>Scope</dt><dd>one Region</dd><dt>Constraint</dt><dd>addresses must never change; keep layer-7 routing</dd></dl>
+        <table class="nw-elim"><tbody>
+          <tr><td class="nw-no">✗ Elastic IP on the ALB</td><td>An ALB cannot hold an Elastic IP.</td></tr>
+          <tr><td class="nw-no">✗ ALB's current IPs from DNS</td><td>ALB addresses change as it scales.</td></tr>
+          <tr><td class="nw-no">✗ NLB replacing the ALB</td><td>Gives static IPs but loses path-based routing (layer 4 only).</td></tr>
+          <tr class="nw-pick"><td class="nw-yes">✓ Global Accelerator in front of the ALB</td><td>Two static anycast IPs; the ALB stays as its endpoint.</td></tr>
+          <tr class="nw-pick"><td class="nw-yes">✓ NLB (Elastic IP per AZ) with the ALB as its target</td><td>Also valid: an NLB can target an ALB in the same VPC.</td></tr>
+        </tbody></table>
+        <p class="nw-flip"><b>Change one constraint:</b> plain TCP service, no HTTP routing needed → an NLB with an Elastic IP in each AZ is enough.</p>
+      </div></details>
+
+      <details class="nw-card"><summary><b>Derivation 3 · Many domains, one ALB</b><span>One ALB serves HTTPS for falcons.example, comets.example and tide.example. New team domains are added often, and nobody wants to reissue a shared certificate each time.</span></summary><div class="nw-ans">
+        <dl class="nw-steps4"><dt>Connect</dt><dd>browsers → one ALB</dd><dt>Direction</dt><dd>inbound HTTPS</dd><dt>Scope</dt><dd>one Region</dd><dt>Constraint</dt><dd>different domains; adding one must not touch the others; cheap</dd></dl>
+        <table class="nw-elim"><tbody>
+          <tr><td class="nw-no">✗ Wildcard certificate</td><td><code>*.example.com</code> covers subdomains of one domain, not different domains.</td></tr>
+          <tr><td class="nw-no">✗ One certificate listing all names (SAN)</td><td>Must be reissued whenever a domain is added.</td></tr>
+          <tr><td class="nw-no">✗ One ALB per domain</td><td>Works, but costs more for no gain.</td></tr>
+          <tr class="nw-pick"><td class="nw-yes">✓ Certificate list on the listener (SNI)</td><td>An HTTPS listener holds many certificates; Server Name Indication (SNI) picks the one matching the hostname the client asks for. Add a certificate per new domain.</td></tr>
+        </tbody></table>
+        <p class="nw-flip"><b>Change one constraint:</b> all names are <code>*.courtside.example</code> → one wildcard certificate is simplest.</p>
+      </div></details>
+
+      <details class="nw-card"><summary><b>Derivation 4 · S3 privately, trusted buckets only</b><span>Private instances read and write S3 heavily. Traffic must not use the internet, NAT costs must drop, and from this VPC only the league's own buckets may be reachable.</span></summary><div class="nw-ans">
+        <dl class="nw-steps4"><dt>Connect</dt><dd>private instance → S3</dd><dt>Direction</dt><dd>outbound to an AWS service</dd><dt>Scope</dt><dd>same Region</dd><dt>Constraint</dt><dd>cheapest; limit <em>which buckets</em> the VPC can reach</dd></dl>
+        <table class="nw-elim"><tbody>
+          <tr><td class="nw-no">✗ Keep the NAT gateway</td><td>Charged per GB processed, and the traffic goes out to S3's public endpoint.</td></tr>
+          <tr><td class="nw-no">✗ Interface endpoint for S3</td><td>Works, but charged per hour per AZ and per GB.</td></tr>
+          <tr><td class="nw-no">✗ Bucket policies alone</td><td>A bucket policy controls who may enter <em>that</em> bucket. It cannot stop the VPC reaching other buckets.</td></tr>
+          <tr class="nw-pick"><td class="nw-yes">✓ Gateway endpoint + endpoint policy</td><td>Free, chosen by a route to the S3 prefix list. Its endpoint policy lists the buckets that may be reached through it.</td></tr>
+        </tbody></table>
+        <p class="nw-flip"><b>Change one constraint:</b> "the bucket may only be read from this VPC" → a bucket policy with <code>aws:SourceVpce</code> (the bucket side). "Servers on premises must reach S3 privately" → interface endpoint, because a gateway endpoint cannot be reached over VPN or DX.</p>
+      </div></details>
+
+      <details class="nw-card"><summary><b>Derivation 5 · A locked NACL</b><span>A public web server's subnet has a custom NACL that denies all traffic both ways, plus a default security group. Open HTTPS from anywhere. Separately, block one abusive address.</span></summary><div class="nw-ans">
+        <dl class="nw-steps4"><dt>Connect</dt><dd>internet clients → web server</dd><dt>Direction</dt><dd>inbound request, outbound reply to the client's ephemeral port</dd><dt>Scope</dt><dd>subnet (NACL), ENI (SG)</dd><dt>Constraint</dt><dd>least change</dd></dl>
+        <table class="nw-elim"><tbody>
+          <tr><td class="nw-no">✗ NACL outbound 443</td><td>Replies go to the client's port (1024–65535), not to 443.</td></tr>
+          <tr><td class="nw-no">✗ SG outbound rule for replies</td><td>SGs are stateful; replies are already allowed.</td></tr>
+          <tr><td class="nw-no">✗ SG deny for the bad address</td><td>SGs have no deny rules.</td></tr>
+          <tr class="nw-pick"><td class="nw-yes">✓ SG inbound 443; NACL inbound 443 + outbound 1024–65535</td><td>The NACL is stateless, so each direction needs its own rule.</td></tr>
+          <tr class="nw-pick"><td class="nw-yes">✓ NACL deny for the address, numbered below the allow</td><td>Lowest number first, first match wins: a deny at 90 fires; a deny at 110 behind an allow at 100 never does.</td></tr>
+        </tbody></table>
+        <p class="nw-flip"><b>Change one constraint:</b> block thousands of abusive addresses that change hourly → AWS WAF rate-based rule on the ALB (NACLs have a small rule limit and no notion of request rate).</p>
+      </div></details>
+
+      <details class="nw-card"><summary><b>Derivation 6 · Many VPCs, accounts and an office</b><span>Thirty VPCs in many accounts and one office network must reach each other, with routing managed in one place by the network team.</span></summary><div class="nw-ans">
+        <dl class="nw-steps4"><dt>Connect</dt><dd>VPC ↔ VPC, office ↔ every VPC</dd><dt>Direction</dt><dd>both</dd><dt>Scope</dt><dd>one Region, many accounts</dd><dt>Constraint</dt><dd>central management, scale</dd></dl>
+        <table class="nw-elim"><tbody>
+          <tr><td class="nw-no">✗ Full-mesh peering</td><td>Not transitive: 435 links for 30 VPCs, and no edge-to-edge routing, so the office VPN in one VPC cannot carry traffic on to the others.</td></tr>
+          <tr><td class="nw-no">✗ AWS Control Tower to share the network</td><td>Control Tower sets up and governs accounts; it does not share resources.</td></tr>
+          <tr class="nw-pick"><td class="nw-yes">✓ Transit Gateway, shared with AWS RAM</td><td>A regional hub with VPC and VPN attachments; Resource Access Manager (RAM) shares it with the other accounts.</td></tr>
+        </tbody></table>
+        <p class="nw-flip"><b>Change one constraint:</b> only two VPCs, no office, lowest cost → one peering connection (no hourly charge). Teams should launch into one central VPC instead → RAM shares its <em>subnets</em> (VPC sharing).</p>
+      </div></details>
+
+      <details class="nw-card"><summary><b>Derivation 7 · Ongoing hybrid link with a backup</b><span>A data centre sends steady replication traffic to AWS and needs consistent latency. If the main link fails, traffic must continue, at low extra cost.</span></summary><div class="nw-ans">
+        <dl class="nw-steps4"><dt>Connect</dt><dd>data centre ↔ VPCs</dd><dt>Direction</dt><dd>both, ongoing</dd><dt>Scope</dt><dd>one Region</dd><dt>Constraint</dt><dd>consistent latency (primary), low cost (backup)</dd></dl>
+        <table class="nw-elim"><tbody>
+          <tr><td class="nw-no">✗ VPN as primary, DX as backup</td><td>Backwards: the consistent-latency requirement belongs to the primary path, and only DX is private and dedicated.</td></tr>
+          <tr><td class="nw-no">✗ VPN alone</td><td>Rides the internet, so latency varies.</td></tr>
+          <tr><td class="nw-no">✗ Second DX for the backup</td><td>Most resilient, but not low cost.</td></tr>
+          <tr class="nw-pick"><td class="nw-yes">✓ Direct Connect active, Site-to-Site VPN as failover</td><td>DX gives the dedicated path; a VPN is cheap and quick to add as the standby.</td></tr>
+        </tbody></table>
+        <p class="nw-flip"><b>Change one constraint:</b> needed by tomorrow → VPN now, DX later. Data must be encrypted in transit on DX → run a VPN over it, or MACsec on supported links.</p>
+      </div></details>
+
+      <details class="nw-card"><summary><b>Derivation 8 · A one-time bulk move</b><span>150 TB of archived video must move to S3 once. The site's link is 100 Mbps and already busy. Deadline: a few weeks.</span></summary><div class="nw-ans">
+        <dl class="nw-steps4"><dt>Connect</dt><dd>site storage → S3</dd><dt>Direction</dt><dd>one way, once</dd><dt>Scope</dt><dd>one Region</dd><dt>Constraint</dt><dd>time; one-time, so no permanent cost</dd></dl>
+        <p>Do the maths first: 150 TB × 8 = 1,200,000 Gb. At 0.1 Gbps that is 12 million seconds, about 139 days at full speed.</p>
+        <table class="nw-elim"><tbody>
+          <tr><td class="nw-no">✗ DataSync over the existing link</td><td>Still limited by 100 Mbps.</td></tr>
+          <tr><td class="nw-no">✗ Direct Connect</td><td>Weeks to provision, and a permanent link with monthly port charges for a one-time job.</td></tr>
+          <tr><td class="nw-no">✗ Site-to-Site VPN</td><td>Runs over the same slow link.</td></tr>
+          <tr class="nw-pick"><td class="nw-yes">✓ Offline transfer</td><td>The data travels on physical devices, not the link: Snowball Edge on the exam, AWS Data Transfer Terminal today.</td></tr>
+        </tbody></table>
+        <p class="nw-flip"><b>Change one constraint:</b> 2 TB, or a fast link with room to spare → DataSync online, which can write straight into the target storage class.</p>
+      </div></details>
+
+      <details class="nw-card"><summary><b>Derivation 9 · Inspect and filter by domain</b><span>A three-tier app behind an internet-facing ALB. All traffic entering and leaving the VPC must pass stateful inspection, and requests to listed malicious domains must be dropped. Use the fewest extra components.</span></summary><div class="nw-ans">
+        <dl class="nw-steps4"><dt>Connect</dt><dd>internet ↔ VPC tiers</dd><dt>Direction</dt><dd>both</dd><dt>Scope</dt><dd>VPC, each AZ</dd><dt>Constraint</dt><dd>domain filtering, managed, minimal</dd></dl>
+        <table class="nw-elim"><tbody>
+          <tr><td class="nw-no">✗ AWS WAF on the ALB</td><td>Sees only HTTP requests coming in to the ALB, not all traffic leaving the VPC.</td></tr>
+          <tr><td class="nw-no">✗ NAT gateway</td><td>Translates addresses; it filters nothing.</td></tr>
+          <tr><td class="nw-no">✗ Security groups or NACLs</td><td>Know IPs and ports, not domain names.</td></tr>
+          <tr><td class="nw-no">✗ Network Firewall "attached to the ALB"</td><td>It does not attach to resources; it sits in its own subnets and route tables steer traffic to it.</td></tr>
+          <tr class="nw-pick"><td class="nw-yes">✓ AWS Network Firewall in firewall subnets</td><td>Stateful rules, domain lists, intrusion prevention. Routes send traffic through its endpoint in each AZ.</td></tr>
+        </tbody></table>
+        <p class="nw-flip"><b>Change one constraint:</b> the team must use its own third-party appliances → Gateway Load Balancer. Many VPCs → one central inspection VPC behind a Transit Gateway. Only web exploits such as SQL injection → WAF.</p>
+      </div></details>
+
+      <details class="nw-card"><summary><b>Derivation 10 · Keep a private address on failover</b><span>An internal dashboard is reached by a DNS name that points to one private IPv4 address. If its instance dies, a standby in the same AZ must take over that address with no DNS or route change.</span></summary><div class="nw-ans">
+        <dl class="nw-steps4"><dt>Connect</dt><dd>internal clients → one private IP</dd><dt>Direction</dt><dd>inbound, private</dd><dt>Scope</dt><dd>one AZ</dd><dt>Constraint</dt><dd>same private IP (and MAC)</dd></dl>
+        <table class="nw-elim"><tbody>
+          <tr><td class="nw-no">✗ Elastic IP</td><td>Public only; the DNS record points at a private address.</td></tr>
+          <tr><td class="nw-no">✗ Move the primary ENI</td><td>A primary ENI cannot be detached.</td></tr>
+          <tr><td class="nw-no">✗ Launch a replacement</td><td>New ENI, new private IP and MAC.</td></tr>
+          <tr class="nw-pick"><td class="nw-yes">✓ Move a secondary ENI</td><td>Its private IPs, MAC and any Elastic IP move with it to another instance in the same subnet.</td></tr>
+        </tbody></table>
+        <p class="nw-flip"><b>Change one constraint:</b> the service may run in several AZs → put a load balancer in front and point DNS at it; ENIs never leave their AZ.</p>
+      </div></details>
+
+      <details class="nw-card"><summary><b>Derivation 11 · Two Regions</b><span>The Courtside app runs in two Regions and must keep serving through a Region outage. Both Regions should serve users all the time, each user going to a healthy Region.</span></summary><div class="nw-ans">
+        <dl class="nw-steps4"><dt>Connect</dt><dd>global users → two Regional stacks</dd><dt>Direction</dt><dd>inbound</dd><dt>Scope</dt><dd>several Regions → needs a global block</dd><dt>Constraint</dt><dd>both active; drop unhealthy ones</dd></dl>
+        <table class="nw-elim"><tbody>
+          <tr><td class="nw-no">✗ One ALB or ASG across both Regions</td><td>ELBs and ASGs are Regional; they cannot span Regions.</td></tr>
+          <tr><td class="nw-no">✗ Failover routing</td><td>Active-passive: the secondary answers only while the primary is unhealthy.</td></tr>
+          <tr><td class="nw-no">✗ "Active-active with a primary and a secondary"</td><td>A primary/secondary pair <em>is</em> active-passive, whatever it is called.</td></tr>
+          <tr class="nw-pick"><td class="nw-yes">✓ Weighted or latency records with health checks</td><td>Every healthy record answers; a failed health check removes that Region from answers.</td></tr>
+        </tbody></table>
+        <p class="nw-flip"><b>Change one constraint:</b> the requirement is only "survive a data centre failure" → several AZs in one Region, no second Region. Clients cache DNS too long, or need failover in seconds → Global Accelerator.</p>
+      </div></details>
+
+      <details class="nw-card"><summary><b>Derivation 12 · A VPC-attached Lambda fails at peak</b><span>A Lambda function attached to a small subnet works most of the day but fails with throttling or "no free IP" errors at peak. It also needs to call a public API.</span></summary><div class="nw-ans">
+        <dl class="nw-steps4"><dt>Connect</dt><dd>Lambda (ENIs in your subnets) → VPC resources and internet</dd><dt>Direction</dt><dd>outbound</dd><dt>Scope</dt><dd>subnets in each AZ</dd><dt>Constraint</dt><dd>intermittent: only at peak</dd></dl>
+        <table class="nw-elim"><tbody>
+          <tr><td class="nw-no">✗ Missing IAM permission</td><td>Would fail all the time, not only at peak.</td></tr>
+          <tr><td class="nw-no">✗ Move it to a public subnet</td><td>A VPC-attached function never gets a public IP.</td></tr>
+          <tr><td class="nw-no">✗ More memory</td><td>Does not create IP addresses.</td></tr>
+          <tr class="nw-pick"><td class="nw-yes">✓ Larger subnets in two or more AZs, routed to a NAT gateway</td><td>Lambda's network interfaces take IPs from your subnets (errors such as <code>SubnetIPAddressLimitReachedException</code> or <code>EC2ThrottledException</code>); a /27 runs out fast. The NAT gateway gives internet access.</td></tr>
+        </tbody></table>
+        <p class="nw-flip"><b>Change one constraint:</b> it only calls S3 or DynamoDB → a gateway endpoint instead of the NAT gateway.</p>
+      </div></details>
+
+    </div>
+  </section>
+
+  <section>
+    <h2 id="self-check">Self-check</h2>
+    <p>Fourteen new situations. Before you click, run the five steps and name the property that rules out each wrong option. The explanation lists those properties so you can compare. Nothing is saved; reload the page to try again.</p>
+    <p class="nw-score" id="nw-score" aria-live="polite">Score: 0 of 0 answered</p>
+    <div id="nw-quiz"></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- NACL evaluator ---------- */
+  var EXAMPLES = {
+    trap: { rules: "100 allow 0.0.0.0/0 443\n110 deny 198.51.100.23/32 all", src: "198.51.100.23", port: 443 },
+    fix: { rules: "90 deny 198.51.100.23/32 all\n100 allow 0.0.0.0/0 443", src: "198.51.100.23", port: 443 },
+    ssh: { rules: "100 allow 0.0.0.0/0 443\n110 allow 203.0.113.0/24 22\n120 deny 0.0.0.0/0 22", src: "192.0.2.50", port: 22 }
+  };
+  function ipToInt(s) {
+    var p = String(s).trim().split(".");
+    if (p.length !== 4) return null;
+    var n = 0;
+    for (var i = 0; i < 4; i++) {
+      if (!/^\d{1,3}$/.test(p[i])) return null;
+      var v = +p[i];
+      if (v > 255) return null;
+      n = n * 256 + v;
+    }
+    return n;
+  }
+  function inCidr(ip, cidr) {
+    var parts = cidr.split("/");
+    var base = ipToInt(parts[0]);
+    var bits = parts.length > 1 ? +parts[1] : 32;
+    if (base === null || isNaN(bits) || bits < 0 || bits > 32) return null;
+    var size = Math.pow(2, 32 - bits);
+    var start = Math.floor(base / size) * size;
+    return ip >= start && ip < start + size;
+  }
+  function portMatch(spec, port) {
+    if (spec === "all") return true;
+    var r = spec.split("-");
+    var lo = +r[0], hi = r.length > 1 ? +r[1] : lo;
+    if (isNaN(lo) || isNaN(hi)) return null;
+    return port >= lo && port <= hi;
+  }
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  var rulesEl = document.getElementById("nw-rules");
+  var srcEl = document.getElementById("nw-src");
+  var portEl = document.getElementById("nw-port");
+  var out = document.getElementById("nw-result");
+  function load(name) {
+    var ex = EXAMPLES[name];
+    rulesEl.value = ex.rules; srcEl.value = ex.src; portEl.value = ex.port;
+    out.className = "nw-out"; out.textContent = "Press Evaluate.";
+  }
+  function evaluate() {
+    var ip = ipToInt(srcEl.value);
+    var port = parseInt(portEl.value, 10);
+    if (ip === null || isNaN(port) || port < 0 || port > 65535) {
+      out.className = "nw-out"; out.textContent = "Enter a valid IPv4 source address and a port from 0 to 65535."; return;
+    }
+    var rules = [], errors = [];
+    rulesEl.value.split("\n").forEach(function (line, i) {
+      var t = line.trim();
+      if (!t) return;
+      var f = t.split(/\s+/);
+      var num = parseInt(f[0], 10);
+      var act = (f[1] || "").toLowerCase();
+      if (f.length !== 4 || isNaN(num) || (act !== "allow" && act !== "deny")) { errors.push("Line " + (i + 1) + " is not 'number allow|deny CIDR port'."); return; }
+      rules.push({ num: num, act: act, cidr: f[2], port: f[3].toLowerCase(), text: t });
+    });
+    if (errors.length) { out.className = "nw-out"; out.innerHTML = esc(errors.join(" ")); return; }
+    rules.sort(function (a, b) { return a.num - b.num; });
+    var trace = [], verdict = null, decider = null;
+    for (var i = 0; i < rules.length; i++) {
+      var r = rules[i];
+      var c = inCidr(ip, r.cidr), pm = portMatch(r.port, port);
+      if (c === null || pm === null) { out.className = "nw-out"; out.textContent = "Rule " + r.num + " has an invalid CIDR or port."; return; }
+      if (c && pm) {
+        trace.push('<li class="nw-m">' + esc(r.text) + " → MATCH: " + r.act.toUpperCase() + " (evaluation stops)</li>");
+        verdict = r.act; decider = r.num;
+        for (var j = i + 1; j < rules.length; j++) trace.push("<li>" + esc(rules[j].text) + " → never checked</li>");
+        break;
+      }
+      trace.push("<li>" + esc(r.text) + " → no match (" + (c ? "port differs" : "source not in CIDR") + ")</li>");
+    }
+    if (!verdict) { verdict = "deny"; trace.push('<li class="nw-m">* deny all → MATCH: DENY (the final default rule)</li>'); decider = "*"; }
+    out.className = "nw-out " + (verdict === "allow" ? "nw-allow" : "nw-deny");
+    out.innerHTML = "<strong>" + (verdict === "allow" ? "ALLOWED" : "DENIED") + "</strong> by rule " + esc(decider) + ". Rules in evaluation order:<ol>" + trace.join("") + "</ol>";
+  }
+  document.getElementById("nw-run").addEventListener("click", evaluate);
+  document.getElementById("nw-load").addEventListener("click", function () { load(document.getElementById("nw-ex").value); });
+  load("trap");
+
+  /* ---------- building blocks: one data set, two views ---------- */
+  var GROUPS = [
+    { id: "inst", name: "One instance" },
+    { id: "vpc", name: "Inside the VPC" },
+    { id: "edge", name: "VPC edge" },
+    { id: "link", name: "Between networks" },
+    { id: "move", name: "Move data once" },
+    { id: "glob", name: "DNS and edge" },
+    { id: "prot", name: "Protection" }
+  ];
+  var SCOPE_ORDER = { "AZ": 1, "Region": 2, "Global": 3 };
+  var B = [
+    { n: "ENI (elastic network interface)", g: "inst", s: "AZ", does: "A virtual network card: private IPs, MAC address, security groups.", like: "The phone line at a desk.",
+      dir: "Both directions; its security groups filter it", sits: "An instance (or Lambda, ALB…), in one subnet", cannot: "Leave its subnet or AZ. The primary ENI cannot be detached.", cost: "Free",
+      flow: ["Failed EC2", "secondary ENI", "Standby EC2"] },
+    { n: "Elastic IP", g: "inst", s: "Region", does: "A static public IPv4 address you own and remap in seconds.", like: "A phone number you keep when you change desks.",
+      dir: "Public address, both ways, translated at the IGW", sits: "An ENI or instance, a NAT gateway, an NLB (one per AZ)", cannot: "Attach to an ALB. Work in a subnet without an IGW route. Stand in for a private IP. Move to another Region.", cost: "Hourly, like every public IPv4 address, attached or idle" },
+    { n: "Subnet", g: "vpc", s: "AZ", does: "A slice of the VPC's CIDR block where you place resources.", like: "One floor of the building.",
+      dir: "n/a; its route table and NACL decide", sits: "One AZ of a VPC", cannot: "Span AZs. Be smaller than /28 or larger than /16. Use its first four and last address (5 reserved).", cost: "Free" },
+    { n: "Route table", g: "vpc", s: "Region", does: "Destination → target lines; the longest matching prefix wins.", like: "The signposts in a corridor.",
+      dir: "Outbound path from the subnet", sits: "Associated with subnets (or the main table by default)", cannot: "Allow or deny by port or source. Make a subnet public without an IGW route.", cost: "Free" },
+    { n: "Security group", g: "vpc", s: "Region", does: "Allow-only firewall around each ENI.", like: "A bodyguard who remembers whom you spoke to.",
+      dir: "Stateful; inbound and outbound rules", sits: "ENIs in one VPC", cannot: "Deny. Filter by domain name. Inspect content.", cost: "Free" },
+    { n: "Network ACL", g: "vpc", s: "Region", does: "Numbered allow/deny rules for every packet entering or leaving a subnet.", like: "A gate guard with a checklist and no memory.",
+      dir: "Stateless; inbound and outbound checked separately; first match wins", sits: "Subnets (one NACL per subnet)", cannot: "Remember connections (replies need rules). Reference security groups. Filter by domain.", cost: "Free" },
+    { n: "Internet gateway", g: "edge", s: "Region", does: "Connects a VPC to the internet and translates public ↔ private addresses.", like: "The building's main entrance.",
+      dir: "Both directions", sits: "One VPC; used by a 0.0.0.0/0 route", cannot: "Give a private instance internet access by itself. Filter traffic.", cost: "No charge for the gateway; data transfer applies",
+      flow: ["Public subnet", "0.0.0.0/0 → IGW", "Internet"] },
+    { n: "NAT gateway", g: "edge", s: "AZ", does: "Lets private IPv4 instances start connections out; drops connections started from outside.", like: "A mail room that sends letters and accepts only replies.",
+      dir: "Outbound only; stateful", sits: "A public subnet, with an Elastic IP", cannot: "Accept inbound connections. Handle IPv6 egress. Filter domains. Survive its AZ failing.", cost: "Hourly + per GB processed",
+      flow: ["Private EC2", "NAT gateway", "IGW", "Internet"] },
+    { n: "Egress-only internet gateway", g: "edge", s: "Region", does: "Outbound-only internet access for IPv6.", like: "An exit-only door for the IPv6 wing.",
+      dir: "Outbound only; stateful", sits: "One VPC; used by a ::/0 route", cannot: "Carry IPv4.", cost: "No charge for the gateway; data transfer applies",
+      flow: ["EC2 (IPv6)", "::/0 → eigw", "Internet"] },
+    { n: "Gateway endpoint", g: "edge", s: "Region", does: "Private route from a VPC to S3 or DynamoDB.", like: "A private corridor to the archive next door.",
+      dir: "Outbound from the VPC to the service", sits: "Route tables (target for the service's prefix list); endpoint policy", cannot: "Serve services other than S3 and DynamoDB. Be used from on premises, a peered VPC or another Region.", cost: "Free",
+      flow: ["Private EC2", "route: S3 prefix list", "S3"] },
+    { n: "Interface endpoint (PrivateLink)", g: "edge", s: "Region", does: "A private IP in your subnet that fronts an AWS service or another account's service.", like: "A private phone extension to one supplier.",
+      dir: "Consumer starts connections; provider cannot reach back", sits: "ENI in each chosen subnet; security group; private DNS", cannot: "Join whole networks (one service only). Be free.", cost: "Hourly per AZ + per GB",
+      flow: ["Consumer VPC or on premises", "endpoint ENI", "Service behind NLB"] },
+    { n: "Application Load Balancer (ALB)", g: "edge", s: "Region", does: "Layer-7 load balancer: routes HTTP(S) by host, path, header.", like: "A receptionist who reads the visitor's request.",
+      dir: "Inbound; ends the client connection, opens a new one to targets", sits: "Subnets in two or more AZs; security group", cannot: "Hold a static or Elastic IP. Carry UDP. Span Regions.", cost: "Hourly + capacity units; minutes to create" },
+    { n: "Network Load Balancer (NLB)", g: "edge", s: "Region", does: "Layer-4 load balancer for TCP, UDP and TLS at very high throughput.", like: "A switchboard that connects calls without listening.",
+      dir: "Inbound; can preserve the client's source IP", sits: "Subnets in AZs; one static IP per AZ, optionally an Elastic IP", cannot: "Route by URL path or host header. Span Regions.", cost: "Hourly + capacity units",
+      flow: ["Partner allow-list", "NLB EIP per AZ", "Targets (or an ALB)"] },
+    { n: "Gateway Load Balancer (GWLB)", g: "prot", s: "Region", does: "Inserts a fleet of third-party appliances transparently into the traffic path.", like: "A security checkpoint staffed by your own contractors.",
+      dir: "Both directions, transparent; GENEVE on port 6081 to appliances", sits: "GWLB endpoints in route tables; appliances behind it", cannot: "Inspect anything itself; it needs your appliances.", cost: "Hourly + capacity units" },
+    { n: "AWS Network Firewall", g: "prot", s: "Region", does: "Managed stateful and stateless inspection: domain lists, intrusion prevention, protocol rules.", like: "A customs hall every corridor is routed through.",
+      dir: "Both directions; stateful and stateless rules", sits: "Its own firewall subnet in each AZ; route tables steer traffic through its endpoints", cannot: "Attach directly to an ALB or instance. See traffic that is not routed to it.", cost: "Hourly per endpoint + per GB",
+      flow: ["IGW / TGW", "firewall endpoint", "App subnets"] },
+    { n: "AWS WAF", g: "prot", s: "Region", does: "Filters HTTP(S) requests: SQL injection, XSS, IP sets, rate-based rules, managed rules.", like: "A doorman who reads every letter.",
+      dir: "Inbound web requests", sits: "CloudFront (global), ALB, API Gateway, AppSync", cannot: "See non-HTTP traffic. Attach to an NLB or straight to an instance.", cost: "Per web ACL + per rule + per million requests" },
+    { n: "AWS Shield", g: "prot", s: "Global", does: "DDoS protection. Standard is automatic for all; Advanced adds response team and cost protection.", like: "Flood barriers around the whole campus.",
+      dir: "Inbound floods (layer 3/4; with WAF also layer 7)", sits: "Automatic (Standard); Advanced on CloudFront, Route 53, ELB, Global Accelerator, Elastic IPs", cannot: "Stop SQL injection or other application exploits.", cost: "Standard free; Advanced monthly subscription" },
+    { n: "VPC peering", g: "link", s: "Region", does: "A private 1-to-1 link between two VPCs, also across accounts and Regions.", like: "A footbridge between two buildings.",
+      dir: "Both, per routes and SGs", sits: "Two VPCs; routes on both sides", cannot: "Be transitive. Join overlapping CIDRs. Carry edge traffic (the other VPC's VPN, DX, IGW, NAT, gateway endpoint). Reach on premises.", cost: "No hourly charge; data transfer applies" },
+    { n: "Transit Gateway (TGW)", g: "link", s: "Region", does: "A regional hub that joins VPCs, VPNs and Direct Connect.", like: "A central train station.",
+      dir: "Both; TGW route tables can segment", sits: "Attachments: VPC, VPN, DX gateway, TGW peering to other Regions; shared via RAM", cannot: "Route between overlapping CIDRs (on the exam).", cost: "Per attachment-hour + per GB" },
+    { n: "Site-to-Site VPN", g: "link", s: "Region", does: "Encrypted IPsec tunnels from your network to AWS over the internet.", like: "An armoured car on public roads.",
+      dir: "Both; two tunnels per connection", sits: "Virtual private gateway (one VPC) or TGW; customer gateway on your side", cannot: "Promise consistent latency (internet path). Exceed about 1.25 Gbps per tunnel.", cost: "Hourly per connection + data out; minutes to set up" },
+    { n: "AWS Direct Connect (DX)", g: "link", s: "Region", does: "A private, dedicated line from your network into AWS.", like: "A private rail line you lease.",
+      dir: "Both; virtual interfaces for VPCs, public services, TGW", sits: "A DX location; VGW, TGW or a DX gateway (reaches many Regions)", cannot: "Be ready quickly (weeks). Encrypt by itself. Be cheap for a one-time job.", cost: "Port-hours + data out; weeks to provision" },
+    { n: "AWS DataSync", g: "move", s: "Region", does: "Managed online copy and sync into S3, EFS or FSx, scheduled and verified.", like: "A courier service using your existing road.",
+      dir: "One way per task", sits: "An agent on premises, or service-to-service", cannot: "Go faster than the link it uses.", cost: "Per GB copied" },
+    { n: "Offline transfer device", g: "move", s: "Region", does: "Moves bulk data on physical devices: Snowball Edge on the exam, Data Transfer Terminal today.", like: "A moving truck.",
+      dir: "One way, once", sits: "Shipped to you, or you bring drives to an AWS site", cannot: "Provide ongoing connectivity.", cost: "Per job or session; no network to set up" },
+    { n: "Amazon Route 53", g: "glob", s: "Global", does: "DNS: answers which address a name points to, with routing policies and health checks.", like: "The city directory.",
+      dir: "Answers queries; carries no application traffic", sits: "Hosted zones (global); records; alias to AWS resources", cannot: "Fail over faster than clients' DNS caching (TTL) allows. Carry or inspect the traffic itself.", cost: "Per hosted zone + per query; alias queries to AWS resources free" },
+    { n: "Amazon CloudFront", g: "glob", s: "Global", does: "CDN: caches HTTP(S) content at edge locations; origin groups fail over between origins.", like: "Local branch shelves stocked from the warehouse.",
+      dir: "Inbound viewer requests; fetches from origins", sits: "Edge locations; origins such as S3, ALB, custom", cannot: "Carry arbitrary TCP or UDP (that is Global Accelerator).", cost: "Per GB out + per request" },
+    { n: "AWS Global Accelerator", g: "glob", s: "Global", does: "Two static anycast IPs that send TCP/UDP over the AWS network to healthy Regional endpoints.", like: "A toll-free number that rings the nearest open office.",
+      dir: "Inbound; failover in seconds, no DNS change", sits: "Endpoints: ALB, NLB, EC2, Elastic IP, in one or more Regions", cannot: "Cache content.", cost: "Hourly fee + data transfer premium" }
+  ];
+  var curGroup = "all", curQuery = "", sortKey = null, sortDir = 1;
+  var gHost = document.getElementById("nw-groups");
+  var bHost = document.getElementById("nw-blocks");
+  var tBody = document.querySelector("#nw-table tbody");
+  var countEl = document.getElementById("nw-count");
+  function gName(id) { for (var i = 0; i < GROUPS.length; i++) if (GROUPS[i].id === id) return GROUPS[i].name; return id; }
+  function text(b) { return [b.n, gName(b.g), b.s, b.does, b.like, b.dir, b.sits, b.cannot, b.cost].join(" ").toLowerCase(); }
+  function visible(b) { return (curGroup === "all" || b.g === curGroup) && (!curQuery || text(b).indexOf(curQuery) !== -1); }
+  function mk(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
+  [{ id: "all", name: "All" }].concat(GROUPS).forEach(function (g) {
+    var btn = mk("button", "btn small"); btn.type = "button"; btn.textContent = g.name;
+    btn.setAttribute("aria-pressed", String(g.id === "all")); btn.setAttribute("data-g", g.id);
+    btn.addEventListener("click", function () {
+      curGroup = g.id;
+      Array.prototype.forEach.call(gHost.querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", String(x === btn)); });
+      apply();
+    });
+    gHost.appendChild(btn);
+  });
+  B.forEach(function (b, i) {
+    var card = mk("article", "nw-block nw-g-" + b.g);
+    var head = mk("div", "nw-block-head");
+    head.appendChild(mk("h3", "", esc(b.n)));
+    head.appendChild(mk("span", "chip", esc(gName(b.g))));
+    head.appendChild(mk("span", "chip accent", esc(b.s)));
+    card.appendChild(head);
+    var dl = mk("dl", "nw-props");
+    [["Does", esc(b.does) + ' <span class="nw-like">' + esc(b.like) + "</span>"], ["Scope", esc(b.s)], ["Direction", esc(b.dir)], ["Sits on", esc(b.sits)], ["Cannot", esc(b.cannot)], ["Cost", esc(b.cost)]].forEach(function (r) {
+      var dt = mk("dt", r[0] === "Cannot" ? "nw-cannot" : "", r[0]);
+      var dd = mk("dd", r[0] === "Cannot" ? "nw-cannot" : "", r[1]);
+      dl.appendChild(dt); dl.appendChild(dd);
+    });
+    card.appendChild(dl);
+    if (b.flow) {
+      var f = mk("div", "nw-flow");
+      b.flow.forEach(function (step, k) { if (k) f.appendChild(mk("i", "", "→")); f.appendChild(mk("span", "", esc(step))); });
+      card.appendChild(f);
+    }
+    b.card = card; b.i = i;
+    bHost.appendChild(card);
+  });
+  function renderTable() {
+    var rows = B.slice();
+    if (sortKey) rows.sort(function (a, c) {
+      var x, y;
+      if (sortKey === "scope") { x = SCOPE_ORDER[a.s] || 9; y = SCOPE_ORDER[c.s] || 9; }
+      else if (sortKey === "group") { x = a.g; y = c.g; }
+      else if (sortKey === "cost") { x = a.cost.toLowerCase(); y = c.cost.toLowerCase(); }
+      else { x = a.n.toLowerCase(); y = c.n.toLowerCase(); }
+      return (x < y ? -1 : x > y ? 1 : a.i - c.i) * sortDir;
+    });
+    tBody.innerHTML = "";
+    rows.forEach(function (b) {
+      if (!visible(b)) return;
+      var tr = document.createElement("tr");
+      [esc(b.n), esc(gName(b.g)), esc(b.s), esc(b.dir), esc(b.sits), esc(b.cannot), esc(b.cost)].forEach(function (v, k) {
+        var td = mk(k === 0 ? "th" : "td", k === 5 ? "nw-cannot" : "", v); tr.appendChild(td);
+      });
+      tBody.appendChild(tr);
+    });
+  }
+  function apply() {
+    var n = 0;
+    B.forEach(function (b) { var v = visible(b); b.card.hidden = !v; if (v) n++; });
+    countEl.textContent = n + " of " + B.length + " blocks shown";
+    renderTable();
+  }
+  document.getElementById("nw-q").addEventListener("input", function (e) { curQuery = e.target.value.trim().toLowerCase(); apply(); });
+  Array.prototype.forEach.call(document.querySelectorAll("#nw-table thead button"), function (btn) {
+    btn.addEventListener("click", function () {
+      var k = btn.getAttribute("data-sort");
+      sortDir = sortKey === k ? -sortDir : 1; sortKey = k;
+      Array.prototype.forEach.call(document.querySelectorAll("#nw-table thead th"), function (th) { th.removeAttribute("aria-sort"); });
+      btn.parentNode.setAttribute("aria-sort", sortDir === 1 ? "ascending" : "descending");
+      renderTable();
+    });
+  });
+  apply();
+
+
+  /* ---------- self-check quiz ---------- */
+  var Q = [
+    { s: "The Pioneers' ticketing servers sit in private subnets and must call a payment provider's public API over IPv4. Connections started from the internet must be impossible.",
+      o: ["NAT gateway in a public subnet, private route 0.0.0.0/0 to it", "Elastic IP on each ticketing server", "Egress-only internet gateway", "Gateway VPC endpoint"], a: 0,
+      w: "Direction is outbound only, IPv4. NAT gateway: outbound-only, stateful, IPv4 ✓. Elastic IP: needs an IGW route and accepts inbound ✗. Egress-only IGW: IPv6 only ✗. Gateway endpoint: S3 and DynamoDB only ✗." },
+    { s: "A NACL has rule 100 allow all traffic from 0.0.0.0/0 and rule 101 deny TCP 4000 from 192.0.2.40/32. A request from 192.0.2.40 to port 4000 arrives. What happens?",
+      o: ["Allowed, because rule 100 matches first", "Denied, because deny rules always win", "Denied, because the more specific rule wins", "Allowed at first, then denied once rule 101 is evaluated"], a: 0,
+      w: "NACL property: rules are checked in ascending number and the first match decides. Rule 100 matches, so 101 is never read. Specificity matters in route tables, not in NACLs, and a NACL decision never changes over time." },
+    { s: "A web server in a public subnet has an Elastic IP, a default security group, and a custom NACL that denies everything both ways. Which change lets HTTPS clients connect?",
+      o: ["SG inbound 443; NACL inbound 443 and outbound 1024–65535", "SG inbound 443; NACL inbound 443 and outbound 443", "NACL inbound 443 only", "SG inbound 443 and SG outbound 1024–65535"], a: 0,
+      w: "SG is stateful, so one inbound rule is enough (the default SG already allows all outbound). NACL is stateless, so the reply needs its own outbound rule, to the client's ephemeral port, not to 443." },
+    { s: "A partner allow-lists outbound IPs and must reach the Comets' HTTP API, which uses path-based routing on an ALB. The ALB must stay.",
+      o: ["Global Accelerator in front of the ALB; give the partner its two static IPs", "Attach an Elastic IP to the ALB", "Give the partner the ALB's current IPs from DNS", "Replace the ALB with an NLB"], a: 0,
+      w: "ALB: cannot hold a static or Elastic IP, and its IPs change. NLB: static IPs but no path routing. Global Accelerator: two static anycast IPs with the ALB as endpoint ✓ (an NLB with the ALB as target would also work)." },
+    { s: "One ALB must serve HTTPS for five unrelated domain names. Domains are added often, and adding one must not mean reissuing a shared certificate.",
+      o: ["Add a certificate per domain to the listener; SNI picks the right one", "One wildcard certificate", "One certificate that lists all names (SAN)", "Five HTTPS listeners on port 443"], a: 0,
+      w: "ALB listener property: holds many certificates and selects by SNI. Wildcard: subdomains of one domain only. SAN: reissued for every new name. A load balancer has one listener per port." },
+    { s: "On-premises analytics servers must call Kinesis and Secrets Manager privately over the company's Direct Connect link.",
+      o: ["Interface VPC endpoints", "Gateway VPC endpoints", "NAT gateway", "VPC peering with the service's VPC"], a: 0,
+      w: "Interface endpoint: an ENI with a private IP, reachable over VPN/DX ✓. Gateway endpoint: S3 and DynamoDB only, and not reachable from on premises. NAT: an internet path. You cannot peer with an AWS service." },
+    { s: "VPC A peers with VPC B. VPC B has a Site-to-Site VPN to the office. Office users cannot reach VPC A, and more VPCs are coming.",
+      o: ["Attach the VPCs and the VPN to a Transit Gateway", "Add a route in VPC A to the office via the peering connection", "Enable DNS resolution on the peering connection", "Add a NAT gateway in VPC B"], a: 0,
+      w: "Peering property: not transitive, no edge-to-edge routing, so A can never use B's VPN whatever routes you add. Transit Gateway: hub for VPCs and VPNs ✓. DNS and NAT do not change reachability." },
+    { s: "A multi-account company wants one network team to own subnets and a Transit Gateway and let other accounts use them.",
+      o: ["Share them with AWS Resource Access Manager (RAM)", "Use AWS Control Tower to share them", "Create IAM cross-account roles", "Peer every account's VPC"], a: 0,
+      w: "RAM: shares resources such as subnets, TGWs and Resolver rules across accounts ✓. Control Tower: sets up and governs accounts, shares no resources. IAM roles let people act in another account; they do not share a resource. Peering joins separate VPCs instead of sharing one." },
+    { s: "A data centre needs consistent latency to AWS for steady traffic, with a low-cost path if the main link fails.",
+      o: ["Direct Connect as primary, Site-to-Site VPN as failover", "Site-to-Site VPN as primary, Direct Connect as failover", "Two Site-to-Site VPN connections", "Direct Connect only"], a: 0,
+      w: "Consistent latency needs a private dedicated path: DX as the primary. VPN: internet path, so only as the cheap backup. Two VPNs: no consistent latency. DX only: no failover." },
+    { s: "An analytics job needs 80 TB moved once from a site whose 50 Mbps link is shared with other work. Deadline: three weeks.",
+      o: ["An offline data-transfer device or Data Transfer Terminal", "AWS Direct Connect", "AWS DataSync over the existing link", "Site-to-Site VPN"], a: 0,
+      w: "80 TB at 50 Mbps is about 148 days, so anything on the existing link fails (DataSync, VPN). DX: weeks to provision and a permanent link for a one-time job. Offline transfer: data travels on devices ✓." },
+    { s: "All traffic leaving the league's VPC must be inspected statefully and requests to listed malicious domains dropped, with the fewest extra components.",
+      o: ["AWS Network Firewall in firewall subnets, routes steering traffic through it", "AWS WAF on the internet-facing ALB", "A NAT gateway with domain rules", "Network Firewall attached directly to the ALB"], a: 0,
+      w: "Network Firewall: domain lists and stateful rules, placed by routing ✓. WAF: HTTP requests to the ALB only. NAT gateway: translates, filters nothing. Network Firewall does not attach to resources." },
+    { s: "The Tide's app runs in two Regions. Both must serve users all the time, and Route 53 must stop returning a Region that fails health checks.",
+      o: ["Weighted or latency records with health checks (active-active)", "Failover routing with a primary and a secondary (active-passive)", "One ALB with targets in both Regions", "An Auto Scaling group spanning both Regions"], a: 0,
+      w: "Both serving = active-active: any policy except failover, with health checks ✓. Failover routing: the secondary is idle until the primary fails. ALB and ASG are Regional and cannot span Regions." },
+    { s: "A licensed legacy app is bound to a MAC address and a private IP. On failure, a standby in the same AZ must take over both within minutes.",
+      o: ["Move a secondary ENI from the failed instance to the standby", "Detach the primary ENI and attach it to the standby", "Reassociate an Elastic IP to the standby", "Launch a replacement from the latest AMI"], a: 0,
+      w: "Secondary ENI: keeps MAC and private IPs when moved within its AZ ✓. Primary ENI: cannot be detached. Elastic IP: public address only, no MAC. New instance: new ENI, new MAC." },
+    { s: "A web app must survive the loss of one data centre at the lowest cost. No Region-wide requirement is given.",
+      o: ["ALB and Auto Scaling group across two or more AZs in one Region", "Identical stacks in two Regions behind Route 53", "Eight instances in one AZ behind an ALB", "A cluster placement group for all instances"], a: 0,
+      w: "A data centre = an AZ, so the scope needed is multi-AZ in one Region ✓. Two Regions: meets it but over-engineered. One AZ: single point of failure. Cluster placement group: one AZ by design." }
+  ];
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  var host = document.getElementById("nw-quiz");
+  var scoreEl = document.getElementById("nw-score");
+  var answered = 0, right = 0;
+  function updateScore() { scoreEl.textContent = "Score: " + right + " of " + answered + " answered (" + Q.length + " questions)"; }
+  Q.forEach(function (q, qi) {
+    var box = document.createElement("div"); box.className = "nw-q";
+    var h = document.createElement("h3"); h.textContent = "Question " + (qi + 1); box.appendChild(h);
+    var p = document.createElement("p"); p.textContent = q.s; box.appendChild(p);
+    var opts = document.createElement("div"); opts.className = "nw-opts"; opts.setAttribute("role", "group"); opts.setAttribute("aria-label", "Answers to question " + (qi + 1));
+    var ex = document.createElement("div"); ex.className = "nw-explain"; ex.setAttribute("aria-live", "polite");
+    var order = shuffle(q.o.map(function (_, i) { return i; }));
+    var buttons = [];
+    order.forEach(function (oi) {
+      var b = document.createElement("button"); b.type = "button"; b.textContent = q.o[oi];
+      b.addEventListener("click", function () {
+        if (box.getAttribute("data-done")) return;
+        box.setAttribute("data-done", "1");
+        answered++; if (oi === q.a) right++;
+        buttons.forEach(function (x) {
+          if (x.oi === q.a) x.className = "nw-right";
+          else if (x === b) x.className = "nw-wrong";
+          x.setAttribute("aria-disabled", "true");
+        });
+        ex.innerHTML = "<strong class=\"" + (oi === q.a ? "nw-yes\">Right." : "nw-no\">Not quite.") + "</strong> " + esc(q.w);
+        updateScore();
+      });
+      b.oi = oi; buttons.push(b); opts.appendChild(b);
+    });
+    box.appendChild(opts); box.appendChild(ex); host.appendChild(box);
+  });
+  updateScore();
+})();
+</script>
+</body>
+</html>

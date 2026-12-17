@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheat sheet · Module 1 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the cheat sheet. Prefix: cs- */
+  .cs-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 12px; }
+  .cs-tools p { margin: 0; font-size: 13px; color: var(--muted); }
+  .cs-abbr { margin: 0 0 16px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .cs-abbr b { color: var(--text); font-weight: 650; }
+
+  .cs-grid { column-count: 2; column-gap: 14px; }
+  .cs-card {
+    display: inline-block; width: 100%; margin: 0 0 14px; padding: 12px 14px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    font-size: 13.5px; line-height: 1.45;
+    break-inside: avoid; page-break-inside: avoid; -webkit-column-break-inside: avoid;
+  }
+  .cs-card h2 { margin: 0 0 8px; padding: 0; font-size: 12.5px; line-height: 1.3; letter-spacing: .07em; text-transform: uppercase; color: var(--accent-text); }
+  .cs-card p { margin: 0 0 6px; }
+  .cs-card > :last-child { margin-bottom: 0; }
+  .cs-card ul, .cs-card ol { margin: 0 0 6px; padding-left: 18px; }
+  .cs-card li { margin: 3px 0; }
+  .cs-card code { font-size: .86em; padding: 1px 3px; }
+  .cs-card table { font-size: 12.5px; }
+  .cs-card th, .cs-card td { padding: 4px 6px; }
+  .cs-card thead th { font-size: 10.5px; }
+  .cs-card tbody th { white-space: normal; font-weight: 650; }
+  .cs-card tbody tr:last-child > th { border-bottom: 0; }
+  .cs-card .table-wrap { margin: 0 0 6px; }
+  .cs-note { font-size: 12px; color: var(--muted); }
+  .cs-yes { color: var(--allow); font-weight: 650; }
+  .cs-no { color: var(--deny); font-weight: 650; }
+
+  .cs-kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; margin: 0; }
+  .cs-kv dt { font-family: var(--mono); font-size: 11.5px; white-space: nowrap; align-self: baseline; }
+  .cs-kv dd { margin: 0; }
+  .cs-num dt { font-family: var(--font); font-size: 13px; font-weight: 700; color: var(--accent-text); text-align: right; }
+
+  .cs-card.cs-new { border-left: 4px solid var(--new); }
+  .cs-card.cs-new h2 { color: var(--new); }
+  .cs-card.cs-trap { border-left: 4px solid var(--deny); }
+  .cs-card.cs-trap h2 { color: var(--deny); }
+
+  @media (max-width: 720px) {
+    .cs-grid { column-count: 1; }
+    .cs-kv dt { white-space: normal; }
+  }
+
+  @media print {
+    @page { margin: 7mm; }
+    .cs-noprint { display: none !important; }
+    .page-head .lede, .page-head .chips { display: none; }
+    .page-head .eyebrow { font-size: 6.5pt; margin: 0; }
+    h1 { font-size: 13pt; margin: 0 0 3pt; }
+    .cs-abbr { font-size: 5.8pt; line-height: 1.25; margin: 0 0 4pt; }
+    .cs-grid { column-count: 3; column-gap: 6pt; }
+    .cs-card { font-size: 6.5pt; line-height: 1.24; margin: 0 0 4pt; padding: 4pt 6pt; border-radius: 3pt; }
+    .cs-card h2 { font-size: 6.3pt; margin: 0 0 2pt; }
+    .cs-card p { margin: 0 0 2pt; }
+    .cs-card ul, .cs-card ol { margin: 0 0 2pt; padding-left: 10pt; }
+    .cs-card li { margin: .8pt 0; }
+    .cs-card code { padding: 0 1.5pt; }
+    .cs-card table { font-size: 6.1pt; }
+    .cs-card th, .cs-card td { padding: 1.5pt 3pt; }
+    .cs-card thead th { font-size: 5.4pt; letter-spacing: 0; }
+    .cs-card .table-wrap { margin: 0 0 2pt; overflow: visible; }
+    .cs-card .chip { font-size: 5.4pt; padding: 0 3pt; }
+    .cs-note { font-size: 5.9pt; }
+    /* definition lists run inline in print: one entry per line */
+    .cs-kv { display: block; }
+    .cs-kv dt, .cs-kv dd { display: inline; }
+    .cs-kv dt { font-size: 6pt; white-space: normal; }
+    .cs-kv dt::after { content: "\00a0\00a0"; }
+    .cs-kv dd::after { content: ""; display: block; margin-bottom: .8pt; }
+    .cs-num dt { font-size: 6.5pt; text-align: left; }
+  }
+</style>
+</head>
+<body data-root="../../" data-module="m01" data-page="cheatsheet">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 1 · Cheat sheet</p>
+    <h1>IAM and multi-account on one page</h1>
+    <p class="lede">Everything from Module 1 that is worth rereading the night before the exam. There are no explanations here. If a line surprises you, follow it back to the mental-model pages.</p>
+    <ul class="chips"><li class="chip">About 5 min</li><li class="chip">Reference</li><li class="chip accent">Exam task 1.1</li><li class="chip">Domain 1 · 30% of the exam</li></ul>
+  </div>
+
+  <section class="wide">
+    <div class="cs-tools cs-noprint">
+      <button class="btn small" type="button" id="cs-print">Print this page</button>
+      <p>Laid out to print on one sheet: three columns, light theme.</p>
+    </div>
+
+    <p class="cs-abbr"><b>Abbreviations.</b> <b>IAM</b> Identity and Access Management · <b>STS</b> Security Token Service · <b>SCP</b> service control policy · <b>RCP</b> resource control policy · <b>OU</b> organizational unit · <b>MFA</b> multi-factor authentication · <b>IdP</b> identity provider · <b>SAML</b> Security Assertion Markup Language · <b>OIDC</b> OpenID Connect · <b>SCIM</b> System for Cross-domain Identity Management · <b>AD</b> Active Directory · <b>RAM</b> Resource Access Manager · <b>ARN</b> Amazon Resource Name · <b>TLS</b> Transport Layer Security</p>
+
+    <div class="cs-grid">
+
+      <article class="cs-card">
+        <h2 id="evaluation">Evaluation rules in six lines</h2>
+        <ol>
+          <li><strong>Start at deny.</strong> No Allow anywhere is an implicit deny.</li>
+          <li><strong>Explicit Deny wins.</strong> One matching Deny in any policy ends the evaluation.</li>
+          <li><strong>Organization guardrails must allow.</strong> RCPs on the resource's account and SCPs on the caller's account never grant, and a missing Allow there is a deny.</li>
+          <li><strong>Same account: union.</strong> An Allow in the identity-based <em>or</em> the resource-based policy is enough. Exceptions: a role's trust policy and a KMS key policy must allow the principal themselves.</li>
+          <li><strong>Boundary and session policy: intersection.</strong> When present, each must also allow. Neither grants.</li>
+          <li><strong>Cross-account: both sides.</strong> The caller's identity-based policy <em>and</em> the resource-based policy (or a role assumed in the target account) must allow.</li>
+        </ol>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="policy-types">Six policy types</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Type</th><th>Attached to</th><th>Grants?</th><th>Use for</th></tr></thead>
+          <tbody>
+            <tr><th>Identity-based</th><td>User, group, role</td><td class="cs-yes">Yes</td><td>What an identity may do</td></tr>
+            <tr><th>Resource-based</th><td>Bucket, queue, key, role (trust policy)</td><td class="cs-yes">Yes</td><td>Who may use a resource</td></tr>
+            <tr><th>Permissions boundary</th><td>One user or role</td><td class="cs-no">No</td><td>Cap what delegated admins hand out</td></tr>
+            <tr><th>Session policy</th><td>One STS session</td><td class="cs-no">No</td><td>Narrow a single session</td></tr>
+            <tr><th>SCP</th><td>Org root, OU, account</td><td class="cs-no">No</td><td>Cap member-account principals</td></tr>
+            <tr><th>RCP <span class="chip new">Newer</span></th><td>Org root, OU, account</td><td class="cs-no">No</td><td>Cap access to member-account resources</td></tr>
+          </tbody>
+        </table></div>
+        <p class="cs-note">The six in the IAM evaluation flow. AWS also documents access control lists, VPC endpoint policies and RAM shares.</p>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="roles-sts">Roles and STS</h2>
+        <ul>
+          <li>Role = <strong>trust policy</strong> (who may assume it) + <strong>permissions policy</strong> (what the session can do). No long-term credentials.</li>
+          <li>STS returns an access key, a secret key and a session token. They expire.</li>
+          <li>Assuming a role <strong>swaps</strong> your permissions for the role's. You do not keep both.</li>
+          <li>EC2: role through an <strong>instance profile</strong> (one role per profile). Lambda: <strong>execution role</strong>.</li>
+          <li>Handing a role to a service needs <code>iam:PassRole</code>, and the role must trust that service.</li>
+          <li>Third party: require <code>sts:ExternalId</code> in the trust policy (confused deputy).</li>
+          <li><code>AssumeRoleWithSAML</code> for SAML 2.0, <code>AssumeRoleWithWebIdentity</code> for OIDC. <code>GetSessionToken</code> adds MFA to an IAM user's API calls.</li>
+          <li>Session tags arrive as <code>aws:PrincipalTag</code>. The trust policy must allow <code>sts:TagSession</code>. Not possible through console Switch Role.</li>
+          <li><strong>Service role:</strong> you create and edit it. <strong>Service-linked role:</strong> owned by the service, view only, not limited by SCPs.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="cross-account">Cross-account in three lines</h2>
+        <ol>
+          <li><strong>Role in the target account.</strong> Its trust policy names you, and your identity policy allows <code>sts:AssumeRole</code>. Works for every service. You give up your own permissions while in the role.</li>
+          <li><strong>Resource-based policy.</strong> It names you, and your identity policy also allows the action. Only for services that have resource policies (S3, SQS, SNS, KMS, Lambda). You keep your own permissions.</li>
+          <li><strong>Whole organization.</strong> Use <code>aws:PrincipalOrgID</code> instead of listing accounts. Use AWS RAM for shareable types such as subnets and transit gateways.</li>
+        </ol>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="organizations">Organizations, SCPs, Control Tower</h2>
+        <ul>
+          <li>One management account, one root, OUs, member accounts. SCPs need "all features", not only consolidated billing.</li>
+          <li>SCPs <strong>never grant</strong>. They cap the users, roles and <strong>root user</strong> of member accounts.</li>
+          <li>SCPs do <strong>not</strong> touch the management account, service-linked roles, or principals from outside the organization.</li>
+          <li>An Allow must exist at <strong>every level</strong> from root to account (<code>FullAWSAccess</code> is attached by default). A Deny at any level wins.</li>
+          <li>Usual style: keep <code>FullAWSAccess</code> and add Deny statements.</li>
+          <li>Region lock: SCP Deny on <code>aws:RequestedRegion</code>, exempting global services such as IAM.</li>
+          <li>Accounts created by Organizations get <code>OrganizationAccountAccessRole</code>, an admin role the management account can assume.</li>
+          <li><strong>Control Tower</strong> = Organizations + landing zone + Account Factory (new accounts with a baseline) + controls: preventive (SCP), detective (AWS Config rule), proactive (CloudFormation hook).</li>
+          <li><strong>RAM</strong> shares resources that already exist (subnets, transit gateways, Route 53 Resolver rules); it cannot create accounts. Cue: <strong>create</strong> = Control Tower, <strong>share</strong> = RAM, <strong>group, bill, limit</strong> = Organizations.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card cs-new">
+        <h2 id="rcp">RCPs in two lines (newer)</h2>
+        <ol>
+          <li>An RCP caps what <strong>anyone</strong>, inside or outside the organization, can do to <strong>resources</strong> in member accounts. It never grants, and it skips the management account and service-linked roles.</li>
+          <li>Supported services only: launched in November 2024 with S3, STS, KMS, SQS and Secrets Manager, and the list has grown. SCP = your principals. RCP = your resources.</li>
+        </ol>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="sign-in">Sign-in, federation, directories</h2>
+        <ul>
+          <li><strong>Workforce, many accounts: IAM Identity Center.</strong> One identity source: its own directory, AD (AWS Managed Microsoft AD or AD Connector), or an external IdP such as Okta or Entra ID (SAML 2.0, SCIM provisioning). Permission sets become IAM roles in each account.</li>
+          <li><strong>Application customers: Amazon Cognito.</strong> User pool = sign-up, sign-in, tokens. Identity pool = temporary AWS credentials, guests included. Never an Identity Center source: it serves your app's users, not employees.</li>
+          <li><strong>Workloads outside AWS: IAM Roles Anywhere.</strong> An X.509 certificate buys a temporary role session.</li>
+          <li><strong>AWS Managed Microsoft AD:</strong> a real AD in AWS. Trusts, MFA, RDS for SQL Server.</li>
+          <li><strong>AD Connector:</strong> a proxy to on-premises AD. Stores nothing in the cloud. Needs VPN or Direct Connect.</li>
+          <li><strong>Simple AD:</strong> Samba 4, basic features, no trusts, no MFA. Closed to new customers.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="condition-keys">Condition keys worth recognising</h2>
+        <dl class="cs-kv">
+          <dt>aws:PrincipalOrgID</dt><dd>Caller is in my organization</dd>
+          <dt>aws:PrincipalArn</dt><dd>ARN of the calling principal</dd>
+          <dt>aws:PrincipalTag/key</dt><dd>Tag on the calling principal</dd>
+          <dt>aws:ResourceTag/key</dt><dd>Tag on the target resource</dd>
+          <dt>aws:RequestTag/key</dt><dd>Tag sent in the request</dd>
+          <dt>aws:SourceIp</dt><dd>Caller's IP address range</dd>
+          <dt>aws:SourceVpce</dt><dd>Came through this VPC endpoint</dd>
+          <dt>aws:SecureTransport</dt><dd>Request was sent over TLS</dd>
+          <dt>aws:MultiFactorAuthPresent</dt><dd>Session used MFA</dd>
+          <dt>aws:RequestedRegion</dt><dd>Region the call targets</dd>
+          <dt>aws:SourceArn</dt><dd>Resource a service acts for</dd>
+          <dt>aws:SourceAccount</dt><dd>Account a service acts for</dd>
+          <dt>sts:ExternalId</dt><dd>ID a third party sends</dd>
+          <dt>iam:PermissionsBoundary</dt><dd>Boundary on a new identity</dd>
+        </dl>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="numbers">Numbers worth knowing</h2>
+        <dl class="cs-kv cs-num">
+          <dt>1 hour</dt><dd>Default role session. Minimum 15 minutes</dd>
+          <dt>12 hours</dt><dd>Highest maximum a role's sessions can be set to</dd>
+          <dt>1 hour</dt><dd>Hard cap when one role assumes another</dd>
+          <dt>12 / 36 hours</dt><dd><code>GetSessionToken</code> default / maximum (root user: 1 hour)</dd>
+          <dt>1 to 12 hours</dt><dd>Identity Center permission set session, default 1</dd>
+          <dt>10,240</dt><dd>Characters per SCP. 10 SCPs per root, OU or account</dd>
+          <dt>5,120</dt><dd>Characters per RCP. 5 RCPs per root, OU or account</dd>
+          <dt>5 levels</dt><dd>OU nesting under the root</dd>
+          <dt>6,144</dt><dd>Characters per managed policy. 5 versions kept</dd>
+          <dt>10 / 20 / 10</dt><dd>Managed policies per user / role / group</dd>
+          <dt>10 · 2 · 8</dt><dd>Groups, access keys, MFA devices per user</dd>
+          <dt>5,000 / 1,000</dt><dd>IAM users / roles per account</dd>
+          <dt>50</dt><dd>Session tags per session</dd>
+          <dt>4 hours</dt><dd>Minimum gap between credential reports</dd>
+        </dl>
+        <p class="cs-note">Quotas are defaults, and some can be raised. Know the session numbers cold. Exam: 65 questions (50 scored), 130 minutes, pass at 720 of 1,000.</p>
+      </article>
+
+      <article class="cs-card cs-new">
+        <h2 id="newer">Newer features</h2>
+        <ul>
+          <li><strong>IAM Roles Anywhere:</strong> a server outside AWS presents an X.509 certificate from your certificate authority (the trust anchor) and receives temporary role credentials.</li>
+          <li><strong>Centralized root access:</strong> remove root credentials from member accounts and run short privileged root tasks centrally (<code>sts:AssumeRoot</code>, 15 minutes at most). New member accounts start with no root credentials.</li>
+          <li><strong>Access Analyzer unused access findings:</strong> unused roles, access keys, passwords and permissions. Billed per role and user analysed.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card cs-trap">
+        <h2 id="traps">Ten traps</h2>
+        <ol>
+          <li>An SCP never grants. It only filters.</li>
+          <li>SCPs never restrict the management account, at any level.</li>
+          <li>Access keys on an instance are wrong. Use an instance profile.</li>
+          <li>A permissions boundary is a ceiling, not a grant.</li>
+          <li>A group cannot be a Principal.</li>
+          <li>Cross-account needs an Allow on both sides.</li>
+          <li>No Allow overrides an explicit Deny, not even administrator access.</li>
+          <li>A member account's root user is bound by SCPs.</li>
+          <li>Role chaining caps the session at 1 hour.</li>
+          <li>IAM is global. There is no Region to choose.</li>
+        </ol>
+      </article>
+
+    </div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  "use strict";
+  /* Print in the light theme whatever the screen theme is, then restore it.
+     Covers both the button and the browser's own Print command. */
+  var root = document.documentElement;
+  var saved = null;
+  var switched = false;
+
+  function toLight() {
+    if (switched) return;
+    saved = root.getAttribute("data-theme");
+    root.setAttribute("data-theme", "light");
+    switched = true;
+  }
+  function restore() {
+    if (!switched) return;
+    if (saved === null) root.removeAttribute("data-theme");
+    else root.setAttribute("data-theme", saved);
+    switched = false;
+  }
+
+  window.addEventListener("beforeprint", toLight);
+  window.addEventListener("afterprint", restore);
+
+  var btn = document.getElementById("cs-print");
+  if (btn) {
+    btn.addEventListener("click", function () {
+      window.print();
+    });
+  }
+})();
+</script>
+</body>
+</html>

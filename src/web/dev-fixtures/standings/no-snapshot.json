@@ -1,0 +1,6 @@
+{
+  "state": "no-snapshot",
+  "as_of": null,
+  "message": "No standings snapshot yet. Run: python tools/lab07.py sync",
+  "standings": []
+}

@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Master cheat sheet · Module 13 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the master cheat sheet. Prefix: cs- */
+  .cs-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 12px; }
+  .cs-tools p { margin: 0; font-size: 13px; color: var(--muted); }
+  .cs-grid { column-count: 2; column-gap: 14px; }
+  .cs-card {
+    display: inline-block; width: 100%; margin: 0 0 14px; padding: 12px 14px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    font-size: 13.5px; line-height: 1.45;
+    break-inside: avoid; page-break-inside: avoid; -webkit-column-break-inside: avoid;
+  }
+  .cs-card h2 { margin: 0 0 8px; padding: 0; font-size: 12.5px; line-height: 1.3; letter-spacing: .07em; text-transform: uppercase; color: var(--accent-text); }
+  .cs-card ol { margin: 0; padding-left: 18px; }
+  .cs-card li { margin: 3px 0; }
+  .cs-card.cs-exam { border-left: 4px solid var(--accent); }
+  .cs-card p { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+  .cs-card .table-wrap { margin: 0; }
+  .cs-card table { font-size: 12.5px; }
+  .cs-card th, .cs-card td { padding: 4px 6px; }
+  @media (max-width: 720px) { .cs-grid { column-count: 1; } }
+  @media print {
+    @page { margin: 7mm; }
+    .cs-noprint { display: none !important; }
+    .page-head .lede, .page-head .chips { display: none; }
+    .page-head .eyebrow { font-size: 6.5pt; margin: 0; }
+    h1 { font-size: 13pt; margin: 0 0 3pt; }
+    .cs-grid { column-count: 3; column-gap: 6pt; }
+    .cs-card { font-size: 6.4pt; line-height: 1.24; margin: 0 0 4pt; padding: 4pt 6pt; border-radius: 3pt; }
+    .cs-card h2 { font-size: 6.3pt; margin: 0 0 2pt; }
+    .cs-card ol { padding-left: 10pt; }
+    .cs-card li { margin: .6pt 0; }
+    .cs-card p { font-size: 5.9pt; margin: 2pt 0 0; }
+    .cs-card .table-wrap { overflow: visible; }
+    .cs-card table { font-size: 6.1pt; }
+    .cs-card th, .cs-card td { padding: 1.5pt 3pt; }
+  }
+</style>
+</head>
+<body data-root="../../" data-module="m13" data-page="cheatsheet">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 13 · Cheat sheet</p>
+    <h1>The whole course on one sheet</h1>
+    <p class="lede">One card per module with the eight facts most worth rereading on the last evening, plus two exam-technique cards. Each line is a decision, not a definition; if one surprises you, go back to that module's decision guide.</p>
+    <ul class="chips"><li class="chip">About 5 min</li><li class="chip">Reference</li><li class="chip accent">All domains</li><li class="chip">15 cards</li></ul>
+  </div>
+
+  <section class="wide">
+    <div class="cs-tools cs-noprint">
+      <button class="btn small" type="button" id="cs-print">Print this page</button>
+      <p>Laid out to print on one sheet: three columns, light theme.</p>
+    </div>
+
+    <div class="cs-grid">
+      <article class="cs-card cs-exam">
+        <h2 id="c-exam">The exam (m00, m13)</h2>
+        <ol>
+          <li>SAA-C03: 65 questions (50 scored), 130 minutes, pass at 720 of 1000.</li>
+          <li>Domains: Secure 30%, Resilient 26%, High-performing 24%, Cost-optimized 20%.</li>
+          <li>Two minutes a question; flag and move on, then make a second pass.</li>
+          <li>Unscored questions look like any other; answer every one, there is no penalty for guessing.</li>
+          <li>Least operational overhead: the managed service.</li>
+          <li>Most cost-effective: the cheapest option that still meets every constraint.</li>
+          <li>Highly available: Multi-AZ. Fault tolerant: no loss of capacity.</li>
+          <li>Most secure: temporary credentials, least privilege, guardrails outside the account.</li>
+        </ol>
+      </article>
+
+      <article class="cs-card cs-exam">
+        <h2 id="c-reading">Reading the question</h2>
+        <ol>
+          <li>Multiple response: select exactly the number asked.</li>
+          <li>Judge each option alone as true or false; each pick should cover a different requirement.</li>
+          <li>NOT and EXCEPT flip the task: find the wrong statement.</li>
+          <li>Cheapest or least overhead: the smallest purpose-built managed service beats a powerful general one; unused power is still cost and work.</li>
+          <li>HA means several AZs in one Region; multi-Region only when a Region outage or global users are named, as it multiplies cost.</li>
+        </ol>
+      </article>
+
+      <article class="cs-card cs-exam">
+        <h2 id="c-lookalikes">Look-alike pairs</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Pair</th><th>Difference</th></tr></thead>
+          <tbody>
+            <tr><th>RAM · Control Tower · Organizations</th><td>share resources · create accounts with baselines · group and limit (SCPs)</td></tr>
+            <tr><th>Cognito · IAM Identity Center</th><td>your app's customers · your employees</td></tr>
+            <tr><th>WAF · Network Firewall · Shield</th><td>HTTP at ALB, CloudFront, API Gateway · any traffic routed through it · DDoS</td></tr>
+            <tr><th>FSx for Windows · FSx for ONTAP · EFS</th><td>SMB with AD · NFS, SMB and block (iSCSI) together · Linux NFS</td></tr>
+            <tr><th>ALB · NLB · Global Accelerator</th><td>no static IP · Elastic IP per AZ · two anycast IPs</td></tr>
+            <tr><th>Bucket policy · VPC endpoint policy</th><td>who gets into the bucket · where the VPC can go</td></tr>
+            <tr><th>Security Hub · Artifact</th><td>findings on your resources · AWS's own audit reports</td></tr>
+            <tr><th>Budgets · Cost Explorer</th><td>alert · analyze and forecast</td></tr>
+            <tr><th>Enhanced Monitoring · CloudWatch agent</th><td>RDS OS metrics · EC2 memory and disk</td></tr>
+            <tr><th>Wildcard cert · SNI</th><td>one domain's subdomains · many domains' certs on one listener</td></tr>
+            <tr><th>AWS Backup · DLM</th><td>many services · EBS snapshots and AMIs only</td></tr>
+            <tr><th>Glue · EMR</th><td>serverless ETL · Spark or Hadoop control</td></tr>
+            <tr><th>Secrets Manager · Parameter Store</th><td>rotation · cheap encrypted config</td></tr>
+            <tr><th>DX · Site-to-Site VPN · offline transfer</th><td>steady link, weeks to set up · quick, or DX backup · one-time bulk</td></tr>
+            <tr><th>Security group · NACL</th><td>stateful · stateless, ordered rules, open ephemeral ports for replies</td></tr>
+            <tr><th>S3 lifecycle · write to cold class</th><td>data that cools over time · data cold from day one</td></tr>
+          </tbody>
+        </table></div>
+        <p>DX Direct Connect · RAM Resource Access Manager · AD Active Directory · DLM Data Lifecycle Manager · SNI Server Name Indication. EC2 reports no memory or disk metrics without the agent.</p>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="c-iam">IAM and multi-account (m01)</h2>
+        <ol>
+          <li>An explicit Deny anywhere wins; no Allow is an implicit deny.</li>
+          <li>Cross-account access needs both sides: identity policy and resource policy or role trust.</li>
+          <li>SCPs never grant; they cap member accounts, including their root user, not the management account.</li>
+          <li>Software gets a role (instance profile, execution role), never access keys.</li>
+          <li>Third-party access: a role with an external ID in the trust policy.</li>
+          <li>Workforce sign-in to many accounts: IAM Identity Center with permission sets.</li>
+          <li>Permissions boundaries cap what a delegated admin can grant.</li>
+          <li>Many accounts with guardrails out of the box: Control Tower.</li>
+        </ol>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="c-vpc">VPC networking (m02)</h2>
+        <ol>
+          <li>Subnets live in one AZ; "public" only means a route to an internet gateway.</li>
+          <li>Security groups: stateful, allow only. NACLs: stateless, ordered, allow and deny.</li>
+          <li>NAT gateway is per AZ; one per AZ for resilience, one shared to save money.</li>
+          <li>Gateway endpoints (S3, DynamoDB) are free; interface endpoints cost per hour and GB.</li>
+          <li>Peering is non-transitive; many VPCs need Transit Gateway.</li>
+          <li>Direct Connect is private but not encrypted by default; run a VPN over it if needed.</li>
+          <li>Prefer Session Manager to a bastion host: no inbound port, no keys.</li>
+          <li>IPv6 outbound only: egress-only internet gateway.</li>
+        </ol>
+        <p class="cs-noprint">Review with pictures: <a href="../02-vpc/scenarios.html">networking in pictures: building blocks</a>.</p>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="c-ec2">EC2, ELB, Auto Scaling (m03)</h2>
+        <ol>
+          <li>ALB: layer 7, paths and hosts, Lambda targets. NLB: layer 4, static IPs, TCP and UDP.</li>
+          <li>Spot: cheapest, two-minute interruption notice; only for interruptible work.</li>
+          <li>Compute Savings Plans follow you across families, Regions, Fargate and Lambda.</li>
+          <li>Placement: cluster for low latency, spread for separate hardware, partition for big data.</li>
+          <li>gp3 sets IOPS independent of size; io2 for the highest IOPS and durability.</li>
+          <li>Instance store is fast and lost on stop or termination.</li>
+          <li>Use ELB health checks in the ASG so app failures replace instances.</li>
+          <li>Target tracking is the default scaling policy; scheduled for known peaks.</li>
+        </ol>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="c-compute">Containers and Lambda (m04)</h2>
+        <ol>
+          <li>Lambda: up to 15 minutes, up to 10 GB memory.</li>
+          <li>Provisioned concurrency removes cold starts; reserved concurrency caps and guarantees.</li>
+          <li>Fargate: containers without managing servers.</li>
+          <li>"Kubernetes" in the question means EKS.</li>
+          <li>Task role: what the app calls. Task execution role: pulling images and writing logs.</li>
+          <li>Batch for queued jobs that run longer than Lambda allows.</li>
+          <li>Asynchronous Lambda retries; send failures to a destination or DLQ.</li>
+          <li>Lambda in a VPC needs a NAT gateway or endpoints to reach AWS services.</li>
+        </ol>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="c-events">Events and APIs (m05)</h2>
+        <ol>
+          <li>SQS buffers; SNS fans out; EventBridge routes by pattern; Kinesis replays in order.</li>
+          <li>Standard SQS: at least once, best-effort order. FIFO: exactly-once processing, ordered.</li>
+          <li>Set the visibility timeout longer than processing time to avoid duplicates.</li>
+          <li>Poison messages go to a dead-letter queue after the maximum receives.</li>
+          <li>Long polling cuts empty receives and cost.</li>
+          <li>Step Functions Standard for long workflows; Express for high-volume, short ones.</li>
+          <li>API Gateway throttles and caches; authorizers: IAM, Cognito, Lambda.</li>
+          <li>Cognito user pool signs users in; identity pool trades that for AWS credentials.</li>
+        </ol>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="c-storage">Storage (m06)</h2>
+        <ol>
+          <li>S3 is strongly consistent for reads after writes.</li>
+          <li>Glacier Instant: milliseconds. Flexible: minutes to hours. Deep Archive: hours, cheapest.</li>
+          <li>Unknown access pattern: Intelligent-Tiering.</li>
+          <li>One Zone-IA only for data you can recreate.</li>
+          <li>Replication needs versioning on both buckets; existing objects need Batch Replication.</li>
+          <li>Object Lock compliance mode: nobody can delete, not even root. Governance: special permission can.</li>
+          <li>EFS for shared Linux; FSx for Windows for SMB and AD; FSx for Lustre for HPC.</li>
+          <li>Presigned URLs give time-limited access to private objects.</li>
+        </ol>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="c-db">Databases (m07)</h2>
+        <ol>
+          <li>Multi-AZ for failover; read replicas for read scaling.</li>
+          <li>Aurora keeps six copies across three AZs; replicas are failover targets.</li>
+          <li>Aurora Global Database for cross-Region reads and fast Regional recovery.</li>
+          <li>RDS Proxy pools connections, especially from Lambda.</li>
+          <li>DynamoDB: on-demand for unknown traffic, provisioned with auto scaling for steady.</li>
+          <li>GSI can be added any time; LSI only at table creation.</li>
+          <li>DAX for DynamoDB microsecond reads; ElastiCache for everything else.</li>
+          <li>Encrypt an unencrypted RDS database by restoring an encrypted snapshot copy.</li>
+        </ol>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="c-edge">DNS and edge (m08)</h2>
+        <ol>
+          <li>Alias works at the zone apex and has no query charge; CNAME cannot be at the apex.</li>
+          <li>Latency routing: fastest Region. Geolocation: by user location. Geoproximity: with bias.</li>
+          <li>Failover routing needs a health check on the primary.</li>
+          <li>CloudFront certificates must be in ACM in us-east-1.</li>
+          <li>Origin access control keeps the S3 bucket private behind CloudFront.</li>
+          <li>Signed URL for one file; signed cookies for many.</li>
+          <li>Global Accelerator: two static anycast IPs, TCP and UDP, fast failover.</li>
+          <li>CloudFront Functions for light header work; Lambda@Edge for heavier logic.</li>
+        </ol>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="c-protect">Data protection and detection (m09)</h2>
+        <ol>
+          <li>Customer managed KMS keys: your key policy, cross-account use, audit in CloudTrail.</li>
+          <li>CloudHSM only when dedicated, single-tenant hardware is required.</li>
+          <li>Secrets Manager rotates secrets; Parameter Store is cheaper and does not rotate natively.</li>
+          <li>WAF: layer 7 rules and rate limits. Shield Advanced: DDoS response and cost protection.</li>
+          <li>GuardDuty: threats. Inspector: vulnerabilities. Macie: sensitive data in S3.</li>
+          <li>CloudTrail: who did what. Config: what it looked like and whether it complies.</li>
+          <li>Security Hub aggregates findings; Detective investigates them.</li>
+          <li>Organization trail logs every account to one bucket.</li>
+        </ol>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="c-resilience">Resilience and DR (m10)</h2>
+        <ol>
+          <li>RPO: how much data you can lose. RTO: how long you can be down.</li>
+          <li>Backup and restore, pilot light, warm standby, multi-site: each faster and dearer.</li>
+          <li>Pilot light: data live, servers off. Warm standby: small full stack running.</li>
+          <li>Multi-AZ does not survive a Regional outage.</li>
+          <li>AWS Backup centralises plans, with cross-Region and cross-account copies.</li>
+          <li>Elastic Disaster Recovery replicates servers continuously for fast recovery.</li>
+          <li>Check service quotas in the standby Region before you need them.</li>
+          <li>Infrastructure as code rebuilds a Region repeatably.</li>
+        </ol>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="c-analytics">Analytics and ingestion (m11)</h2>
+        <ol>
+          <li>Data Streams: real time, your consumers, replay. Firehose: managed delivery, no replay.</li>
+          <li>Existing Kafka: MSK.</li>
+          <li>Athena is serverless SQL on S3, paid per data scanned.</li>
+          <li>Parquet, compression and partitions cut Athena cost.</li>
+          <li>Glue: Data Catalog, crawlers, serverless ETL.</li>
+          <li>Redshift for warehouse analytics; Spectrum queries S3 from Redshift.</li>
+          <li>EMR when you need Spark or Hadoop and control over the cluster.</li>
+          <li>Lake Formation grants fine-grained access across the data lake.</li>
+        </ol>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="c-cost">Cost and migration (m12)</h2>
+        <ol>
+          <li>Inbound data is free; cross-AZ and cross-Region transfer cost money.</li>
+          <li>Gateway endpoints remove NAT processing charges for S3 and DynamoDB.</li>
+          <li>Compute Optimizer right-sizes; Trusted Advisor checks broadly.</li>
+          <li>Budgets alerts and acts on thresholds; Cost Anomaly Detection finds the unexpected.</li>
+          <li>Cost allocation tags must be activated before they appear in reports.</li>
+          <li>Consolidated billing shares volume discounts and Savings Plans across accounts.</li>
+          <li>Servers: Application Migration Service. Databases: DMS, with schema conversion for engine changes.</li>
+          <li>Large offline transfers: Snow Family on the 2022 exam (today Snowball Edge is closed to new customers and Snowcone is retired). Online: DataSync. SFTP endpoints: Transfer Family.</li>
+        </ol>
+      </article>
+    </div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  var b = document.getElementById("cs-print");
+  if (b) { b.addEventListener("click", function () { window.print(); }); }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+[
+  {
+    "Sid": "ManagementAccountDecryptsThroughS3",
+    "Effect": "Allow",
+    "Principal": { "AWS": "arn:aws:iam::__MANAGEMENT_ACCOUNT__:root" },
+    "Action": "kms:Decrypt",
+    "Resource": "*",
+    "Condition": {
+      "StringEquals": { "kms:ViaService": "s3.__REGION__.amazonaws.com" }
+    }
+  }
+]

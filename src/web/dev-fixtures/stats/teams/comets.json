@@ -1,0 +1,262 @@
+{
+ "team": "comets",
+ "name": "Comets",
+ "arena": "Starfield Pavilion",
+ "season": "2026-27",
+ "stats": {
+  "games": 12,
+  "wins": 6,
+  "losses": 6,
+  "points_for": 1266,
+  "points_against": 1295,
+  "ppg": 105.5,
+  "opp_ppg": 107.9,
+  "fg_pct": 0.451,
+  "fg3_pct": 0.364,
+  "ft_pct": 0.737,
+  "rpg": 45.8,
+  "tpg": 12.4,
+  "zones": {
+   "restricted_area": {
+    "attempts": 272,
+    "made": 161
+   },
+   "paint": {
+    "attempts": 160,
+    "made": 73
+   },
+   "midrange": {
+    "attempts": 137,
+    "made": 63
+   },
+   "corner_three": {
+    "attempts": 91,
+    "made": 40
+   },
+   "above_break_three": {
+    "attempts": 370,
+    "made": 128
+   },
+   "free_throw": {
+    "attempts": 228,
+    "made": 168
+   }
+  },
+  "top_scorers": [
+   {
+    "id": "com-01",
+    "name": "Rafferty Nkemelu",
+    "ppg": 20.5
+   },
+   {
+    "id": "com-13",
+    "name": "Odell Fenwright",
+    "ppg": 19.3
+   },
+   {
+    "id": "com-07",
+    "name": "Bastian Quarles",
+    "ppg": 14.2
+   }
+  ]
+ },
+ "games": [
+  {
+   "game_id": "g002",
+   "date": "2026-11-03",
+   "tipoff": "2026-11-03T21:30:00Z",
+   "home": "comets",
+   "away": "tide",
+   "home_score": 94,
+   "away_score": 106,
+   "winner": "tide",
+   "periods": 4,
+   "events": 368
+  },
+  {
+   "game_id": "g004",
+   "date": "2026-11-06",
+   "tipoff": "2026-11-06T21:30:00Z",
+   "home": "pioneers",
+   "away": "comets",
+   "home_score": 93,
+   "away_score": 104,
+   "winner": "comets",
+   "periods": 4,
+   "events": 400
+  },
+  {
+   "game_id": "g005",
+   "date": "2026-11-09",
+   "tipoff": "2026-11-09T19:00:00Z",
+   "home": "falcons",
+   "away": "comets",
+   "home_score": 117,
+   "away_score": 102,
+   "winner": "falcons",
+   "periods": 4,
+   "events": 344
+  },
+  {
+   "game_id": "g008",
+   "date": "2026-11-12",
+   "tipoff": "2026-11-12T21:30:00Z",
+   "home": "tide",
+   "away": "comets",
+   "home_score": 134,
+   "away_score": 96,
+   "winner": "tide",
+   "periods": 4,
+   "events": 391
+  },
+  {
+   "game_id": "g010",
+   "date": "2026-11-15",
+   "tipoff": "2026-11-15T21:30:00Z",
+   "home": "comets",
+   "away": "pioneers",
+   "home_score": 85,
+   "away_score": 124,
+   "winner": "pioneers",
+   "periods": 4,
+   "events": 364
+  },
+  {
+   "game_id": "g011",
+   "date": "2026-11-18",
+   "tipoff": "2026-11-18T19:00:00Z",
+   "home": "comets",
+   "away": "falcons",
+   "home_score": 120,
+   "away_score": 100,
+   "winner": "comets",
+   "periods": 4,
+   "events": 389
+  },
+  {
+   "game_id": "g014",
+   "date": "2026-11-21",
+   "tipoff": "2026-11-21T21:30:00Z",
+   "home": "tide",
+   "away": "comets",
+   "home_score": 114,
+   "away_score": 97,
+   "winner": "tide",
+   "periods": 4,
+   "events": 386
+  },
+  {
+   "game_id": "g016",
+   "date": "2026-11-24",
+   "tipoff": "2026-11-24T21:30:00Z",
+   "home": "comets",
+   "away": "pioneers",
+   "home_score": 111,
+   "away_score": 110,
+   "winner": "comets",
+   "periods": 4,
+   "events": 361
+  },
+  {
+   "game_id": "g017",
+   "date": "2026-11-27",
+   "tipoff": "2026-11-27T19:00:00Z",
+   "home": "comets",
+   "away": "falcons",
+   "home_score": 116,
+   "away_score": 86,
+   "winner": "comets",
+   "periods": 4,
+   "events": 371
+  },
+  {
+   "game_id": "g020",
+   "date": "2026-11-30",
+   "tipoff": "2026-11-30T21:30:00Z",
+   "home": "comets",
+   "away": "tide",
+   "home_score": 122,
+   "away_score": 111,
+   "winner": "comets",
+   "periods": 4,
+   "events": 381
+  },
+  {
+   "game_id": "g022",
+   "date": "2026-12-03",
+   "tipoff": "2026-12-03T21:30:00Z",
+   "home": "pioneers",
+   "away": "comets",
+   "home_score": 86,
+   "away_score": 106,
+   "winner": "comets",
+   "periods": 4,
+   "events": 376
+  },
+  {
+   "game_id": "g023",
+   "date": "2026-12-06",
+   "tipoff": "2026-12-06T19:00:00Z",
+   "home": "falcons",
+   "away": "comets",
+   "home_score": 114,
+   "away_score": 113,
+   "winner": "falcons",
+   "periods": 4,
+   "events": 383
+  }
+ ],
+ "roster": [
+  {
+   "id": "com-01",
+   "name": "Rafferty Nkemelu",
+   "number": 1,
+   "position": "G"
+  },
+  {
+   "id": "com-07",
+   "name": "Bastian Quarles",
+   "number": 7,
+   "position": "G"
+  },
+  {
+   "id": "com-13",
+   "name": "Odell Fenwright",
+   "number": 13,
+   "position": "F"
+  },
+  {
+   "id": "com-22",
+   "name": "Leopold Sarkisian-Park",
+   "number": 22,
+   "position": "F"
+  },
+  {
+   "id": "com-40",
+   "name": "Casimir Ndiaye-Holm",
+   "number": 40,
+   "position": "C"
+  },
+  {
+   "id": "com-09",
+   "name": "Ezra Valcourt",
+   "number": 9,
+   "position": "G"
+  },
+  {
+   "id": "com-24",
+   "name": "Niko Halvorsen-Ruiz",
+   "number": 24,
+   "position": "F"
+  },
+  {
+   "id": "com-52",
+   "name": "Thaddeus Okafor-Lane",
+   "number": 52,
+   "position": "C"
+  }
+ ],
+ "work_ms": 0,
+ "elapsed_ms": 0.0,
+ "served_by": "169.254.12.34"
+}

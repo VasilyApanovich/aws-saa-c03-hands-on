@@ -1,0 +1,39 @@
+# Node / CDK
+node_modules
+cdk.out/
+*.js.map
+
+# Python
+.venv
+__pycache__/
+*.pyc
+
+# Local lab settings (account IDs, generated external ID)
+infra/lab.config.json
+
+# macOS
+.DS_Store
+
+# Lab 7: the probe's vendored driver is build output (pip install --target); keep only the folder
+src/lab07/db_probe/vendor/*
+!src/lab07/db_probe/vendor/.gitkeep
+src/lab07/leaderboard/vendor/*
+!src/lab07/leaderboard/vendor/.gitkeep
+src/lab07/dax_bench/vendor/*
+!src/lab07/dax_bench/vendor/.gitkeep
+
+# CDK lookups cache account IDs and AZ names
+cdk.context.json
+
+# Secrets and local environment
+.env
+.env.*
+*.pem
+
+# Editors
+.idea/
+.vscode/
+
+# Claude Code local files
+.claude/settings.local.json
+.claude/worktrees/

@@ -1,0 +1,6 @@
+{
+  "$comment": "Lab 4: the stats service on Lambda. Shapes come from src/stats_api/app.py with PATH_PREFIX=/api.",
+  "/api/stats": "stats.json",
+  "/api/stats/{team}": "teams/{team}.json",
+  "/api/whoami": "whoami.json"
+}

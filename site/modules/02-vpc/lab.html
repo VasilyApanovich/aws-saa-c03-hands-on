@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab: the arena network · Module 2 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  .lab-map { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin: 18px 0; padding: 0; list-style: none; }
+  .lab-map li { margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14.5px; }
+  .lab-map b { display: block; }
+  .lab-map span { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body data-root="../../" data-module="m02" data-page="lab">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 2 · Lab</p>
+    <h1>The arena network</h1>
+    <p class="lede">Type a VPC by hand to see that "public" is only a route, then deploy the network every later lab lives in, give it a way out for a sitting, filter it two ways, and keep S3 traffic private with an endpoint policy you write.</p>
+    <ul class="chips">
+      <li class="chip">About 2 h 05 to 2 h 20, plus stretch</li>
+      <li class="chip accent">Exam tasks 1.2, 3.4, 4.4</li>
+      <li class="chip" data-steps-counter>0 steps done</li>
+    </ul>
+  </div>
+
+  <section class="wide">
+    <div class="callout checkpoint"><span class="label">Verified</span><p>This lab has been run end to end on a real account.</p></div>
+
+    <h2 id="what-you-build">What you build</h2>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 420" role="img" aria-labelledby="fig-l02-title"><title id="fig-l02-title">The arena VPC across two Availability Zones. Courtside-Network holds the VPC, four subnets, the internet gateway and the S3 and DynamoDB gateway endpoints. Session-Nat adds a NAT gateway in public subnet a and default routes for both private subnets. Session-Probes adds a public probe, a private probe, three Session Manager interface endpoints and a custom network ACL, all in AZ a.</title>
+        <defs>
+          <marker id="l02-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead"/></marker>
+          <marker id="l02-arrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead-accent"/></marker>
+        </defs>
+        <rect x="300" y="8" width="160" height="38" rx="8" class="d-box-accent"/>
+        <text x="380" y="32" text-anchor="middle" class="d-title">Internet gateway</text>
+        <rect x="16" y="58" width="728" height="300" rx="12" class="d-zone"/>
+        <text x="32" y="80" class="d-muted">Courtside-Network · arena VPC 10.0.0.0/16 · stays deployed</text>
+        <rect x="34" y="92" width="340" height="252" rx="10" class="d-zone"/>
+        <text x="48" y="112" class="d-muted">AZ a (us-west-2a)</text>
+        <rect x="390" y="92" width="336" height="252" rx="10" class="d-zone"/>
+        <text x="404" y="112" class="d-muted">AZ b (us-west-2b)</text>
+
+        <rect x="50" y="122" width="308" height="92" rx="8" class="d-box-accent"/>
+        <text x="64" y="142" class="d-title">Public subnet a · 10.0.0.0/24</text>
+        <text x="64" y="160" class="d-mono">0.0.0.0/0 → igw</text>
+        <rect x="64" y="170" width="132" height="36" rx="6" class="d-box-new"/>
+        <text x="130" y="186" text-anchor="middle" class="d-mono">NAT gateway</text>
+        <text x="130" y="200" text-anchor="middle" class="d-muted">Session-Nat</text>
+        <rect x="206" y="170" width="140" height="36" rx="6" class="d-box-new"/>
+        <text x="276" y="186" text-anchor="middle" class="d-mono">public probe :8080</text>
+        <text x="276" y="200" text-anchor="middle" class="d-muted">Session-Probes</text>
+
+        <rect x="50" y="226" width="308" height="106" rx="8" class="d-box-accent"/>
+        <text x="64" y="246" class="d-title">Private subnet a · 10.0.2.0/24</text>
+        <text x="64" y="264" class="d-mono">0.0.0.0/0 → nat (session only)</text>
+        <text x="64" y="280" class="d-mono">pl-s3, pl-dynamodb → vpce</text>
+        <rect x="64" y="288" width="120" height="36" rx="6" class="d-box-new"/>
+        <text x="124" y="304" text-anchor="middle" class="d-mono">private probe</text>
+        <text x="124" y="318" text-anchor="middle" class="d-muted">custom ACL</text>
+        <rect x="194" y="288" width="152" height="36" rx="6" class="d-box-new"/>
+        <text x="270" y="304" text-anchor="middle" class="d-mono">ssm endpoints ×3</text>
+        <text x="270" y="318" text-anchor="middle" class="d-muted">interface, hourly</text>
+
+        <rect x="406" y="122" width="304" height="92" rx="8" class="d-box-accent"/>
+        <text x="420" y="142" class="d-title">Public subnet b · 10.0.1.0/24</text>
+        <text x="420" y="160" class="d-mono">0.0.0.0/0 → igw</text>
+        <rect x="406" y="226" width="304" height="106" rx="8" class="d-box-accent"/>
+        <text x="420" y="246" class="d-title">Private subnet b · 10.0.3.0/24</text>
+        <text x="420" y="264" class="d-mono">0.0.0.0/0 → nat in AZ a (session)</text>
+        <text x="420" y="280" class="d-mono">pl-s3, pl-dynamodb → vpce</text>
+
+        <rect x="120" y="372" width="230" height="40" rx="8" class="d-box-accent"/>
+        <text x="235" y="397" text-anchor="middle" class="d-title">S3 + DynamoDB gateway endpoints</text>
+        <rect x="430" y="372" width="250" height="40" rx="8" class="d-box"/>
+        <text x="555" y="391" text-anchor="middle" class="d-title">Amazon S3 and DynamoDB</text>
+        <text x="555" y="405" text-anchor="middle" class="d-muted">your buckets, package repositories</text>
+        <path d="M380 46 V56" class="d-line-accent" marker-end="url(#l02-arrow-a)"/>
+        <path d="M124 324 V368" class="d-line" marker-end="url(#l02-arrow)"/>
+        <path d="M350 392 H426" class="d-line" marker-end="url(#l02-arrow)"/>
+        <path d="M184 300 C 196 250, 260 230, 270 208" class="d-line" marker-end="url(#l02-arrow)"/>
+      </svg>
+      <figcaption>The accent pieces are the platform you keep. The green pieces are switched on for a sitting and destroyed at its end. Notice the dependency points one way: session pieces attach to the platform, never the reverse.</figcaption>
+    </figure>
+
+    <ul class="lab-map">
+      <li><b>Part 0 · Start of the sitting</b><span>10 min · sign-in, cost allocation tags</span></li>
+      <li><b>Part 1 · A VPC by hand</b><span>20 min · CIDR, subnets, IGW, route tables</span></li>
+      <li><b>Part 2 · Courtside-Network</b><span>15 min · CDK, template, parameters</span></li>
+      <li><b>Part 3 · A way out for a sitting</b><span>25 min · NAT gateway, Session Manager</span></li>
+      <li><b>Part 4 · Two kinds of filter</b><span>20 min · security groups, network ACLs</span></li>
+      <li><b>Part 5 · Private S3</b><span>25 min · gateway and interface endpoints, endpoint policy</span></li>
+      <li><b>Part 6 · Stretch</b><span>30 min · flow logs, Reachability Analyzer, the missing route</span></li>
+      <li><b>Part 7 · Wrap up</b><span>10 min · switch off, prove clean</span></li>
+    </ul>
+
+    <div class="callout cost"><span class="label">Cost</span>
+      <p><strong>Platform, idle:</strong> <code>Courtside-Network</code> costs nothing while idle. A VPC, subnets, route tables, an internet gateway, gateway endpoints and standard Parameter Store parameters have no hourly charge; you pay only for data that actually moves.</p>
+      <p><strong>Session, per hour:</strong> roughly 10 cents an hour while both session stacks are on. The NAT gateway is most of it (an hourly charge, a per-GB charge, and its Elastic IP's public IPv4 charge); the three interface endpoints are about one cent each per hour in one AZ; the two <code>t4g.nano</code> instances and the public probe's IPv4 address are a few tenths of a cent each. The figures are us-east-1 list prices; check the pricing pages for us-west-2. You switch <code>Session-Nat</code> off in Part 5 and <code>Session-Probes</code> in the wrap-up.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="part-0">Part 0 · Start of the sitting</h2>
+    <p class="lab-part">Everything below runs from the repository root in zsh, with the virtual environment active. <code>sandbox</code> is the member account where every Courtside resource lives; <code>default</code> is the management account, used here once, for billing.</p>
+    <ol class="steps">
+      <li class="step" id="p0-s1">
+        <h3>Sign in and check the platform</h3>
+        <pre data-lang="bash"><code>cd ~/Developer/aws-learning
+source .venv/bin/activate
+aws login --profile default
+aws login --profile sandbox
+aws sts get-caller-identity --profile sandbox --query Account --output text
+python tools/courtside.py ready 02</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>&lt;sandbox-account-id&gt;
+Is the platform ready for lab 02?
+  ok    lab00  Courtside-Scores  …
+…
+Ready.</code></pre></div>
+        <p>If <code>ready</code> lists a missing stack, run the catch-up command it prints, then run <code>ready</code> again. Nothing in this lab reads from earlier labs' stacks, so a catch-up is quick.</p>
+      </li>
+      <li class="step" id="p0-s2">
+        <h3>Activate the cost allocation tags (management account)</h3>
+        <p>Every Courtside resource carries three tags: <code>project</code>, <code>lab</code> and <code>billing</code> (<code>always-on</code> or <code>session</code>). Billing ignores tags until you <em>activate</em> them as cost allocation tags, and it never applies them to costs from before activation. Lab 12 reads your bill by these tags, so switch them on now to collect weeks of data. Only the management account can do it, because in an organization the payer account owns billing.</p>
+        <pre data-lang="bash"><code>aws ce list-cost-allocation-tags --tag-keys project lab billing --type UserDefined \
+  --region us-east-1 --profile default \
+  --query 'CostAllocationTags[].[TagKey,Status]' --output text</code></pre>
+        <p>Three cases:</p>
+        <ul>
+          <li><strong>All three listed as <code>Inactive</code>:</strong> activate them.
+            <pre data-lang="bash"><code>aws ce update-cost-allocation-tags-status --region us-east-1 --profile default \
+  --cost-allocation-tags-status TagKey=project,Status=Active TagKey=lab,Status=Active TagKey=billing,Status=Active</code></pre>
+            <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>{
+    "Errors": []
+}</code></pre></div></li>
+          <li><strong>Already <code>Active</code>:</strong> nothing to do.</li>
+          <li><strong>Some or none listed:</strong> Billing lists a tag key only after a resource carrying it has existed for a while, up to 24 hours. Carry on with the lab. At the start of your next sitting, run <code>python tools/lab02.py catchup</code>, which activates whatever has appeared since and never fails.</li>
+        </ul>
+        <pre data-lang="bash"><code>python tools/lab02.py check tags</code></pre>
+        <div class="callout why"><span class="label">Why the delay</span><p>Activation is a setting on the billing pipeline, not on your resources. AWS documents up to 24 hours for a new key to appear and up to another 24 hours for activation to take effect. The tags were on your resources all along; activation only decides which of them become columns in the bill.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-1">Part 1 · A VPC by hand</h2>
+    <p class="lab-part">You build a small VPC with the CLI, one call per resource, and delete it again at the end of this part. Use <code>10.20.0.0/16</code>: it must not overlap the arena's <code>10.0.0.0/16</code>, because overlapping CIDRs could never be peered or routed to each other later. Each command saves the new id in a shell variable; if you open a new terminal, the recovery block in step 1 re-derives them all from their <code>Name</code> tags.</p>
+    <ol class="steps">
+      <li class="step" id="p1-s1">
+        <h3>Create the VPC and see what comes free</h3>
+        <pre data-lang="bash"><code>TAGS='{Key=project,Value=courtside},{Key=lab,Value=lab02},{Key=billing,Value=session}'
+HAND_VPC=$(aws ec2 create-vpc --cidr-block 10.20.0.0/16 \
+  --tag-specifications "ResourceType=vpc,Tags=[{Key=Name,Value=courtside-hand},$TAGS]" \
+  --query Vpc.VpcId --output text --profile sandbox)
+echo "vpc=$HAND_VPC"
+aws ec2 describe-route-tables --filters Name=vpc-id,Values="$HAND_VPC" --profile sandbox \
+  --query 'RouteTables[].{id:RouteTableId,main:Associations[0].Main,routes:Routes[].[DestinationCidrBlock,GatewayId]}'</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>vpc=vpc-&lt;id&gt;
+[
+    {
+        "id": "rtb-&lt;id&gt;",
+        "main": true,
+        "routes": [ [ "10.20.0.0/16", "local" ] ]
+    }
+]</code></pre></div>
+        <div class="callout why"><span class="label">Why</span><p>A VPC is born with a main route table holding one route, <code>local</code>, which lets every subnet reach every other. It also gets a default network ACL that allows everything and a default security group. <code>--tag-specifications</code> tags the resource in the same call that creates it, so nothing ever exists untagged, which is what cost allocation and tag-based cleanup rely on.</p></div>
+        <details class="reveal"><summary>Lost the variables in a new terminal? Re-derive them by tag</summary>
+          <div class="reveal-body"><pre data-lang="bash"><code>TAGS='{Key=project,Value=courtside},{Key=lab,Value=lab02},{Key=billing,Value=session}'
+HAND_VPC=$(aws ec2 describe-vpcs --filters Name=tag:Name,Values=courtside-hand \
+  --query 'Vpcs[0].VpcId' --output text --profile sandbox)
+HAND_PUBLIC=$(aws ec2 describe-subnets --filters Name=tag:Name,Values=courtside-hand-public \
+  --query 'Subnets[0].SubnetId' --output text --profile sandbox)
+HAND_PRIVATE=$(aws ec2 describe-subnets --filters Name=tag:Name,Values=courtside-hand-private \
+  --query 'Subnets[0].SubnetId' --output text --profile sandbox)
+HAND_IGW=$(aws ec2 describe-internet-gateways --filters Name=tag:Name,Values=courtside-hand-igw \
+  --query 'InternetGateways[0].InternetGatewayId' --output text --profile sandbox)
+HAND_PUBLIC_RT=$(aws ec2 describe-route-tables --filters Name=tag:Name,Values=courtside-hand-public-rt \
+  --query 'RouteTables[0].RouteTableId' --output text --profile sandbox)
+HAND_PRIVATE_RT=$(aws ec2 describe-route-tables --filters Name=tag:Name,Values=courtside-hand-private-rt \
+  --query 'RouteTables[0].RouteTableId' --output text --profile sandbox)
+echo "vpc=$HAND_VPC public=$HAND_PUBLIC private=$HAND_PRIVATE igw=$HAND_IGW"
+echo "public-rt=$HAND_PUBLIC_RT private-rt=$HAND_PRIVATE_RT"</code></pre>
+          <p>A value of <code>None</code> means that resource was never created (or is already deleted): create it with its step, or skip its line when deleting. Each variable holds exactly one id (the queries take <code>[0]</code>), because zsh passes a variable as one argument and never splits it. If you ran a create step twice, there are two resources with the same <code>Name</code>: <code>check hand</code> says so, and you delete the extra one by its id.</p></div></details>
+      </li>
+      <li class="step" id="p1-s2">
+        <h3>Two subnets, still identical</h3>
+        <pre data-lang="bash"><code>HAND_PUBLIC=$(aws ec2 create-subnet --vpc-id "$HAND_VPC" --cidr-block 10.20.1.0/24 \
+  --availability-zone us-west-2a \
+  --tag-specifications "ResourceType=subnet,Tags=[{Key=Name,Value=courtside-hand-public},$TAGS]" \
+  --query Subnet.SubnetId --output text --profile sandbox)
+HAND_PRIVATE=$(aws ec2 create-subnet --vpc-id "$HAND_VPC" --cidr-block 10.20.2.0/24 \
+  --availability-zone us-west-2a \
+  --tag-specifications "ResourceType=subnet,Tags=[{Key=Name,Value=courtside-hand-private},$TAGS]" \
+  --query Subnet.SubnetId --output text --profile sandbox)
+aws ec2 describe-subnets --subnet-ids "$HAND_PUBLIC" "$HAND_PRIVATE" --profile sandbox \
+  --query 'Subnets[].[Tags[?Key==`Name`]|[0].Value,CidrBlock,AvailableIpAddressCount,MapPublicIpOnLaunch]' --output table</code></pre>
+        <p><strong>Predict before you run it:</strong> a /24 has 256 addresses. How many are available?</p>
+        <details class="reveal"><summary>Answer</summary><div class="reveal-body"><p>251. AWS reserves five in every subnet: the network address, the VPC router (.1), the DNS server (.2), one reserved for future use (.3) and the last address. Both subnets show <code>False</code> for public IPs, and both use the main route table: right now they are the same thing, and neither is public.</p></div></details>
+      </li>
+      <li class="step" id="p1-s3">
+        <h3>An internet gateway, attached</h3>
+        <pre data-lang="bash"><code>HAND_IGW=$(aws ec2 create-internet-gateway \
+  --tag-specifications "ResourceType=internet-gateway,Tags=[{Key=Name,Value=courtside-hand-igw},$TAGS]" \
+  --query InternetGateway.InternetGatewayId --output text --profile sandbox)
+aws ec2 attach-internet-gateway --internet-gateway-id "$HAND_IGW" --vpc-id "$HAND_VPC" --profile sandbox
+echo "igw=$HAND_IGW"</code></pre>
+        <div class="callout why"><span class="label">Why it changes nothing yet</span><p>An attached internet gateway is a door with no corridor to it. No route table points at it, so no subnet can use it. That is the whole point of this part: the next step makes one subnet public with nothing but a route.</p></div>
+      </li>
+      <li class="step" id="p1-s4">
+        <h3>Make one subnet public with a route</h3>
+        <pre data-lang="bash"><code>HAND_PUBLIC_RT=$(aws ec2 create-route-table --vpc-id "$HAND_VPC" \
+  --tag-specifications "ResourceType=route-table,Tags=[{Key=Name,Value=courtside-hand-public-rt},$TAGS]" \
+  --query RouteTable.RouteTableId --output text --profile sandbox)
+aws ec2 create-route --route-table-id "$HAND_PUBLIC_RT" \
+  --destination-cidr-block 0.0.0.0/0 --gateway-id "$HAND_IGW" --profile sandbox
+aws ec2 associate-route-table --route-table-id "$HAND_PUBLIC_RT" --subnet-id "$HAND_PUBLIC" --profile sandbox
+aws ec2 modify-subnet-attribute --subnet-id "$HAND_PUBLIC" --map-public-ip-on-launch --profile sandbox
+
+HAND_PRIVATE_RT=$(aws ec2 create-route-table --vpc-id "$HAND_VPC" \
+  --tag-specifications "ResourceType=route-table,Tags=[{Key=Name,Value=courtside-hand-private-rt},$TAGS]" \
+  --query RouteTable.RouteTableId --output text --profile sandbox)
+aws ec2 associate-route-table --route-table-id "$HAND_PRIVATE_RT" --subnet-id "$HAND_PRIVATE" --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>{
+    "Return": true
+}
+{
+    "AssociationId": "rtbassoc-&lt;id&gt;",
+    "AssociationState": { "State": "associated" }
+}
+…</code></pre></div>
+        <p>The private subnet gets its own route table too, even though it only holds <code>local</code>. Explicit is better than relying on the main route table: if someone later adds a route to the main table, every subnet that leans on it silently changes.</p>
+      </li>
+      <li class="step" id="p1-s5">
+        <h3>Check it, and read the difference</h3>
+        <pre data-lang="bash"><code>python tools/lab02.py check hand
+aws ec2 describe-route-tables --route-table-ids "$HAND_PUBLIC_RT" "$HAND_PRIVATE_RT" --profile sandbox \
+  --query 'RouteTables[].[Tags[?Key==`Name`]|[0].Value,Routes[].[DestinationCidrBlock,GatewayId]]'</code></pre>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p>All checks pass. The two subnets differ in exactly one route (<code>0.0.0.0/0 → igw-…</code>) and one attribute (public IPs on launch). That is everything "public subnet" means. An instance in the public subnet also needs a public IPv4 address, because the internet gateway translates only between a public address and the instance's private one.</p></div>
+      </li>
+      <li class="step" id="p1-s6">
+        <h3>Delete it, in dependency order</h3>
+        <p>Each resource can go only when nothing depends on it any more. Deleting a subnet also removes its route table association, which frees the route table.</p>
+        <pre data-lang="bash"><code>aws ec2 delete-subnet --subnet-id "$HAND_PUBLIC" --profile sandbox
+aws ec2 delete-subnet --subnet-id "$HAND_PRIVATE" --profile sandbox
+aws ec2 delete-route-table --route-table-id "$HAND_PUBLIC_RT" --profile sandbox
+aws ec2 delete-route-table --route-table-id "$HAND_PRIVATE_RT" --profile sandbox
+aws ec2 detach-internet-gateway --internet-gateway-id "$HAND_IGW" --vpc-id "$HAND_VPC" --profile sandbox
+aws ec2 delete-internet-gateway --internet-gateway-id "$HAND_IGW" --profile sandbox
+aws ec2 delete-vpc --vpc-id "$HAND_VPC" --profile sandbox
+aws ec2 describe-vpcs --filters Name=tag:Name,Values=courtside-hand --query 'Vpcs[].VpcId' --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>[]</code></pre></div>
+        <p>If a delete fails with <code>DependencyViolation</code>, the error names what still depends on it; delete that first and repeat. The main route table, default network ACL and default security group go with the VPC.</p>
+        <div class="callout why"><span class="label">Why do this by hand once</span><p>Seven creates and seven deletes, each with an id to carry. Part 2 creates twice as much with one command, and CloudFormation remembers the dependency order for you, in both directions.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-2">Part 2 · Courtside-Network</h2>
+    <p class="lab-part">Now the network that stays. Open <code>infra/lib/lab02/network-stack.ts</code> and the construct it uses, <code>infra/lib/shared/arena-network.ts</code>. Count what you think the template will contain before you deploy it.</p>
+    <ol class="steps">
+      <li class="step" id="p2-s1">
+        <h3>Deploy the platform network</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Network --profile sandbox)</code></pre>
+        <p>It takes two to three minutes and asks for no approval, because it creates no IAM. While it runs, find where the construct sets <code>natGateways: 0</code> and read the comment on <code>privateSubnets</code>: with no NAT gateway, CDK calls the private subnets <em>isolated</em>.</p>
+        <div class="callout why"><span class="label">Why no NAT gateway here</span><p>This stack stays deployed for months. A NAT gateway bills every hour it exists, used or not, and would be most of Courtside's monthly bill. The platform's private subnets reach S3 and DynamoDB through free gateway endpoints; anything that needs the internet gets it from <code>Session-Nat</code> for one sitting.</p></div>
+      </li>
+      <li class="step" id="p2-s2">
+        <h3>Compare with what you typed</h3>
+        <pre data-lang="bash"><code>aws cloudformation list-stack-resources --stack-name Courtside-Network --profile sandbox \
+  --query 'StackResourceSummaries[].[ResourceType,LogicalResourceId]' --output table
+aws ssm get-parameters-by-path --path /courtside/network --profile sandbox \
+  --query 'Parameters[].[Name,Value]' --output table</code></pre>
+        <p>Everything from Part 1 is there, doubled across two AZs: one VPC, four subnets, four route tables and their associations, two default routes to the internet gateway. New: two <code>AWS::EC2::VPCEndpoint</code> resources and ten parameters. Those parameters are how every later lab finds this VPC: a stack calls <code>importArena</code>, which reads <code>/courtside/network/…</code> when it is deployed.</p>
+      </li>
+      <li class="step" id="p2-s3">
+        <h3>Read a private route table</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab02.py env)"
+aws ec2 describe-route-tables --route-table-ids "$PRIVATE_RT_A" --profile sandbox \
+  --query 'RouteTables[0].Routes[].[DestinationCidrBlock,DestinationPrefixListId,GatewayId]' --output table
+python tools/lab02.py check network</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>|  10.0.0.0/16 |  None         |  local          |
+|  None        |  pl-&lt;s3&gt;     |  vpce-&lt;s3&gt;      |
+|  None        |  pl-&lt;dynamo&gt; |  vpce-&lt;dynamo&gt;  |
+…
+All checks pass.</code></pre></div>
+        <p>The two public route tables carry the same two prefix-list routes: CDK associates a gateway endpoint with every route table in the VPC unless told otherwise. So S3 traffic from a <em>public</em> subnet also goes through the endpoint, and the endpoint policy you write in Part 5 also governs Lab 4's containers in the public subnets.</p>
+        <div class="callout why"><span class="label">Why</span><p>A gateway endpoint is not a network interface; it is a route. Its destination is a prefix list, an AWS-maintained set of the service's public IP ranges in this Region. Traffic to S3 matches that route, which is more specific than any <code>0.0.0.0/0</code>, so it goes to the endpoint even when a NAT gateway exists.</p></div>
+      </li>
+    </ol>
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>What makes a subnet public?</summary><div class="reveal-body"><p>Its route table has a route to an internet gateway. Instances also need a public IPv4 address to use it. Nothing else about the subnet is different.</p></div></details>
+      <details class="reveal"><summary>Why does every later lab read parameters instead of this stack's outputs?</summary><div class="reveal-body"><p>A CloudFormation export locks the exporting stack: you cannot change or delete the export while any stack imports it. A parameter is read at deploy time and locks nothing, so the platform can evolve and a session stack can always be destroyed.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="part-3">Part 3 · A way out for a sitting</h2>
+    <p class="lab-part">Two session stacks: <code>Session-Nat</code> (one NAT gateway in public subnet a plus a default route in both private route tables) and <code>Session-Probes</code> (a public and a private <code>t4g.nano</code> instance to test with). Both bill by the hour. You destroy <code>Session-Nat</code> in Part 5 and <code>Session-Probes</code> in the wrap-up.</p>
+    <ol class="steps">
+      <li class="step" id="p3-s1">
+        <h3>Switch on the NAT gateway and the probes</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Session-Nat Session-Probes --profile sandbox)</code></pre>
+        <p>CDK shows the IAM changes for the probes' role and asks you to confirm. Expect six to eight minutes: the NAT gateway takes a couple of minutes to become available, and the interface endpoints and instances a few more. Meanwhile read <code>infra/lib/lab02/probes-stack.ts</code> from the top, and answer: how will the private probe talk to Systems Manager in Part 5, when there is no NAT gateway?</p>
+        <details class="reveal"><summary>Answer</summary><div class="reveal-body"><p>Through three interface endpoints (<code>ssm</code>, <code>ssmmessages</code>, <code>ec2messages</code>) with private DNS, placed in private subnet a. The SSM Agent keeps using its normal hostnames; inside the VPC they resolve to the endpoints' private addresses.</p></div></details>
+      </li>
+      <li class="step" id="p3-s2">
+        <h3>Check both probes</h3>
+        <pre data-lang="bash"><code>python tools/lab02.py check probes</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>  PASS  Public probe is an online managed node
+  PASS  Private probe is an online managed node
+  PASS  The private probe reaches the internet through the NAT gateway  (seen from outside as &lt;nat-ip&gt;)</code></pre></div>
+        <p>The tool waits up to four minutes for the agents to register. It runs the internet test on the private instance with SSM Run Command: no SSH, no open port, no key pair.</p>
+      </li>
+      <li class="step" id="p3-s3">
+        <h3>Install the Session Manager plugin</h3>
+        <p>The AWS CLI needs a small plugin to open an interactive session. This is AWS's documented method for a Mac with Apple silicon: download the signed installer, install it, and link the binary onto your path. It asks for your Mac password because it installs under <code>/usr/local</code>.</p>
+        <pre data-lang="bash"><code>curl -sSL "https://s3.amazonaws.com/session-manager-downloads/plugin/latest/mac_arm64/session-manager-plugin.pkg" \
+  -o /tmp/session-manager-plugin.pkg
+sudo installer -pkg /tmp/session-manager-plugin.pkg -target /
+sudo mkdir -p /usr/local/bin
+sudo ln -sf /usr/local/sessionmanagerplugin/bin/session-manager-plugin /usr/local/bin/session-manager-plugin
+session-manager-plugin</code></pre>
+        <p>On an Intel Mac, replace <code>mac_arm64</code> with <code>mac</code>. <strong>Alternative, not AWS's instruction:</strong> Homebrew packages the same signed installer as a community-maintained cask, <code>brew install --cask session-manager-plugin</code>, which is easier to update and remove. Use one method, not both.</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>The Session Manager plugin was installed successfully. Use the AWS CLI to start a session.</code></pre></div>
+        <p>If you would rather not install it, skip the next step: every proof in this lab also runs through the <code>probe</code> subcommand of <code>tools/lab02.py</code>, which uses Run Command instead.</p>
+      </li>
+      <li class="step" id="p3-s4">
+        <h3>Open a shell on the private instance</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab02.py env)"
+echo "NAT gateway address: $NAT_IP"
+aws ssm start-session --target "$PRIVATE_PROBE" --profile sandbox</code></pre>
+        <p>Inside the session (you are <code>ssm-user</code> on the instance), run:</p>
+        <pre data-lang="text"><code>curl -s https://checkip.amazonaws.com
+ip route
+exit</code></pre>
+        <p>The address the internet sees is the NAT gateway's Elastic IP, not the instance's: the NAT gateway rewrote the source address. <code>ip route</code> shows a single default route to the VPC router (<code>10.0.2.1</code>); the instance knows nothing about NAT. Routing happens in the route table, outside the instance.</p>
+        <pre data-lang="bash"><code>python tools/lab02.py probe internet</code></pre>
+        <div class="callout why"><span class="label">Why no bastion</span><p>Session Manager connections are outbound from the agent to Systems Manager, so the instance needs no inbound rule, no public address and no SSH key, and every session is logged by IAM identity. A bastion host is an instance you must patch, expose and pay for.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-4">Part 4 · Two kinds of filter</h2>
+    <p class="lab-part">The public probe serves a score feed on port 8080. The private probe is the client. Two filters sit on the path: security groups on each instance's network interface, and a custom network ACL on private subnet a.</p>
+    <ol class="steps">
+      <li class="step" id="p4-s1">
+        <h3>Security groups that reference each other</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab02.py env)"
+aws ec2 describe-security-groups --profile sandbox \
+  --filters Name=tag:aws:cloudformation:stack-name,Values=Session-Probes \
+  --query 'SecurityGroups[].{desc:Description,inbound:IpPermissions[].{port:FromPort,fromGroup:UserIdGroupPairs[0].GroupId,fromCidr:IpRanges[0].CidrIp}}'
+python tools/lab02.py probe feed</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>  PASS  feed  ({"game_id": "g001", "home": "falcons", "away": "comets", "score": "88-84"})</code></pre></div>
+        <p>The public probe's group admits port 8080 from <em>a security group</em>, not from an address. The private probe's group has no inbound rules at all, yet the feed's reply reaches it.</p>
+        <div class="callout why"><span class="label">Why</span><p>Security groups are stateful: once a connection is allowed in one direction, its replies are allowed automatically. A group reference means "any interface that carries that group", so the rule keeps working when instances are replaced or scaled out and their addresses change.</p></div>
+      </li>
+      <li class="step" id="p4-s2">
+        <h3>Read the network ACL</h3>
+        <pre data-lang="bash"><code>aws ec2 describe-network-acls --network-acl-ids "$PROBE_NACL" --profile sandbox \
+  --query 'NetworkAcls[0].Entries[].[Egress,RuleNumber,RuleAction,Protocol,PortRange.From,PortRange.To,CidrBlock]' \
+  --output table</code></pre>
+        <p>Find the rule that lets the request out (outbound 8080) and the rule that lets the reply back in. The reply comes <em>from</em> port 8080 <em>to</em> the random port the client chose, somewhere in 1024–65535. Rules are checked in number order and the first match wins; rule <code>*</code> denies everything else.</p>
+        <p>Inbound rule 100 (HTTPS from the VPC) is not for the private probe. With private DNS on, the <em>public</em> probe also reaches Systems Manager through the endpoints in private subnet a, so its HTTPS enters this subnet on rule 100 and its replies leave on outbound rule 120.</p>
+        <div class="callout trap"><span class="label">Exam trap</span><p>A network ACL never filters traffic between two addresses in the same subnet, only traffic entering or leaving it. That is why this stack puts the Session Manager endpoints in the private probe's own subnet: no ACL mistake can lock you out of the instance you are debugging.</p></div>
+      </li>
+      <li class="step" id="p4-s3">
+        <h3>Break: the stateless return path</h3>
+        <pre data-lang="bash"><code>python tools/lab02.py break stateless-return
+python tools/lab02.py probe feed
+python tools/lab02.py probe s3</code></pre>
+        <p><strong>Symptom:</strong> both probes fail with a timeout, not a refusal. The security groups have not changed (run the step 1 query again if you doubt it), and the instance is still reachable through Systems Manager.</p>
+        <p><strong>Where to look:</strong> the network ACL. Run the step 2 query again, or open the VPC console, choose <em>Network ACLs</em>, select the ACL associated with private subnet a and read its <em>Inbound rules</em> tab. Then write the missing rule yourself with the EC2 CLI command <code>create-network-acl-entry</code> before you open the answer.</p>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>The requests leave fine. Which direction does the reply travel through the private subnet's ACL, and to which port? A timeout means packets are dropped silently; a refusal would mean something answered.</p></div></details>
+        <details class="reveal"><summary>Answer</summary><div class="reveal-body">
+          <p>Inbound rule 120 (TCP 1024–65535 from anywhere) is gone, so every reply to a connection the private probe opened is dropped on its way back in: the feed, S3, and the internet alike. Network ACLs are stateless; the return path needs its own rule.</p>
+          <pre data-lang="bash"><code>aws ec2 create-network-acl-entry --network-acl-id "$PROBE_NACL" --ingress --rule-number 120 \
+  --protocol 6 --port-range From=1024,To=65535 --cidr-block 0.0.0.0/0 --rule-action allow --profile sandbox</code></pre>
+          <p><code>--protocol</code> takes the IP protocol number; 6 is TCP, and it is what the describe call shows. Why 1024–65535 and not Linux's own 32768–60999: replies may come back to ports a NAT gateway or a load balancer chose, and AWS recommends the wide range.</p></div></details>
+        <pre data-lang="bash"><code>python tools/lab02.py check filters</code></pre>
+        <p>If the check still fails because you wrote the rule differently, put the stack's version back with <code>python tools/lab02.py restore stateless-return</code> and compare.</p>
+      </li>
+    </ol>
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>An instance's security group allows inbound 443 and the subnet's ACL allows inbound 443 only. Clients time out. Why?</summary><div class="reveal-body"><p>The ACL has no outbound rule for the replies to the clients' ephemeral ports. The security group handles replies by itself; the ACL does not.</p></div></details>
+      <details class="reveal"><summary>When would you use an ACL rather than a security group?</summary><div class="reveal-body"><p>To deny: security groups can only allow. Blocking one abusive address range for a whole subnet is an ACL rule with a low number.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="part-5">Part 5 · Private S3</h2>
+    <p class="lab-part">Switch the NAT gateway off and show the private probe still reaches S3, then decide with an endpoint policy what that private path may be used for.</p>
+    <ol class="steps">
+      <li class="step" id="p5-s1">
+        <h3>Switch Session-Nat off and predict</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk destroy Session-Nat --profile sandbox)</code></pre>
+        <p>About two minutes, most of it the NAT gateway being deleted. <strong>Predict</strong> which of these still pass: internet, feed, S3, packages. Then run them.</p>
+        <pre data-lang="bash"><code>python tools/lab02.py probe all</code></pre>
+        <details class="reveal"><summary>What you should see, and why</summary><div class="reveal-body">
+          <p>Internet fails; the feed, S3 and packages pass. The feed never left the VPC. S3 goes through the gateway endpoint's prefix-list route. The packages are S3 too: Amazon Linux 2023's repositories are S3 buckets that AWS owns. And the tool could still reach the instance at all, because the private probe talks to Systems Manager through interface endpoints, not through NAT.</p></div></details>
+        <div class="table-wrap"><table class="compare">
+          <thead><tr><th></th><th>Gateway endpoint</th><th>Interface endpoint</th></tr></thead>
+          <tbody>
+            <tr><th>What it is</th><td>A route to a prefix list in your route tables</td><td>A network interface with a private IP in a subnet</td></tr>
+            <tr><th>Services</th><td>S3 and DynamoDB only</td><td>Most AWS services (S3 too), and your own via PrivateLink</td></tr>
+            <tr><th>Reached from</th><td>Only the VPC whose route tables have the route</td><td>The VPC, and on-premises or peered networks that can route to its address</td></tr>
+            <tr><th>Filtering</th><td>Endpoint policy</td><td>Endpoint policy and a security group</td></tr>
+            <tr><th>Cost</th><td>Free</td><td>Hourly per AZ (about a cent), plus per GB</td></tr>
+          </tbody>
+        </table></div>
+        <div class="callout rule"><span class="label">Rule to keep</span><p>Private instances reaching S3 or DynamoDB in the same Region: gateway endpoint, free. Anything else, or access from on-premises: interface endpoint. That is why the three Systems Manager endpoints live in a session stack and the gateway endpoints in the platform.</p></div>
+      </li>
+      <li class="step" id="p5-s2">
+        <h3>Write the S3 endpoint policy</h3>
+        <p>Right now the endpoint carries the default policy (<code>infra/policies/lab02/s3-endpoint.policy.json</code>): any principal, any action, any bucket in the world. The league office's requirement: <em>through Courtside's network, instances may use any bucket the Courtside account owns, and must not be able to copy data into anyone else's bucket.</em> Two constraints from the rest of the course: later labs' instances download packages with <code>dnf</code>, and Lab 4's containers pull image layers that ECR stores in S3.</p>
+        <p>Edit the file. The placeholders <code>__ACCOUNT__</code> and <code>__REGION__</code> are filled in at synth time. Then deploy and check:</p>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Network --profile sandbox)
+python tools/lab02.py check endpoint</code></pre>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>The condition key <code>aws:ResourceAccount</code> is the account that owns the bucket. If only that statement is in your policy, <code>packages</code> fails with a 403: the Amazon Linux repository bucket is <code>al2023-repos-&lt;region&gt;-de612dc2</code>, owned by AWS, and an endpoint policy must allow <code>s3:GetObject</code> on it explicitly. The check also tests the CDK assets bucket (yours) and ECR's layer bucket <code>prod-&lt;region&gt;-starport-layer-bucket</code> (AWS's), because Labs 3 and 4 depend on them.</p></div></details>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body">
+          <p>Also in <code>infra/policies/lab02-solutions/s3-endpoint.policy.json</code>.</p>
+          <pre data-lang="json"><code>{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AnyBucketTheCourtsideAccountOwns",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "s3:*",
+      "Resource": "*",
+      "Condition": { "StringEquals": { "aws:ResourceAccount": "__ACCOUNT__" } }
+    },
+    {
+      "Sid": "ReadOnlyFromTheAwsOwnedBucketsInstancesNeed",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "s3:GetObject",
+      "Resource": [
+        "arn:aws:s3:::al2023-repos-__REGION__-de612dc2/*",
+        "arn:aws:s3:::prod-__REGION__-starport-layer-bucket/*",
+        "arn:aws:s3:::amazon-ssm-__REGION__/*",
+        "arn:aws:s3:::aws-ssm-__REGION__/*",
+        "arn:aws:s3:::patch-baseline-snapshot-__REGION__/*",
+        "arn:aws:s3:::__REGION__-birdwatcher-prod/*"
+      ]
+    }
+  ]
+}</code></pre>
+          <p>The first statement covers every bucket you will ever create, including the CDK assets bucket later labs' instances read their code from, without naming any of them. The second lets instances read the AWS-owned buckets they depend on: the Amazon Linux repositories, ECR's image layers, and the Systems Manager buckets for agent updates, document modules, patch baselines and Distributor packages. Each name comes from the owning service's documentation. Nothing allows writing to a bucket in another account. <code>s3:ResourceAccount</code> works in place of <code>aws:ResourceAccount</code>; both mean "the account that owns the bucket".</p></div></details>
+        <div class="callout why"><span class="label">Why an endpoint policy is not IAM</span><p>An endpoint policy does not grant anything. It is a filter on the network path: a request must be allowed by IAM <em>and</em> by the endpoint policy (and by the bucket policy, if there is one). It is the network side of a data perimeter: stolen credentials used from inside your VPC still cannot write to an attacker's bucket.</p></div>
+      </li>
+      <li class="step" id="p5-s3">
+        <h3>Break: the wrong endpoint policy</h3>
+        <p>A junior developer "tightens" the endpoint. Deploy their version:</p>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Network --profile sandbox -c fault=endpoint-wrong-bucket)
+python tools/lab02.py probe s3</code></pre>
+        <p><strong>Symptom:</strong> <code>AccessDenied</code> on the probe's own bucket. Nobody touched the probe's role. Prove that IAM still allows it:</p>
+        <pre data-lang="bash"><code>eval "$(python tools/lab02.py env)"
+aws iam simulate-principal-policy --policy-source-arn "$PROBE_ROLE_ARN" \
+  --action-names s3:PutObject --resource-arns "arn:aws:s3:::$PROBE_BUCKET/probe/hello.txt" \
+  --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>s3:PutObject	allowed</code></pre></div>
+        <p>So the deny comes from somewhere IAM's simulator cannot see. List what sits between the instance and the bucket, and inspect each.</p>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><pre data-lang="bash"><code>aws ec2 describe-vpc-endpoints --vpc-endpoint-ids "$S3_ENDPOINT" --profile sandbox \
+  --query 'VpcEndpoints[0].PolicyDocument' --output text</code></pre></div></details>
+        <details class="reveal"><summary>Answer</summary><div class="reveal-body"><p>The endpoint policy allows one bucket, <code>courtside-lab02-scouting-…</code>, and nothing else. Everything else through the endpoint is implicitly denied, whatever IAM says: your bucket, and the package repositories too, so every later lab's instances would fail to install anything. Deploy without the fault to put your policy back:</p>
+          <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Network --profile sandbox)</code></pre></div></details>
+        <pre data-lang="bash"><code>python tools/lab02.py check endpoint</code></pre>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p>All checks pass with NAT off: your bucket and the package repository work through the gateway endpoint, and the endpoint policy is yours.</p></div>
+      </li>
+    </ol>
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>IAM allows s3:GetObject, the bucket has no policy, and the request from a private instance is denied. What do you check next?</summary><div class="reveal-body"><p>The VPC endpoint policy on the path. Then an SCP, if the account is in an organization.</p></div></details>
+      <details class="reveal"><summary>Why is S3 traffic cheaper through the gateway endpoint than through NAT?</summary><div class="reveal-body"><p>The gateway endpoint has no hourly or per-GB charge; a NAT gateway charges for every GB it processes. With both present, the prefix-list route wins because it is more specific.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="part-6">Part 6 · Stretch: see the drop, trace the path</h2>
+    <p class="lab-part">Optional. Each step leaves the network as it found it. <code>Session-Probes</code> is still on.</p>
+    <ol class="steps">
+      <li class="step" id="x6-s1">
+        <h3>Find the REJECT in the flow logs</h3>
+        <p><code>Session-Probes</code> logs every flow in private subnet a to CloudWatch Logs, aggregated per minute. Repeat the Part 4 break, generate traffic, wait two or three minutes, and read the rejected records.</p>
+        <pre data-lang="bash"><code>eval "$(python tools/lab02.py env)"
+python tools/lab02.py break stateless-return
+python tools/lab02.py probe feed
+aws logs filter-log-events --log-group-name "$FLOW_LOGS" --filter-pattern REJECT \
+  --start-time "$(( ($(date +%s) - 600) * 1000 ))" \
+  --query 'events[].message' --output text --profile sandbox | tr '\t' '\n' | head -20
+python tools/lab02.py restore stateless-return</code></pre>
+        <p>Each record reads: version, account, interface, source address, destination address, source port, destination port, protocol, packets, bytes, start, end, action, status. Look for source port 8080 arriving at a high destination port: the reply, dropped on the way in. If nothing appears yet, wait a minute and run the <code>filter-log-events</code> line again.</p>
+      </li>
+      <li class="step" id="x6-s2">
+        <h3>The missing route, with Reachability Analyzer</h3>
+        <p>Switch NAT back on with a fault: the default route goes into private route table b only. Reachability Analyzer then explains, hop by hop, why the private probe in AZ a cannot reach the internet gateway. Each analysis has a small charge. Session-Nat bills by the hour again until the last command of this step destroys it.</p>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Session-Nat --profile sandbox -c fault=missing-route)
+eval "$(python tools/lab02.py env)"
+python tools/lab02.py probe internet
+IGW_ID=$(aws ec2 describe-internet-gateways --filters Name=attachment.vpc-id,Values="$VPC_ID" \
+  --query 'InternetGateways[0].InternetGatewayId' --output text --profile sandbox)
+PATH_ID=$(aws ec2 create-network-insights-path --source "$PRIVATE_PROBE" --destination "$IGW_ID" \
+  --protocol tcp --destination-port 443 \
+  --query NetworkInsightsPath.NetworkInsightsPathId --output text --profile sandbox)
+ANALYSIS_ID=$(aws ec2 start-network-insights-analysis --network-insights-path-id "$PATH_ID" \
+  --query NetworkInsightsAnalysis.NetworkInsightsAnalysisId --output text --profile sandbox)
+echo "analysis=$ANALYSIS_ID"</code></pre>
+        <p>Wait about a minute, then read the verdict:</p>
+        <pre data-lang="bash"><code>aws ec2 describe-network-insights-analyses --network-insights-analysis-ids "$ANALYSIS_ID" --profile sandbox \
+  --query 'NetworkInsightsAnalyses[0].{status:Status,found:NetworkPathFound,why:Explanations[].[ExplanationCode,RouteTable.Id]}'</code></pre>
+        <p><code>found</code> is <code>false</code>, and the explanation names a route table: compare its id with <code>$PRIVATE_RT_A</code>. Clean up the analysis, the path and the NAT gateway:</p>
+        <pre data-lang="bash"><code>aws ec2 delete-network-insights-analysis --network-insights-analysis-id "$ANALYSIS_ID" --profile sandbox
+aws ec2 delete-network-insights-path --network-insights-path-id "$PATH_ID" --profile sandbox
+(cd infra &amp;&amp; npx cdk destroy Session-Nat --profile sandbox)</code></pre>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-7">Part 7 · Wrap up</h2>
+    <ol class="steps">
+      <li class="step" id="p7-s1">
+        <h3>Switch off every session stack</h3>
+        <pre data-lang="bash"><code>python tools/courtside.py off</code></pre>
+        <p>This destroys <code>Session-Probes</code> (and <code>Session-Nat</code>, if a stretch step left it on). Three to five minutes: the instances terminate, the interface endpoints are deleted, and private subnet a goes back to the VPC's default network ACL. The endpoints must go: they bill by the hour, and Lab 3 brings its own Systems Manager endpoints, which cannot be created while another set with private DNS exists in the same VPC.</p>
+      </li>
+      <li class="step" id="p7-s2">
+        <h3>Prove the arena network is clean</h3>
+        <pre data-lang="bash"><code>python tools/lab02.py check all</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>  PASS  Courtside-Network is deployed
+  PASS  All ten network/… platform parameters are published
+  …
+  PASS  No NAT gateway in the arena VPC (the platform costs nothing while idle)
+  PASS  The endpoint policy lets instances read the Amazon Linux 2023 repository
+  PASS  private-subnet-a uses the VPC's default network ACL
+  …
+  PASS  No interface endpoints left in the arena VPC (they bill by the hour, and later labs bring their own)
+  PASS  The hand-built VPC from Part 1 is deleted
+  PASS  The hand-built internet gateway is deleted too
+
+All checks pass.</code></pre></div>
+      </li>
+      <li class="step" id="p7-s3">
+        <h3>Confirm nothing bills by the hour</h3>
+        <pre data-lang="bash"><code>python tools/courtside.py status</code></pre>
+        <p><strong>What stays:</strong> <code>Courtside-Network</code>, the arena VPC with its subnets, route tables, internet gateway, two gateway endpoints with your S3 policy, and the ten <code>/courtside/network/…</code> parameters. It costs nothing while idle. Every later lab that needs a VPC attaches to it, and switches <code>Session-Nat</code> on when its instances need the internet.</p>
+      </li>
+    </ol>
+    <div class="check-yourself">
+      <h3>Say it back</h3>
+      <details class="reveal"><summary>What is the only difference between the public and private subnets you typed in Part 1?</summary><div class="reveal-body"><p>A route to the internet gateway in the public subnet's route table (plus public IPs on launch).</p></div></details>
+      <details class="reveal"><summary>Why did removing one inbound ACL rule break traffic that the private instance started?</summary><div class="reveal-body"><p>ACLs are stateless: the replies come back as new inbound packets to ephemeral ports and need their own rule. Security groups track connections and need none.</p></div></details>
+      <details class="reveal"><summary>With NAT off, how did the private instance still reach S3, and how did you still reach the instance?</summary><div class="reveal-body"><p>S3 through the free gateway endpoint's prefix-list route; Systems Manager through three interface endpoints (hourly per AZ) in the instance's own subnet.</p></div></details>
+      <details class="reveal"><summary>Why does the endpoint policy allow the AL2023 repository bucket explicitly?</summary><div class="reveal-body"><p>Package repositories are S3 buckets owned by AWS, so an own-account condition alone would deny <code>dnf</code> through the endpoint.</p></div></details>
+      <details class="reveal"><summary>Why is the NAT gateway in a session stack and not in Courtside-Network?</summary><div class="reveal-body"><p>It bills every hour it exists. A platform stack may hold only what costs nothing while idle, and the one-way dependency means destroying it never touches the platform.</p></div></details>
+    </div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

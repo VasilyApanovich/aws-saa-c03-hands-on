@@ -1,0 +1,12 @@
+[
+  {
+    "Sid": "ReadTheShotSchema",
+    "Effect": "Allow",
+    "Action": ["glue:GetTable", "glue:GetTableVersion", "glue:GetTableVersions"],
+    "Resource": [
+      "arn:aws:glue:__REGION__:__ACCOUNT__:catalog",
+      "arn:aws:glue:__REGION__:__ACCOUNT__:database/__DATABASE__",
+      "arn:aws:glue:__REGION__:__ACCOUNT__:table/__DATABASE__/__TABLE__"
+    ]
+  }
+]

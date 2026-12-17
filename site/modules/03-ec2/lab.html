@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab: the stats API on an Auto Scaling group · Module 3 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  .lab-map { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin: 18px 0; padding: 0; list-style: none; }
+  .lab-map li { margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14.5px; }
+  .lab-map b { display: block; }
+  .lab-map span { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body data-root="../../" data-module="m03" data-page="lab">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 3 · Lab</p>
+    <h1>The stats API on an Auto Scaling group</h1>
+    <p class="lede">Put the Courtside stats service on a fleet of Graviton instances behind an Application Load Balancer, push it until it scales out, then break it twice and watch which health check notices. Everything you build today is switched off at the end of the sitting.</p>
+    <ul class="chips">
+      <li class="chip">About 2 h 20, plus stretch</li>
+      <li class="chip accent">Exam tasks 2.1, 2.2, 3.2, 4.2</li>
+      <li class="chip" data-steps-counter>0 steps done</li>
+    </ul>
+  </div>
+
+  <section class="wide">
+    <div class="callout checkpoint"><span class="label">Verified</span><p>This lab has been run end to end on a real account.</p></div>
+
+    <h2 id="what-you-build">What you build</h2>
+    <p>One session stack, <code>Session-Fleet</code>. It runs the same stats service that Lab 4 will put on Lambda and Fargate (<code>src/stats_api/</code>), on an Auto Scaling group (ASG) in the arena VPC from Lab 2, behind an Application Load Balancer (ALB). The instances read the platform's scores table from Lab 0 (read only), so the load balancer serves the same scores the Courtside site shows.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 400" role="img" aria-labelledby="fig-l3-title"><title id="fig-l3-title">Your laptop sends requests to an internet-facing ALB in the two public subnets of the arena VPC. The ALB forwards GET requests to a target group of instances that an Auto Scaling group runs in the two private subnets. The instances reach S3 and the scores table through the platform's gateway endpoints, and Systems Manager through three interface endpoints in AZ a. A target tracking policy on CPU changes the group's desired capacity.</title>
+        <defs>
+          <marker id="l3-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead"/></marker>
+          <marker id="l3-arrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead-accent"/></marker>
+        </defs>
+        <rect x="10" y="150" width="104" height="58" rx="8" class="d-box"/>
+        <text x="62" y="174" text-anchor="middle" class="d-title">Your laptop</text>
+        <text x="62" y="193" text-anchor="middle" class="d-mono">lab03.py load</text>
+        <path d="M114 179 H150" class="d-line-accent" marker-end="url(#l3-arrow-a)"/>
+
+        <rect x="136" y="12" width="474" height="376" rx="12" class="d-zone"/>
+        <text x="150" y="32" class="d-muted">arena VPC · Courtside-Network (Lab 2, platform)</text>
+
+        <rect x="152" y="132" width="112" height="94" rx="8" class="d-box-accent"/>
+        <text x="208" y="158" text-anchor="middle" class="d-title">ALB</text>
+        <text x="208" y="176" text-anchor="middle" class="d-muted">public subnets</text>
+        <text x="208" y="192" text-anchor="middle" class="d-muted">a and b</text>
+        <text x="208" y="212" text-anchor="middle" class="d-mono">GET only</text>
+
+        <rect x="290" y="46" width="306" height="140" rx="10" class="d-zone"/>
+        <text x="302" y="64" class="d-muted">AZ a · private subnet</text>
+        <rect x="304" y="74" width="124" height="52" rx="8" class="d-box-accent"/>
+        <text x="366" y="96" text-anchor="middle" class="d-title">instance</text>
+        <text x="366" y="114" text-anchor="middle" class="d-mono">t4g.micro :8080</text>
+        <rect x="444" y="74" width="140" height="52" rx="8" class="d-box-accent"/>
+        <text x="514" y="96" text-anchor="middle" class="d-title">SSM endpoints</text>
+        <text x="514" y="114" text-anchor="middle" class="d-mono">ssm, ssmmessages…</text>
+        <text x="304" y="150" class="d-muted">scale-out adds instances here</text>
+        <text x="304" y="168" class="d-muted">and in AZ b, up to 4 in all</text>
+
+        <rect x="290" y="198" width="306" height="96" rx="10" class="d-zone"/>
+        <text x="302" y="216" class="d-muted">AZ b · private subnet</text>
+        <rect x="304" y="226" width="124" height="52" rx="8" class="d-box-accent"/>
+        <text x="366" y="248" text-anchor="middle" class="d-title">instance</text>
+        <text x="366" y="266" text-anchor="middle" class="d-mono">t4g.micro :8080</text>
+        <text x="444" y="248" class="d-muted">ASG: min 2, max 4</text>
+        <text x="444" y="266" class="d-muted">target: CPU 20%</text>
+
+        <rect x="290" y="312" width="306" height="58" rx="8" class="d-box"/>
+        <text x="443" y="336" text-anchor="middle" class="d-title">S3 and DynamoDB gateway endpoints</text>
+        <text x="443" y="355" text-anchor="middle" class="d-muted">free; already in the private route tables</text>
+
+        <path d="M264 162 L302 108" class="d-line-accent" marker-end="url(#l3-arrow-a)"/>
+        <path d="M264 196 L302 246" class="d-line-accent" marker-end="url(#l3-arrow-a)"/>
+        <path d="M366 278 V310" class="d-line" marker-end="url(#l3-arrow)"/>
+
+        <rect x="630" y="70" width="120" height="58" rx="8" class="d-box"/>
+        <text x="690" y="94" text-anchor="middle" class="d-title">Systems</text>
+        <text x="690" y="112" text-anchor="middle" class="d-title">Manager</text>
+        <path d="M584 100 H628" class="d-line" marker-end="url(#l3-arrow)"/>
+
+        <rect x="630" y="250" width="120" height="58" rx="8" class="d-box"/>
+        <text x="690" y="274" text-anchor="middle" class="d-title">CDK assets</text>
+        <text x="690" y="292" text-anchor="middle" class="d-muted">S3: code zip</text>
+        <rect x="630" y="320" width="120" height="58" rx="8" class="d-box"/>
+        <text x="690" y="344" text-anchor="middle" class="d-title">scores table</text>
+        <text x="690" y="362" text-anchor="middle" class="d-muted">Lab 0, platform</text>
+        <path d="M596 334 L628 290" class="d-line" marker-end="url(#l3-arrow)"/>
+        <path d="M596 346 H628" class="d-line" marker-end="url(#l3-arrow)"/>
+      </svg>
+      <figcaption>Accent boxes are <code>Session-Fleet</code>, all of it a session stack that bills by the hour and is destroyed in the wrap-up. Plain boxes are earlier labs' platform pieces, which it only reads. There is no NAT gateway: the instances never need the internet.</figcaption>
+    </figure>
+
+    <ul class="lab-map">
+      <li><b>Part 0 · Start of every sitting</b><span>10 min · sign-in, readiness, vCPU quota</span></li>
+      <li><b>Part 1 · The fleet on</b><span>25 min · launch template, ALB, endpoints, deploy and first boot</span></li>
+      <li><b>Part 2 · Look around</b><span>15 min · target health, IMDSv2, the console</span></li>
+      <li><b>Part 3 · Load it until it scales</b><span>30 min · target tracking, alarms, warm-up</span></li>
+      <li><b>Part 4 · Self-healing and the zombie</b><span>25 min · EC2 vs ELB health checks</span></li>
+      <li><b>Part 5 · The wrong security group</b><span>20 min · target health reasons, SG references</span></li>
+      <li><b>Part 6 · The flapping fleet</b><span>Stretch · warm-up zero</span></li>
+      <li><b>Part 7 · A Spot mix</b><span>Stretch · mixed instances policy</span></li>
+      <li><b>Part 8 · Instance refresh</b><span>Stretch · rolling replacement</span></li>
+      <li><b>Part 9 · Wrap up</b><span>15 min · switch off, why not keep it</span></li>
+    </ul>
+
+    <div class="callout cost"><span class="label">Cost</span>
+      <p><strong>Platform stacks: none.</strong> This lab adds nothing that stays, so it adds nothing to the monthly idle cost.</p>
+      <p><strong>Session stack, while it exists:</strong> <code>Session-Fleet</code> bills by the hour for the load balancer (an hourly charge plus capacity units, and a public IPv4 address in each of its two AZs), two to four <code>t4g.micro</code> instances with their small root volumes and detailed monitoring, and three interface endpoints in one AZ. Unlimited CPU credits add a small charge for the minutes the load test runs the instances above their baseline. Prices were not checked when this page was written; expect cents per hour, not dollars, and use the whole sitting rather than leaving it on overnight. The wrap-up destroys it and <code>python tools/courtside.py status</code> proves nothing is left.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="part-0">Part 0 · Start of every sitting</h2>
+    <p class="lab-part">Every command runs from the repository root in zsh, with the virtual environment active. Every AWS CLI command names <code>--profile sandbox</code>: without it you would be talking to the management account.</p>
+    <ol class="steps">
+      <li class="step" id="p0-s1">
+        <h3>Sign in and check which account you are in</h3>
+        <pre data-lang="bash"><code>cd ~/Developer/aws-learning
+source .venv/bin/activate
+aws login --profile default
+aws login --profile sandbox
+aws sts get-caller-identity --profile sandbox --query Account --output text</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>&lt;sandbox-account-id&gt;</code></pre></div>
+      </li>
+      <li class="step" id="p0-s2">
+        <h3>Is the platform ready for Lab 3?</h3>
+        <pre data-lang="bash"><code>python tools/courtside.py ready 03</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Is the platform ready for lab 03?
+  ok    lab00  Courtside-Scores           us-west-2  CREATE_COMPLETE
+  ok    lab00  Courtside-SiteV0           us-west-2  CREATE_COMPLETE
+  …
+  ok    lab02  Courtside-Network          us-west-2  CREATE_COMPLETE
+
+Ready.</code></pre></div>
+        <p>If it lists stacks as <code>FAIL</code>, run the catch-up command it prints, then <code>ready 03</code> again. If it lists anything under "Switched on", run <code>python tools/courtside.py off</code> first: Lab 2's probe instances would take vCPUs this lab needs, and two stacks cannot both hold Systems Manager endpoints with private DNS in one VPC.</p>
+      </li>
+      <li class="step" id="p0-s3">
+        <h3>Check the vCPU quota</h3>
+        <p>EC2 counts On-Demand capacity in vCPUs, per Region, in families: every <code>t4g</code> instance falls under "Running On-Demand Standard (A, C, D, H, I, M, R, T, Z) instances", quota code <code>L-1216C47A</code>. A new account starts at 5 vCPUs there. Each <code>t4g.micro</code> has 2, so the fleet needs 4 vCPUs to start (two instances) and 8 to reach its maximum of four. Lab 0 asked for an increase; see whether it arrived. The tool reads the applied quota through the Service Quotas API, falls back to the AWS default when the quota has never been adjusted (the plain <code>get-service-quota</code> CLI call errors in that case), and counts the vCPUs already running.</p>
+        <pre data-lang="bash"><code>python tools/lab03.py check quota</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Part 0 · room for the fleet
+  PASS  Room for the fleet's first two instances (4 vCPUs)  (quota 32 vCPUs, 0 in use by 0 instance(s))
+  PASS  Room to scale out to four instances (8 vCPUs)</code></pre></div>
+        <div class="callout why"><span class="label">If the quota is still 5</span><p>The fleet still deploys and every part still works except one: in Part 3 the scaling policy will <em>ask</em> for more instances and EC2 will refuse them. You will see the refusal as a failed scaling activity that names the vCPU limit, which is itself a thing worth having seen once. <code>check quota</code> then prints a NOTE instead of the second PASS. Do not try to work around the quota with a different family: the point is to see the limit, not to dodge it.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-1">Part 1 · The fleet on</h2>
+    <p class="lab-part">Open <code>infra/lib/lab03/stats-fleet.ts</code> and <code>infra/lib/lab03/fleet-stack.ts</code> side by side. The first is a reusable construct (Labs 10 and 12 import it); the second is the thin stack you deploy.</p>
+    <ol class="steps">
+      <li class="step" id="p1-s1">
+        <h3>Read the construct before you deploy it</h3>
+        <p>Find each of these in <code>stats-fleet.ts</code> and say to yourself why it is there:</p>
+        <div class="table-wrap"><table class="compare">
+          <thead><tr><th>Setting</th><th>Value</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><th>Launch template</th><td>Amazon Linux 2023 arm64, <code>t4g.micro</code>, IMDSv2 required</td><td>A launch template is the recipe for every instance the group ever starts. Requiring IMDSv2 means metadata needs a session token first, which blocks the classic server-side request forgery that reads credentials.</td></tr>
+            <tr><th>User data</th><td>download the code zip, write a systemd unit, start it</td><td>The instance builds itself at boot from S3, so any instance is like any other: the group can replace one without anyone logging in.</td></tr>
+            <tr><th>Detailed monitoring</th><td>on</td><td>EC2 publishes CPU every five minutes by default; detailed monitoring makes it every minute, and AWS recommends it for target tracking on EC2 metrics.</td></tr>
+            <tr><th>CPU credits</th><td>unlimited</td><td>A burstable instance in standard mode is throttled to its baseline once its credits run out, which would cap CPU and hide the scale-out you are about to cause.</td></tr>
+            <tr><th>Instance role</th><td><code>AmazonSSMManagedInstanceCore</code>, read the code zip, <code>dynamodb:GetItem</code> on the scores table</td><td>Read only: the load balancer is on the internet for this sitting, and it must not be able to write to the platform's scores.</td></tr>
+            <tr><th>Health checks</th><td>EC2 only, grace 180 s</td><td>The default, and the trap you will meet in Part 4.</td></tr>
+            <tr><th>Target group</th><td>port 8080, <code>/health</code> every 10 s, 2 to turn healthy or unhealthy</td><td>Faster than the defaults (every 30 s, 5 to turn healthy) so you see changes within a minute.</td></tr>
+            <tr><th>Listener</th><td>port 80; a rule forwards GET and HEAD, everything else gets 405 from the ALB</td><td>A listener rule can match the method, path, host or headers, and answer by itself without touching a target.</td></tr>
+            <tr><th>Scaling policy</th><td>target tracking, average CPU 20%, default instance warm-up 120 s</td><td>Part 3 explains the strange-looking 20.</td></tr>
+          </tbody>
+        </table></div>
+      </li>
+      <li class="step" id="p1-s2">
+        <h3>Decide how the instances reach AWS</h3>
+        <p>The private subnets have no route to the internet. Booting needs S3 (the code zip and the Amazon Linux package repository, which AWS serves from S3), and the scores need DynamoDB: the platform's free gateway endpoints already give both. Systems Manager is different: Run Command and Session Manager need the agent on the instance to reach the <code>ssm</code>, <code>ssmmessages</code> and <code>ec2messages</code> endpoints, and those have no gateway endpoint.</p>
+        <p><strong>This lab's choice: three interface endpoints of its own, in AZ a only, inside <code>Session-Fleet</code>.</strong> They bill per endpoint per AZ per hour, so one AZ means three endpoint-hours each hour, and they go when the stack goes. Instances in AZ b reach them across the AZ boundary. If AZ a failed you would lose Run Command, not the stats service.</p>
+        <p>The alternative is to switch on Lab 2's <code>Session-Nat</code> first: one NAT gateway (an hourly charge, a per-gigabyte processing charge and a public IPv4 address) gives the private subnets a default route to everything, Systems Manager included. It is the right tool when instances need the internet (a package from PyPI, a third-party API). Here they do not, and NAT has a second cost that is easy to miss: <code>Session-Fleet</code> cannot see routes another stack added. If you deployed the fleet before the NAT routes existed, CloudFormation would happily create instances with no way out, and they would boot without Systems Manager. With the endpoints in the same stack, the group is created only after them (<code>fleet.bootAfter(endpoints)</code> in <code>fleet-stack.ts</code>), so a too-early fleet cannot happen.</p>
+        <p>Confirm the network is ready for that plan:</p>
+        <pre data-lang="bash"><code>python tools/lab03.py check network</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Part 1 · the arena VPC is ready for a fleet
+  PASS  The arena VPC is published (Lab 2, Courtside-Network)  (vpc-…)
+  PASS  s3 gateway endpoint routed from both private subnets  (2 of 2 private route tables)
+  PASS  dynamodb gateway endpoint routed from both private subnets  (2 of 2 private route tables)
+  PASS  No other stack holds Systems Manager endpoints in this VPC  (none)
+  PASS  The platform scores table exists (Lab 0)  (&lt;table&gt;: ACTIVE)</code></pre></div>
+        <p>If you wrote the S3 endpoint policy in Lab 2 Part 5 (or ran the catch-up, which deploys the worked answer), you also see a <code>NOTE</code> under the s3 line: the endpoint has a custom policy. That is expected, not a failure. The note names the two buckets boot needs to read through the endpoint: the CDK assets bucket in your account (the code zip) and the Amazon Linux repository bucket <code>al2023-repos-us-west-2-de612dc2</code> (the <code>python3-boto3</code> package). Open your policy in <code>infra/policies/lab02/</code> and confirm it allows <code>s3:GetObject</code> on both; if Part 1 ends with targets that never turn healthy, that policy is the first suspect.</p>
+        <p>A <code>FAIL</code> on the Systems Manager line names the stack or endpoint that is in the way. Only one interface endpoint per service with private DNS can exist in a VPC (private DNS makes the service's normal name, such as <code>ssm.us-west-2.amazonaws.com</code>, resolve to that endpoint), so the deploy would fail on it. Switch the named stack off with <code>python tools/courtside.py off</code> before you deploy.</p>
+      </li>
+      <li class="step" id="p1-s3">
+        <h3>Deploy <code>Session-Fleet</code></h3>
+        <p>This is a session stack: you destroy it in the wrap-up (Part 9), and <code>python tools/courtside.py off</code> also removes it if you have to stop early.</p>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Session-Fleet --profile sandbox)</code></pre>
+        <p>CDK lists the IAM and security group changes and asks you to confirm. The deploy takes about 5 to 8 minutes: the load balancer and the interface endpoints are the slow parts. While it runs, open the CloudFormation console, choose <code>Session-Fleet</code>, and watch the Events tab: notice the Auto Scaling group is created only after all three endpoints.</p>
+        <div class="callout why"><span class="label">While you wait: predict</span><p>CloudFormation reports the group as created once it exists, not once the service answers. How long after the deploy finishes do you expect the first target to be healthy? Add up: instance start, user data (a package install and a download), then two passed health checks 10 seconds apart.</p></div>
+      </li>
+      <li class="step" id="p1-s4">
+        <h3>Prove the fleet serves the platform's scores</h3>
+        <pre data-lang="bash"><code>python tools/lab03.py check fleet</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Part 1 · Session-Fleet serves the stats API
+  PASS  At least two instances InService  (2 InService, desired 2)
+  PASS  Instances in two Availability Zones  (us-west-2a, us-west-2b)
+  waiting: two healthy targets (a fresh instance needs about 2 to 4 minutes) (up to 420 s)....
+  PASS  Two or more targets healthy  (i-… healthy, i-… healthy)
+  PASS  The load balancer answers /health  (HTTP 200 from http://…elb.amazonaws.com)
+  PASS  Requests are spread over several instances  (i-… in us-west-2a; i-… in us-west-2b)
+  PASS  The fleet serves the same game as the platform API (g0…)  (… at … , final)
+  PASS  The fleet sees a fresh write to the table at once  (wrote 42 to drill-lab03-check, fleet says HTTP 200 42; item deleted again)
+  PASS  Writes stop at the load balancer (PUT gets 405)</code></pre></div>
+        <p>Now see it with your own eyes. The env command sets every variable this page uses (<code>GAME_ID</code> is a finished game from the platform API); run it again in any new terminal. First the same game from both front doors:</p>
+        <pre data-lang="bash"><code>eval "$(python tools/lab03.py env)"
+curl -s "$FLEET_URL/whoami"; echo
+curl -s "$FLEET_URL/scores/$GAME_ID"; echo
+curl -s "$API_URL/api/scores/$GAME_ID"; echo
+python tools/courtside.py open</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>{"compute":"ec2","pid":…,"uptime_s":…,"hostname":"ip-10-0-…","instance_id":"i-…","availability_zone":"us-west-2a","region":"us-west-2","instance_type":"t4g.micro"}
+{… "game_id":"g0…","home":"…","away":"…","home_score":…,"away_score":…,"status":"final" …}
+{"game_id":"g0…","date":"…","home":"…","away":"…","home_score":…,"away_score":…,"status":"final","last_seq":…,"updated_at":"…"}
+http://…</code></pre></div>
+        <p>The fleet returns the item exactly as stored, so its fields can come in a different order; the values match. Open the site address in a browser: the scoreboard shows the same game and score. Two kinds of compute, one table.</p>
+        <p>Then a write the fleet did not make: you put a <code>drill-</code> item into the platform table by hand (the scoreboard always leaves <code>drill-</code> ids out), read it through the load balancer, and delete it.</p>
+        <pre data-lang="bash"><code>aws dynamodb put-item --table-name "$SCORES_TABLE" --profile sandbox \
+  --item '{"game_id":{"S":"drill-lab03"},"score":{"N":"42"},"updated_at":{"S":"by hand"},"written_by":{"S":"you"}}'
+curl -s "$FLEET_URL/scores/drill-lab03"; echo
+aws dynamodb delete-item --table-name "$SCORES_TABLE" --key '{"game_id":{"S":"drill-lab03"}}' --profile sandbox
+curl -s "$FLEET_URL/scores/drill-lab03"; echo</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>{"game_id":"drill-lab03","score":42,"updated_at":"by hand","written_by":"you"}
+{"error":"no score recorded for drill-lab03"}</code></pre></div>
+        <p>(The first line's fields may come in another order.) An instance in a private subnet read your write at once, through the DynamoDB gateway endpoint, with a role that may only call <code>GetItem</code>: the fleet itself cannot write, and the load balancer stops every <code>PUT</code> anyway. The fleet is a second front door to the same data, which is why it can be switched off without losing anything.</p>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p><code>check fleet</code> passes. If targets stay unhealthy it asks one instance for the end of its boot log through Run Command and prints it; a failed <code>dnf install</code> or S3 download there points at the S3 endpoint policy.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-2">Part 2 · Look around</h2>
+    <p class="lab-part">Three views of the same fleet: what the group is told, what the load balancer sees, and what an instance sees from inside. Start with <code>eval "$(python tools/lab03.py env)"</code> if this is a new terminal.</p>
+    <ol class="steps">
+      <li class="step" id="p2-s1">
+        <h3>The recipe and the group</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab03.py env)"
+aws ec2 describe-launch-template-versions --launch-template-id "$LT_ID" --versions '$Latest' \
+  --profile sandbox --output table \
+  --query 'LaunchTemplateVersions[0].LaunchTemplateData.{Type:InstanceType,Tokens:MetadataOptions.HttpTokens,Monitoring:Monitoring.Enabled,Credits:CreditSpecification.CpuCredits}'
+aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names "$ASG_NAME" \
+  --profile sandbox --output table \
+  --query 'AutoScalingGroups[0].{Min:MinSize,Max:MaxSize,Desired:DesiredCapacity,Checks:HealthCheckType,Grace:HealthCheckGracePeriod,Warmup:DefaultInstanceWarmup}'</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>| Credits   | Monitoring | Tokens    | Type      |
+| unlimited | True       | required  | t4g.micro |
+
+| Checks | Desired | Grace | Max | Min | Warmup |
+| EC2    | 2       | 180   | 4   | 2   | 120    |</code></pre></div>
+        <div class="callout why"><span class="label">Why</span><p>Min, max and desired are three different promises. Min and max are bounds you set; desired is the number the group works towards right now, and it is what a scaling policy (or you) changes. The group never goes outside the bounds, whatever a policy asks.</p></div>
+      </li>
+      <li class="step" id="p2-s2">
+        <h3>What the load balancer sees</h3>
+        <pre data-lang="bash"><code>aws elbv2 describe-target-health --target-group-arn "$TG_ARN" --profile sandbox \
+  --query 'TargetHealthDescriptions[].[Target.Id,Target.Port,TargetHealth.State,TargetHealth.Reason]' \
+  --output table</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>|  i-…  |  8080 |  healthy |  None |
+|  i-…  |  8080 |  healthy |  None |</code></pre></div>
+        <p>In the console: EC2, Target Groups, the group whose ARN matches <code>echo "$TG_ARN"</code> (CDK names it after the stack), Targets tab. Each row is an instance the ASG registered for you; you never registered anything by hand. The Health checks tab shows the path, interval and thresholds.</p>
+      </li>
+      <li class="step" id="p2-s3">
+        <h3>From inside an instance: IMDSv2</h3>
+        <p>This runs a short script on one instance through Systems Manager Run Command, over the endpoints you just deployed. It asks the instance metadata service for the instance ID twice: once the IMDSv1 way, once with a token.</p>
+        <pre data-lang="bash"><code>python tools/lab03.py imds</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>-- IMDSv1, no token:
+HTTP 401
+-- IMDSv2, token first:
+i-…
+-- the role this instance holds (credentials not shown):
+Session-Fleet-FleetInstanceRole…
+-- the service, asked locally:
+{"compute":"ec2",…}</code></pre></div>
+        <div class="callout why"><span class="label">Why</span><p>401 is <code>HttpTokens: required</code> at work. The token comes from a <code>PUT</code>, which a typical request-forgery bug (one that makes your server fetch a URL an attacker chose) cannot send. The role name is where the instance's temporary credentials come from: no keys on disk, rotated for you.</p></div>
+        <details class="reveal"><summary>Prefer an interactive shell?</summary>
+          <div class="reveal-body"><p>If you installed the Session Manager plugin in Lab 2, open a shell on an instance with no SSH and no open port: <code>aws ssm start-session --target "$(aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names "$ASG_NAME" --profile sandbox --query 'AutoScalingGroups[0].Instances[0].InstanceId' --output text)" --profile sandbox</code>. Type <code>exit</code> to leave.</p></div></details>
+      </li>
+    </ol>
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>The listener is on port 80 and the instances listen on 8080. Which object holds each number?</summary>
+        <div class="reveal-body"><p>The listener holds 80 (what clients connect to). The target group holds 8080 (where the ALB sends traffic, and by default where it health-checks). The security group on the instances must allow 8080 from the ALB, which Part 5 will make you remember.</p></div></details>
+      <details class="reveal"><summary>Why does a <code>PUT</code> never reach an instance?</summary>
+        <div class="reveal-body"><p>The listener's only forwarding rule matches GET and HEAD; anything else falls through to the default action, a fixed 405 response generated by the ALB itself.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="part-3">Part 3 · Load it until it scales</h2>
+    <p class="lab-part">You will drive average CPU over the target from your laptop, watch the high alarm fire and the group grow, then scale back yourself instead of waiting for the slow way down.</p>
+    <ol class="steps">
+      <li class="step" id="p3-s1">
+        <h3>Work out the load before you send it</h3>
+        <p><code>GET /stats/&lt;team&gt;?work_ms=N</code> makes the service burn N milliseconds of CPU before it answers. CPU demand is therefore requests per second × milliseconds per request. A <code>t4g.micro</code> has 2 vCPUs, which is 2000 ms of CPU per second, and CloudWatch's <code>CPUUtilization</code> is a percentage of all of them.</p>
+        <p>One catch decides the target: the service is a single Python process, and Python runs Python code on one core at a time. So one instance can never show much more than <strong>50%</strong>. A target of 50% or more would never be crossed. That is why the policy targets 20%.</p>
+        <p>Now you: with the default load of <strong>40 requests a second at 50 ms each</strong>, what is the average CPU on 2 instances, and what desired capacity does target tracking compute (current capacity × actual ÷ target, rounded up)? Write your answer down, then check it.</p>
+        <details class="reveal"><summary>Answer</summary>
+          <div class="reveal-body"><p>40 × 50 = 2000 ms of CPU per second, over 2 instances × 2000 = 4000 available: <strong>50%</strong>, which is also the one-process ceiling. Desired = ⌈2 × 50 ÷ 20⌉ = 5, capped at the maximum, <strong>4</strong>. Requests that land on one instance at the same moment share its core, so the measured figure comes out lower, typically 30 to 45%. Even at 30%: ⌈2 × 30 ÷ 20⌉ = 3. Either way the group grows. With 4 instances the same load is about 25% each, close to the target, so the group stays at 4 while the load lasts.</p></div></details>
+        <div class="callout why"><span class="label">Why a small instance and a low rate</span><p>The load comes from your laptop, so it must be modest. A <code>t4g.micro</code> and 50 ms of deliberate work per request turn 40 requests a second into a real CPU problem. The same arithmetic is how you size a real fleet: per-request cost × rate ÷ capacity per instance.</p></div>
+      </li>
+      <li class="step" id="p3-s2">
+        <h3>Start watching in a second terminal</h3>
+        <p>Open a second terminal tab, then:</p>
+        <pre data-lang="bash"><code>cd ~/Developer/aws-learning &amp;&amp; source .venv/bin/activate
+python tools/lab03.py watch</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>14:02:10  desired 2  (min 2, max 4)  health checks EC2
+  i-…  us-west-2a  InService              group:Healthy   target:healthy
+  i-…  us-west-2b  InService              group:Healthy   target:healthy
+  avg CPU/min  13:58  1.2%  13:59  1.1%  14:00  1.3%
+  alarm High OK                 CPU GreaterThan 20.0 for &lt;a few&gt; of &lt;a few&gt; x 60 s
+  alarm Low  ALARM              CPU LessThan &lt;a little under 20&gt; for &lt;many more&gt; x 60 s
+  last activity 13:41:02 Successful: Launching a new EC2 instance: i-…</code></pre></div>
+        <p>Read the two alarm lines carefully, because they are the whole timing story. Target tracking created them for you (do not edit them). The high alarm needs a few consecutive one-minute datapoints above the target; the low alarm needs many more, below a threshold a little under the target. Your output shows the exact numbers AWS chose. The Low alarm sitting in <code>ALARM</code> at rest is normal: the group is already at its minimum, so there is nothing to remove.</p>
+        <p>Console view to keep open alongside: EC2, Auto Scaling Groups, <code>courtside-lab03-fleet</code>, the Activity tab and the Monitoring tab; and CloudWatch, All alarms, filtered by <code>TargetTracking</code>.</p>
+      </li>
+      <li class="step" id="p3-s3">
+        <h3>Send the load</h3>
+        <p>Back in the first terminal. It runs for 10 minutes; you can read on while it does.</p>
+        <pre data-lang="bash"><code>python tools/lab03.py load</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>What this load should do  (40 req/s x 50 ms of CPU, target 20%)
+  2 instances: average CPU about 50.0%   target tracking would want 5
+  3 instances: average CPU about 33.3%   target tracking would want 5
+  4 instances: average CPU about 25.0%   target tracking would want 5
+  …
+    1s  requests   40  errors   0  p50 1… ms
+    2s  requests   40  errors   0  p50 1… ms
+  …</code></pre></div>
+        <p>What to expect, minute by minute, in the watch terminal:</p>
+        <div class="table-wrap"><table class="compare">
+          <thead><tr><th>About when</th><th>What happens</th><th>Why it takes that long</th></tr></thead>
+          <tbody>
+            <tr><th>0 to 2 min</th><td>avg CPU climbs; alarms unchanged</td><td>Detailed monitoring publishes one datapoint a minute, and it arrives a minute or two late.</td></tr>
+            <tr><th>3 to 5 min</th><td>High alarm goes to <code>ALARM</code>; desired jumps to 4 (or 3); new instances appear as <code>Pending</code></td><td>The high alarm needs its consecutive datapoints first.</td></tr>
+            <tr><th>5 to 8 min</th><td>new instances <code>InService</code>, targets <code>initial</code> then <code>healthy</code></td><td>Boot plus user data, then two passed health checks.</td></tr>
+            <tr><th>until 10 min</th><td>avg CPU falls towards the target; High alarm returns to <code>OK</code></td><td>The 120 s warm-up keeps each new instance's near-zero boot CPU out of the average until it carries real traffic.</td></tr>
+          </tbody>
+        </table></div>
+        <div class="callout why"><span class="label">If the quota is 5 vCPUs</span><p>Desired still rises, but the new instances never appear. The activity line shows <code>Failed</code>, and the activity's status message (in the console's Activity tab) says you asked for more vCPU capacity than your limit allows. The group keeps retrying. Carry on with the page.</p></div>
+      </li>
+      <li class="step" id="p3-s4">
+        <h3>Read the decision the group made</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab03.py env)"
+aws autoscaling describe-scaling-activities --auto-scaling-group-name "$ASG_NAME" \
+  --max-items 4 --profile sandbox --output text --query 'Activities[].[StatusCode,Cause]'
+python tools/lab03.py check scaled</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Successful  At … a monitor alarm TargetTracking-courtside-lab03-fleet-AlarmHigh-… in state ALARM triggered policy … changing the desired capacity from 2 to 4. …
+
+Part 3 · the fleet scaled out
+  PASS  The scaling policy launched instances  (2 launch(es), latest …)</code></pre></div>
+        <p>The cause names the alarm and the arithmetic. That chain (metric, alarm, policy, desired capacity, launch) is the whole of dynamic scaling.</p>
+      </li>
+      <li class="step" id="p3-s5">
+        <h3>Scale in yourself, and know why the policy would be slow</h3>
+        <p>When the load ends, CPU drops to almost nothing. The policy would remove instances only after the low alarm has seen a long run of low datapoints (your watch output shows how many, at a minute each), and then it removes them gradually. Target tracking is deliberately cautious going down: removing capacity too early hurts users, while keeping it a few minutes too long only costs money. You have a lab to finish, so set the desired capacity by hand:</p>
+        <pre data-lang="bash"><code>aws autoscaling set-desired-capacity --auto-scaling-group-name "$ASG_NAME" \
+  --desired-capacity 2 --profile sandbox</code></pre>
+        <p>In the watch terminal, two instances go to <code>Terminating</code>, their targets to <code>draining</code> for the 30-second deregistration delay, then they vanish. The group chose which ones by its termination policy: first keep the AZs balanced, then prefer instances from the oldest launch template.</p>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p>Watch shows desired 2 and two healthy targets, one per AZ. Leave watch running for the next part.</p></div>
+      </li>
+    </ol>
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Why does a warm-up exist, and what goes wrong without it?</summary>
+        <div class="reveal-body"><p>A booting instance has CPU numbers that say nothing about load: idle while it waits, busy while it installs packages. Counting them would drag the average down (so the group stops adding capacity too soon) or push it up (so it adds too much). Part 6 lets you try zero.</p></div></details>
+      <details class="reveal"><summary>Why is scale-in slower than scale-out by design?</summary>
+        <div class="reveal-body"><p>The two mistakes cost different things. Removing capacity too early drops requests; keeping it too long costs a few minutes of instance time. So the low alarm needs many more datapoints than the high alarm, and instances leave gradually.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="part-4">Part 4 · Self-healing and the zombie</h2>
+    <p class="lab-part">The group keeps desired capacity by replacing instances it believes are unhealthy. Which health check it believes decides what "unhealthy" means.</p>
+    <ol class="steps">
+      <li class="step" id="p4-s1">
+        <h3>Terminate an instance</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab03.py env)"
+VICTIM=$(aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names "$ASG_NAME" \
+  --profile sandbox --query 'AutoScalingGroups[0].Instances[0].InstanceId' --output text)
+aws ec2 terminate-instances --instance-ids "$VICTIM" --profile sandbox \
+  --query 'TerminatingInstances[0].CurrentState.Name' --output text</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>shutting-down</code></pre></div>
+        <p>Within a minute or two the watch terminal shows the instance leave and a replacement appear in the same AZ, then turn healthy a few minutes later. Nobody told the group anything: an instance that is no longer running fails the EC2 health check, and the group restores desired capacity.</p>
+      </li>
+      <li class="step" id="p4-s2">
+        <h3>Break: the zombie instance</h3>
+        <p>Now a subtler failure. The tool stops the service on one instance through Run Command. The operating system, the network and the instance's status checks are all fine; only the application is dead.</p>
+        <pre data-lang="bash"><code>python tools/lab03.py break zombie</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Stopped the service on i-…: it says inactive.
+The instance itself keeps running. Watch it with: python tools/lab03.py watch</code></pre></div>
+        <p><strong>Symptom.</strong> Within about 20 seconds that instance's target turns <code>unhealthy</code> with reason <code>Target.FailedHealthChecks</code>, and the ALB stops sending it traffic: <code>curl -s "$FLEET_URL/whoami"</code> keeps working, always from the other instance. Now wait three full minutes and watch the group's column. The group says <code>Healthy</code> the whole time and never replaces it. You are paying for an instance that serves nothing, and with min 2 you are one failure from an outage.</p>
+        <details class="reveal"><summary>Hint</summary>
+          <div class="reveal-body"><p>The load balancer knows. The group does not listen to it. Look at <code>health checks EC2</code> in the watch header, and at the <code>--health-check-type</code> option of <code>update-auto-scaling-group</code> in the AWS CLI reference.</p></div></details>
+        <details class="reveal"><summary>Answer</summary>
+          <div class="reveal-body"><p>EC2 health checks only see the instance (running state and status checks). Adding ELB health checks makes the group also treat a target the load balancer marks unhealthy as an unhealthy instance. Keep a grace period long enough for a boot, or new instances would be killed before their service starts.</p>
+          <pre data-lang="bash"><code>aws autoscaling update-auto-scaling-group --auto-scaling-group-name "$ASG_NAME" \
+  --health-check-type ELB --health-check-grace-period 180 --profile sandbox</code></pre></div></details>
+        <p>Write the command yourself first, then run it. Within a minute or two the watch terminal shows the zombie go <code>group:Unhealthy</code>, then <code>Terminating</code>, and a replacement launch.</p>
+        <pre data-lang="bash"><code>python tools/lab03.py check healed</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Part 4 · the group replaces what the load balancer rejects
+  PASS  The group uses ELB health checks  (HealthCheckType ELB)
+  PASS  A grace period long enough for a boot  (180 s)
+  PASS  Every instance Healthy in the group's view  (2 InService)
+  PASS  Every target healthy in the load balancer's view  (2 healthy)</code></pre></div>
+        <p>If the last two fail, the replacement is still booting: run it again in two minutes. If you gave up on the fix, <code>python tools/lab03.py restore zombie</code> starts the service again on every instance.</p>
+        <div class="callout rule"><span class="label">Rule to keep</span><p>"Instances behind a load balancer are unhealthy but the group does not replace them" means the group is on EC2 health checks only. The fix is ELB health checks plus a sensible grace period, not a bigger instance or a CloudWatch alarm.</p></div>
+        <div class="callout why"><span class="label">Why this lab changed it with the CLI</span><p>Your change lives only in the running group: the stack still says EC2, which CloudFormation calls drift. Redeploying the plain stack would quietly undo it, so later steps that redeploy pass <code>-c solutions=true</code>, which deploys the ELB version. In a real project you would fix the code, not the console.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-5">Part 5 · The wrong security group</h2>
+    <p class="lab-part">A colleague "tidied up" the instances' security group. Diagnose it from the load balancer's side, the way you would without access to the instances.</p>
+    <ol class="steps">
+      <li class="step" id="p5-s1">
+        <h3>Break it, and read the symptoms</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab03.py env)"
+python tools/lab03.py break wrong-sg
+curl -s -o /dev/null -w '%{http_code} after %{time_total}s\n' "$FLEET_URL/whoami"</code></pre>
+        <div class="expected"><span class="label">Expected (the curl waits about 10 seconds)</span><pre data-lang="text" data-nocopy><code>Changed one rule in sg-…. Nothing else was touched. Watch: python tools/lab03.py watch
+504 after 10.0…s</code></pre></div>
+        <p>Every target turns <code>unhealthy</code>, and the reason is different from the zombie's: <code>Target.Timeout</code>, not <code>Target.FailedHealthChecks</code>. When every target is unhealthy the ALB "fails open" and sends requests to all of them anyway; each one then waits for a connection that never opens, and the ALB answers 504 after its 10-second connection timeout. You may also see 503 while no target is registered at all.</p>
+        <p>Now look at the group in the watch terminal. Because you switched on ELB health checks in Part 4, it starts <em>replacing</em> instances that are perfectly fine, and the new ones fail the same way after their grace period. Replacing machines cannot fix a network rule.</p>
+      </li>
+      <li class="step" id="p5-s2">
+        <h3>Diagnose and fix</h3>
+        <p>Two facts to compare: the port the target group sends to, and what the instances' security group admits.</p>
+        <pre data-lang="bash"><code>aws elbv2 describe-target-groups --target-group-arns "$TG_ARN" --profile sandbox \
+  --query 'TargetGroups[0].[Port,HealthCheckPort]' --output text
+aws ec2 describe-security-groups --group-ids "$INSTANCE_SG" --profile sandbox --output table \
+  --query 'SecurityGroups[0].IpPermissions[].{From:FromPort,To:ToPort,Source:UserIdGroupPairs[0].GroupId}'
+echo "load balancer's group: $ALB_SG"</code></pre>
+        <details class="reveal"><summary>Hint</summary>
+          <div class="reveal-body"><p><code>Target.Timeout</code> means the health check's connection got no answer at all: no refusal, no HTTP response. That is what a security group does to traffic it does not allow: it drops it silently. (The zombie's instance answered "connection refused", because the port was allowed but nothing listened.)</p></div></details>
+        <details class="reveal"><summary>Answer</summary>
+          <div class="reveal-body"><p>The rule from the load balancer's security group is for port 80, the <em>listener's</em> port, but the targets listen on 8080. Allow 8080 from the load balancer's group (a security group reference, so it keeps working as the ALB's own addresses change), and remove the useless port 80 rule:</p>
+          <pre data-lang="bash"><code>aws ec2 authorize-security-group-ingress --group-id "$INSTANCE_SG" --protocol tcp --port 8080 \
+  --source-group "$ALB_SG" --profile sandbox
+aws ec2 revoke-security-group-ingress --group-id "$INSTANCE_SG" --protocol tcp --port 80 \
+  --source-group "$ALB_SG" --profile sandbox</code></pre>
+          <p>Removing the port 80 rule is not just tidiness: a rule in one group that references another group stops that other group from being deleted, so the wrap-up's destroy would fail on it.</p></div></details>
+        <p>Write the two commands, run them, then prove the fix. Healthy targets come back within about 20 seconds; instances the group was replacing need their boot time.</p>
+        <pre data-lang="bash"><code>python tools/lab03.py check sg</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Part 5 · the load balancer reaches the instances again
+  PASS  The instances admit the load balancer on 8080
+  PASS  No leftover rule for port 80 from the load balancer
+  waiting: every target healthy again (up to 300 s)...
+  PASS  Every target healthy  (i-… healthy, i-… healthy)</code></pre></div>
+        <p>Stuck? <code>python tools/lab03.py restore wrong-sg</code> applies the same fix.</p>
+        <div class="callout rule"><span class="label">Rule to keep</span><p>Read the target health reason before anything else. <code>Target.Timeout</code>: something drops the packets (security group, network ACL, route). <code>Target.FailedHealthChecks</code>: the connection failed (nothing listening). <code>Target.ResponseCodeMismatch</code>: the application answered with the wrong status.</p></div>
+      </li>
+    </ol>
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Why reference the ALB's security group instead of the public subnets' CIDR blocks?</summary>
+        <div class="reveal-body"><p>The reference admits exactly the ALB's network interfaces, wherever they are and however many it has, and nothing else that happens to live in those subnets.</p></div></details>
+      <details class="reveal"><summary>With ELB health checks on, what did the group do about a bad security group rule, and was that useful?</summary>
+        <div class="reveal-body"><p>It replaced healthy instances with new ones that failed the same way. ELB health checks catch broken instances; they cannot tell a broken instance from a broken path to it.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="part-6">Part 6 · Stretch: the flapping fleet</h2>
+    <p class="lab-part">Stretch: optional, and nothing later depends on it. What happens when booting instances count towards the average the moment they launch?</p>
+    <ol class="steps">
+      <li class="step" id="x6-s1">
+        <h3>Deploy the variant</h3>
+        <p>The fault sets the default instance warm-up to 0 and makes the service sleep 90 seconds before it listens. <code>-c solutions=true</code> keeps the ELB health checks you switched on.</p>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Session-Fleet --profile sandbox -c fault=flapping-fleet -c solutions=true)</code></pre>
+        <p>Existing instances keep running their old launch template version; only new instances start slowly. Predict before you run the load: during the first scale-out, the two new instances show almost no CPU and receive no traffic for a minute and a half. What does that do to the group's average, and to the next scaling decision?</p>
+      </li>
+      <li class="step" id="x6-s2">
+        <h3>Load it and watch the average</h3>
+        <pre data-lang="bash"><code>python tools/lab03.py load</code></pre>
+        <p>With <code>watch</code> in the other terminal, compare the avg CPU line to Part 3. The idle newcomers drag the average down while the two old instances are still saturated, so the policy believes the problem is solved too early; when the newcomers start serving, the average jumps again. Depending on timing you see the High alarm go back and forth, or capacity arrive in steps rather than at once.</p>
+      </li>
+      <li class="step" id="x6-s3">
+        <h3>Put the warm-up back</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Session-Fleet --profile sandbox -c solutions=true)
+eval "$(python tools/lab03.py env)"
+aws autoscaling set-desired-capacity --auto-scaling-group-name "$ASG_NAME" \
+  --desired-capacity 2 --profile sandbox</code></pre>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-7">Part 7 · Stretch: a Spot mix</h2>
+    <p class="lab-part">Stretch. Spot capacity can be taken back with two minutes' notice, at a large discount. A mixed instances policy lets one group hold a guaranteed On-Demand base and fill the rest with Spot. New accounts also start with a small Spot vCPU quota (5 for the standard families, quota <code>L-34B43A08</code>), so expect at most two Spot instances here.</p>
+    <ol class="steps">
+      <li class="step" id="x7-s1">
+        <h3>Write the policy</h3>
+        <p>Edit <code>infra/policies/lab03/mixed-instances.json</code>. As it stands it is all On-Demand. Make it: one On-Demand instance as the base, everything above the base Spot, the <code>price-capacity-optimized</code> allocation strategy, and three instance types instead of one (all <code>t4g</code>, so the same arm64 image works). Leave <code>__LAUNCH_TEMPLATE_ID__</code> alone: the tool fills it in.</p>
+        <details class="reveal"><summary>Why three types?</summary>
+          <div class="reveal-body"><p>Each instance type in each AZ is a separate Spot capacity pool. More pools mean a better chance one has spare capacity, and fewer interruptions. <code>price-capacity-optimized</code> picks pools that are least likely to be interrupted, then the cheapest among them; older material recommends <code>capacity-optimized</code>.</p></div></details>
+        <pre data-lang="bash"><code>python tools/lab03.py spot</code></pre>
+        <p>The worked answer is <code>infra/policies/lab03-solutions/mixed-instances.json</code> (<code>python tools/lab03.py spot --solution</code>).</p>
+      </li>
+      <li class="step" id="x7-s2">
+        <h3>See where the instances come from</h3>
+        <p>The policy applies to new launches. Run Part 8 to replace the current instances, or run the load again, then:</p>
+        <pre data-lang="bash"><code>aws ec2 describe-instances --profile sandbox \
+  --filters "Name=tag:aws:autoscaling:groupName,Values=$ASG_NAME" "Name=instance-state-name,Values=running" \
+  --query 'Reservations[].Instances[].[InstanceId,InstanceType,InstanceLifecycle,Placement.AvailabilityZone]' --output table</code></pre>
+        <p><code>InstanceLifecycle</code> is <code>spot</code> for Spot instances and empty for On-Demand ones.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-8">Part 8 · Stretch: instance refresh</h2>
+    <p class="lab-part">Stretch. A launch template change reaches only new instances. An instance refresh replaces the old ones in rolling batches while keeping a minimum share of the group healthy.</p>
+    <ol class="steps">
+      <li class="step" id="x8-s1">
+        <h3>Roll the fleet</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab03.py env)"
+aws autoscaling start-instance-refresh --auto-scaling-group-name "$ASG_NAME" \
+  --preferences '{"MinHealthyPercentage": 50, "InstanceWarmup": 120}' --profile sandbox
+aws autoscaling describe-instance-refreshes --auto-scaling-group-name "$ASG_NAME" --profile sandbox \
+  --query 'InstanceRefreshes[0].[Status,PercentageComplete,InstancesToUpdate]' --output text</code></pre>
+        <p>With 2 instances and 50% minimum healthy, the group replaces one at a time and waits for each replacement's warm-up before the next. Run the second command every minute or so until it says <code>Successful</code> (about 10 minutes). If you did Part 7, the replacements follow the Spot mix.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-9">Part 9 · Wrap up</h2>
+    <p class="lab-part">Prove nothing you broke is still broken, then switch the fleet off.</p>
+    <ol class="steps">
+      <li class="step" id="p9-s1">
+        <h3>Prove the fleet is healthy</h3>
+        <pre data-lang="bash"><code>python tools/lab03.py check all</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Lab 3 · the fleet is healthy and nothing broken is left
+  PASS  At least two instances InService  (…)
+  …
+  PASS  No leftover rule for port 80 from the load balancer
+  PASS  Every target healthy  (…)
+  PASS  The platform API still answers /api/scores  (HTTP 200)
+
+All checks pass.</code></pre></div>
+        <p>The port 80 check matters for the next step: that rule would block the deletion of the load balancer's security group. If the health check type fails because you used <code>restore zombie</code> instead of the fix, run the <code>update-auto-scaling-group</code> command from Part 4's answer, wait two minutes, and check again.</p>
+      </li>
+      <li class="step" id="p9-s2">
+        <h3>Destroy <code>Session-Fleet</code></h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk destroy Session-Fleet --profile sandbox --force)
+python tools/courtside.py status</code></pre>
+        <p>The destroy takes about 5 minutes (instances terminate, the load balancer and the endpoints are deleted).</p>
+        <div class="expected"><span class="label">Expected (the end of status)</span><pre data-lang="text" data-nocopy><code>…
+Nothing is billing by the hour. Only the platform is up.</code></pre></div>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p><code>status</code> exits cleanly and lists no session stack, load balancer, instance or interface endpoint. What stays running is exactly what was running before this lab: the platform from Labs 0 to 2, which costs nothing, or cents, while idle.</p></div>
+      </li>
+      <li class="step" id="p9-s3">
+        <h3>Why Courtside does not keep a fleet</h3>
+        <p>Courtside gets a handful of requests an hour. A fleet bills for existing, not for being used: at least two instances, a load balancer and its public addresses, every hour of every day. The load balancer alone, left on for a month, would take a large share of the $20 budget while serving almost nothing. A fleet earns its keep with steady traffic, long-running work, or software that needs a whole machine; Courtside has none of those.</p>
+        <p>From Lab 4 on, the same stats service runs on Lambda behind the platform's shared API (<code>Courtside-Stats</code>): it bills per request and costs nothing while idle, which is the right shape for this traffic. You will put numbers on the comparison there, using what you saw today as the EC2 column. Lab 10 brings this fleet back for one sitting, as the thing you break on game day.</p>
+      </li>
+    </ol>
+    <div class="check-yourself">
+      <h3>Say it back</h3>
+      <details class="reveal"><summary>A group shows every instance Healthy while the load balancer reports one unhealthy target. What is the group's configuration, and what changes it?</summary>
+        <div class="reveal-body"><p>Health check type EC2 only. Add ELB health checks (with a grace period that covers a boot) and the group replaces instances the load balancer rejects.</p></div></details>
+      <details class="reveal"><summary>Why did this fleet need Systems Manager interface endpoints but not a NAT gateway?</summary>
+        <div class="reveal-body"><p>Everything it needed was an AWS service. S3 and DynamoDB have free gateway endpoints, already in the platform's route tables; Systems Manager has only interface endpoints. A NAT gateway is for reaching the internet, which these instances never do.</p></div></details>
+      <details class="reveal"><summary>Targets show <code>Target.Timeout</code>. Where do you look first?</summary>
+        <div class="reveal-body"><p>The network path: the instances' security group (does it admit the load balancer on the target port?), then network ACLs and routes. Timeout means packets were dropped, not refused.</p></div></details>
+      <details class="reveal"><summary>Why does target tracking scale in more slowly than it scales out?</summary>
+        <div class="reveal-body"><p>To protect availability: the low alarm needs many more datapoints than the high alarm, and capacity is removed gradually, because removing too early drops requests while keeping capacity a little longer only costs money.</p></div></details>
+      <details class="reveal"><summary>Why was the CPU target 20% and not the usual 50%?</summary>
+        <div class="reveal-body"><p>The service is one Python process, which uses one of the instance's two vCPUs, so the instance's CPU tops out near 50%. A target must sit below what the workload can actually reach, with room to spare.</p></div></details>
+    </div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

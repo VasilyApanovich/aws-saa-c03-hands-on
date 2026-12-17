@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mental model: cost and migration · Module 12 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+/* Page-local styles. Everything is prefixed ct- (cost). */
+figure.diagram.ct-fig { overflow-x: auto; }
+figure.diagram.ct-fig svg { min-width: 600px; }
+.ct-num circle { stroke-width: 1.5; }
+
+.ct-play { margin: 24px 0; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.ct-play h3 { margin-top: 0; }
+.ct-hint { margin: 0 0 12px; font-size: 14.5px; color: var(--muted); }
+.ct-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+.ct-row label { font-size: 13px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.ct-select { flex: 1 1 260px; min-width: 0; max-width: 100%; padding: 8px 10px; font: inherit; font-size: 14.5px; color: var(--text); background: var(--surface-2); border: 1.5px solid var(--border-strong); border-radius: 8px; }
+.ct-result { margin-top: 14px; padding: 14px 16px; background: var(--surface-2); border: 1.5px solid var(--border-strong); border-radius: 8px; }
+.ct-result[hidden] { display: none; }
+.ct-result.ct-is-free { border-color: var(--allow); background: var(--allow-soft); }
+.ct-result.ct-is-paid { border-color: var(--deny); background: var(--deny-soft); }
+.ct-verdict { display: inline-block; padding: 3px 12px; border-radius: 999px; font-size: 13px; font-weight: 800; letter-spacing: .08em; background: var(--border-strong); color: var(--text); }
+.ct-is-free .ct-verdict { background: var(--allow); color: var(--surface); }
+.ct-is-paid .ct-verdict { background: var(--deny); color: var(--surface); }
+.ct-mark { margin-left: 8px; font-weight: 650; }
+.ct-why { margin: 10px 0 0; font-size: 14.5px; }
+.ct-score { font-size: 14px; color: var(--muted); }
+@media (max-width: 480px) { .ct-play { padding: 14px; } }
+</style>
+</head>
+<body data-root="../../" data-module="m12" data-page="concepts">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 12 · Mental model</p>
+    <h1>Where the money goes, and how workloads get to AWS</h1>
+    <p class="lede">After this page you can look at an architecture and name the meters it runs, predict which data paths are free and which are billed, pick the cheapest purchase option and storage class for a stated access pattern, and choose the right migration service for servers, databases and files.</p>
+    <ul class="chips"><li class="chip">About 55 min</li><li class="chip accent">Exam tasks 4.1–4.4</li><li class="chip">Feeds the lab</li></ul>
+  </div>
+
+  <section>
+    <p>Cost questions make up a fifth of the exam, and they are rarely about prices. They are about shape: which resource runs a meter you could have avoided, which option trades flexibility for a discount, which data path quietly crosses a billing boundary. If you can see the meters, the cheapest answer is usually obvious.</p>
+    <p>The second half of the page covers migration. It sits in the same module because most migration questions are cost questions in disguise: move the data the cheapest way that still meets the deadline, and change the application only as much as the business case needs.</p>
+  </section>
+
+  <section>
+    <h2 id="meters">How AWS charges</h2>
+    <p>Nearly every AWS bill line is one of four meters. Learn to read an architecture as a set of running meters and most cost questions become arithmetic.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Meter</th><th>What you pay for</th><th>Typical lever</th></tr></thead>
+      <tbody>
+        <tr><th>Compute time</th><td>Instance-hours or seconds (EC2, RDS, NAT gateway, load balancer), or invocation duration (Lambda, Fargate vCPU and memory per second).</td><td>Turn it off, make it smaller, commit to it for a discount, or use spare capacity (Spot).</td></tr>
+        <tr><th>Storage</th><td>Gigabyte-months stored, sometimes plus provisioned performance (EBS IOPS and throughput).</td><td>Cheaper class for colder data, lifecycle rules, delete what nobody reads.</td></tr>
+        <tr><th>Requests</th><td>API calls: S3 GET and PUT, DynamoDB read and write units, API Gateway calls, KMS calls.</td><td>Batch, cache, and avoid many tiny objects in classes with per-object overhead.</td></tr>
+        <tr><th>Data transfer</th><td>Gigabytes moving out of AWS, between Regions, between Availability Zones, or through a metered device such as a NAT gateway.</td><td>Keep traffic local, use endpoints, put a CDN in front.</td></tr>
+      </tbody>
+    </table></div>
+
+    <p>Two properties of these meters drive most design advice.</p>
+    <ul>
+      <li><strong>Idle provisioned capacity costs the same as busy capacity.</strong> An instance at 3% CPU bills the full hour, because you reserved the whole machine. That is why serverless and auto scaling are cost tools, not only scaling tools: they make the compute meter follow demand.</li>
+      <li><strong>Some meters run whether or not anything happens.</strong> A NAT gateway, an Application Load Balancer, an Elastic IP address that is not attached to a running instance, an interface endpoint and an idle RDS instance all bill by the hour. These are the classic "forgot it was there" costs. Public IPv4 addresses also bill by the hour now, attached or not.</li>
+    </ul>
+
+    <div class="callout why"><span class="label">Why</span><p>AWS prices what it has to hold for you. A provisioned resource reserves hardware, so it bills by time. A request-priced resource (Lambda, S3, DynamoDB on-demand) shares hardware across customers, so it bills by use. Choosing between them is choosing who carries the risk of idle capacity: you, or AWS for a higher unit price.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A test environment runs a t3.medium, an RDS instance, an ALB and a NAT gateway. Nobody uses it at night. Which meters keep running?</summary>
+        <div class="reveal-body"><p>All four bill by the hour regardless of traffic. Stopping the EC2 and RDS instances stops their compute meters (storage still bills), but the ALB and NAT gateway bill until you delete them. That is why teardown matters more than "scaling to zero" for always-on networking pieces.</p></div></details>
+      <details class="reveal"><summary>Why can a workload be cheaper on Lambda at low traffic but cheaper on EC2 at high, steady traffic?</summary>
+        <div class="reveal-body"><p>Lambda charges per request and per millisecond with no idle cost, so low or spiky traffic pays only for work done. At high steady utilisation, a right-sized instance (especially with a Savings Plan) has a lower unit cost per unit of work, because you are no longer paying AWS to carry the idle-capacity risk.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="data-transfer">Data transfer: the rules worth knowing</h2>
+    <p>Data transfer is the meter people forget, and the exam loves it because the rules are consistent once you see the logic: <strong>AWS charges when it has to carry your data across a boundary</strong> (between Availability Zones, between Regions, or out to the internet), and it does not charge for data coming in.</p>
+
+    <figure class="diagram ct-fig">
+      <svg viewBox="0 0 760 360" role="img" aria-labelledby="fig-ct-dt-title">
+        <title id="fig-ct-dt-title">A map of common data paths: internet, CloudFront, two Availability Zones and S3 in one Region, and a second Region. Green paths are free, red paths are charged, grey is mixed.</title>
+        <defs>
+          <marker id="ct-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ct-arr-allow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-allow" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ct-arr-deny" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-deny" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+
+        <rect class="d-box" x="20" y="20" width="140" height="50" rx="8"/>
+        <text class="d-title" x="90" y="50" text-anchor="middle">Internet users</text>
+        <rect class="d-box-info" x="20" y="150" width="140" height="50" rx="8"/>
+        <text class="d-title" x="90" y="180" text-anchor="middle">CloudFront</text>
+
+        <rect class="d-zone" x="200" y="10" width="380" height="330" rx="10"/>
+        <text class="d-muted" x="212" y="30">Region A</text>
+        <rect class="d-zone" x="215" y="40" width="170" height="180" rx="8"/>
+        <text class="d-muted" x="225" y="58">AZ a</text>
+        <rect class="d-zone" x="400" y="40" width="165" height="180" rx="8"/>
+        <text class="d-muted" x="410" y="58">AZ b</text>
+        <rect class="d-box" x="230" y="70" width="140" height="40" rx="8"/>
+        <text x="300" y="95" text-anchor="middle">EC2 web</text>
+        <rect class="d-box" x="230" y="150" width="140" height="40" rx="8"/>
+        <text x="300" y="175" text-anchor="middle">EC2 worker</text>
+        <rect class="d-box" x="412" y="70" width="140" height="40" rx="8"/>
+        <text x="482" y="95" text-anchor="middle">EC2 replica</text>
+        <rect class="d-box-accent" x="330" y="262" width="180" height="50" rx="8"/>
+        <text class="d-title" x="420" y="292" text-anchor="middle">S3 bucket</text>
+
+        <rect class="d-zone" x="600" y="10" width="150" height="330" rx="10"/>
+        <text class="d-muted" x="612" y="30">Region B</text>
+        <rect class="d-box" x="612" y="140" width="126" height="40" rx="8"/>
+        <text x="675" y="165" text-anchor="middle">EC2 DR copy</text>
+
+        <path class="d-line" d="M160 52L230 86" marker-end="url(#ct-arr)" marker-start="url(#ct-arr)"/>
+        <path class="d-line-allow" d="M300 110V150" marker-end="url(#ct-arr-allow)"/>
+        <path class="d-line-deny" d="M370 90H412" marker-end="url(#ct-arr-deny)"/>
+        <path class="d-line-allow" d="M320 190L380 262" marker-end="url(#ct-arr-allow)"/>
+        <path class="d-line-deny" d="M552 90L612 150" marker-end="url(#ct-arr-deny)"/>
+        <path class="d-line-allow" d="M330 290H230L160 190" marker-end="url(#ct-arr-allow)"/>
+        <path class="d-line-deny" d="M90 150V70" marker-end="url(#ct-arr-deny)"/>
+
+        <g class="ct-num">
+          <circle class="d-box-accent" cx="190" cy="46" r="11"/><text class="d-title" x="190" y="51" text-anchor="middle">1</text>
+          <circle class="d-box-accent" cx="320" cy="130" r="11"/><text class="d-title" x="320" y="135" text-anchor="middle">2</text>
+          <circle class="d-box-accent" cx="391" cy="122" r="11"/><text class="d-title" x="391" y="127" text-anchor="middle">3</text>
+          <circle class="d-box-accent" cx="396" cy="240" r="11"/><text class="d-title" x="396" y="245" text-anchor="middle">4</text>
+          <circle class="d-box-accent" cx="590" cy="102" r="11"/><text class="d-title" x="590" y="107" text-anchor="middle">5</text>
+          <circle class="d-box-accent" cx="178" cy="250" r="11"/><text class="d-title" x="178" y="255" text-anchor="middle">6</text>
+          <circle class="d-box-accent" cx="110" cy="110" r="11"/><text class="d-title" x="110" y="115" text-anchor="middle">7</text>
+        </g>
+      </svg>
+      <figcaption>Green paths are free, red ones are charged. Path 1 is free inbound and charged outbound.</figcaption>
+    </figure>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>#</th><th>Path</th><th>Billed?</th><th>Reason</th></tr></thead>
+      <tbody>
+        <tr><th>1</th><td>Internet to EC2, and back</td><td>In: free. Out: charged per GB, tiered.</td><td>AWS wants data in; carrying data out to the internet uses paid transit.</td></tr>
+        <tr><th>2</th><td>Instance to instance, same AZ, private IP</td><td>Free</td><td>Stays inside one data-centre group on the VPC fabric. Use a public or Elastic IP instead and it is billed, because the traffic is routed as if it left.</td></tr>
+        <tr><th>3</th><td>Instance to instance, different AZ, same Region</td><td>Charged, in each direction</td><td>AZs are physically separate sites joined by AWS-owned fibre; you pay for that link. This is the price of Multi-AZ resilience.</td></tr>
+        <tr><th>4</th><td>EC2 to S3 (or DynamoDB) in the same Region</td><td>Transfer free; requests billed</td><td>Regional services are reached inside the Region. Unless a NAT gateway sits in the path: then you pay NAT processing per GB.</td></tr>
+        <tr><th>5</th><td>Region A to Region B</td><td>Charged, by the source Region</td><td>Inter-Region traffic crosses the AWS backbone between continents or cities. Cross-Region replication of S3, RDS or DynamoDB runs this meter.</td></tr>
+        <tr><th>6</th><td>S3 (or another AWS origin) to CloudFront</td><td>Free</td><td>AWS does not charge origin fetches into its own CDN, so caching never makes you pay twice.</td></tr>
+        <tr><th>7</th><td>CloudFront to viewers</td><td>Charged, usually less than direct egress</td><td>Edge egress is priced separately, and cache hits also cut origin load and origin egress.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>The NAT gateway trap</h3>
+    <p>A NAT gateway has two meters: an hourly charge, and a per-GB <em>processing</em> charge on every byte that passes through it, in either direction. Picture a fleet of private instances pulling terabytes of game footage from S3 through a NAT gateway. The S3 transfer is free, but the NAT gateway bills processing on all of it.</p>
+    <p>The fix is a <strong>gateway VPC endpoint</strong> for S3 or DynamoDB. It is a route table entry, not a device, and it has no hourly or per-GB charge. Traffic to S3 now skips the NAT gateway entirely. For other services (ECR, CloudWatch, Secrets Manager), an <strong>interface endpoint</strong> also bypasses NAT, but it bills per hour per AZ plus a smaller per-GB charge. It is cheaper than NAT only when enough traffic flows through it.</p>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Reduce data transfer costs for private instances reading from S3" tempts you towards an interface endpoint (PrivateLink). Both work, but the gateway endpoint is free. Pick the interface endpoint only when the question needs access from on premises or from another Region, which gateway endpoints cannot provide.</p></div>
+
+    <div class="ct-play" id="ct-dt-quiz">
+      <h3>Data-transfer cost quiz</h3>
+      <p class="ct-hint">Pick a path, decide whether moving data along it is free or charged, then read why. Request and hourly charges are ignored here; only the per-GB transfer or processing meter counts.</p>
+      <div class="ct-row">
+        <label for="ct-path">Path</label>
+        <select id="ct-path" class="ct-select"></select>
+      </div>
+      <div class="ct-row">
+        <button type="button" class="btn" id="ct-guess-free">Free</button>
+        <button type="button" class="btn" id="ct-guess-paid">Charged</button>
+        <button type="button" class="btn small" id="ct-next">Random path</button>
+        <span class="ct-score" id="ct-score" aria-live="polite"></span>
+      </div>
+      <div class="ct-result" id="ct-result" hidden aria-live="polite">
+        <span class="ct-verdict" id="ct-verdict"></span><span class="ct-mark" id="ct-mark"></span>
+        <p class="ct-why" id="ct-why"></p>
+      </div>
+    </div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Inbound is free, same-AZ on private IPs is free, same-Region to S3 and DynamoDB is free. Out to the internet, across AZs, across Regions and through a NAT gateway are billed. Gateway endpoints and CloudFront are the two standard ways to make a bill smaller without changing the application.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A chatty microservice talks to its database in another AZ. Why does that cost money, and what do you trade if you "fix" it?</summary>
+        <div class="reveal-body"><p>Cross-AZ traffic is charged in each direction because it crosses the physical link between sites. Keeping compute and the primary database in one AZ removes the charge, but couples them to one AZ's fate. The usual answer is to accept the charge for Multi-AZ resilience and reduce chattiness with caching.</p></div></details>
+      <details class="reveal"><summary>Your NAT gateway bill is larger than your EC2 bill. What is the first thing you check?</summary>
+        <div class="reveal-body"><p>Whether the bulk of the traffic goes to S3 or DynamoDB. If it does, add gateway endpoints: they are free and take that traffic off the NAT gateway's per-GB processing meter.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="purchasing">Compute purchasing as a decision</h2>
+    <p>Module 3 covered the purchase options one by one. Here is the same material as one decision: you trade <strong>flexibility</strong> for <strong>discount</strong>, and Spot trades <strong>availability</strong> for the deepest discount.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Option</th><th>You commit to</th><th>Discount (up to)</th><th>Pick it when</th></tr></thead>
+      <tbody>
+        <tr><th>On-Demand</th><td>Nothing</td><td>None</td><td>Short, unpredictable or brand-new workloads you cannot size yet.</td></tr>
+        <tr><th>Compute Savings Plan</th><td>A dollar-per-hour spend for 1 or 3 years</td><td>About 66%</td><td>Steady spend that may change instance family, Region, OS, or move to Fargate or Lambda.</td></tr>
+        <tr><th>EC2 Instance Savings Plan</th><td>A dollar-per-hour spend on one instance family in one Region</td><td>About 72%</td><td>You are sure of the family and Region but want freedom on size, OS and tenancy.</td></tr>
+        <tr><th>Standard Reserved Instance</th><td>An instance type, Region, OS, tenancy</td><td>About 72%</td><td>Very stable fleets; also the only way to get a capacity reservation bundled with the discount (zonal RI).</td></tr>
+        <tr><th>Convertible Reserved Instance</th><td>Like Standard, but exchangeable</td><td>Less than Standard</td><td>Legacy flexibility; Savings Plans now cover most of the same need.</td></tr>
+        <tr><th>Spot</th><td>Nothing; AWS can reclaim with a two-minute warning</td><td>About 90%</td><td>Fault-tolerant, stateless or checkpointed work: batch, CI, rendering, big-data workers.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout why"><span class="label">Why</span><p>A commitment is worth a discount to AWS because it can plan capacity years ahead. The narrower the commitment (one family, one Region), the easier the planning, so the bigger the discount. Spot is cheapest because it is capacity AWS has already built and would otherwise leave idle; the price of that is that AWS takes it back when someone paying more needs it.</p></div>
+
+    <p>Real fleets layer these. A common shape for Courtside: a Compute Savings Plan sized to the lowest steady usage across the season, On-Demand for the peak above it, and Spot for the overnight season-simulation batch. An Auto Scaling group with a mixed instances policy can hold On-Demand and Spot capacity together and spread Spot across several instance types, which lowers the chance that all of them are reclaimed at once.</p>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>Savings Plans and Reserved Instances do not reserve capacity (except zonal RIs). If the question says "must be able to launch instances in a specific AZ during a known event", the answer is an On-Demand Capacity Reservation, optionally combined with a Savings Plan for the discount.</p></div>
+
+    <div class="callout new"><span class="label">Newer feature</span><p>Database Savings Plans (announced December 2025) extend the dollar-per-hour commitment model to managed databases such as Aurora, RDS, DynamoDB and ElastiCache, on a one-year term. It postdates the exam, so expect only to recognise the name; questions written for SAA-C03 use Reserved Instances for RDS and reserved capacity for DynamoDB.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A team plans to move half its EC2 workloads to Fargate next year. Which commitment keeps its discount through the move?</summary>
+        <div class="reveal-body"><p>A Compute Savings Plan. It applies to EC2, Fargate and Lambda usage, so the discount follows the spend. An EC2 Instance Savings Plan or Reserved Instance would sit unused once the instances are gone.</p></div></details>
+      <details class="reveal"><summary>Why is Spot wrong for the primary database even though it is the cheapest?</summary>
+        <div class="reveal-body"><p>Spot capacity can be reclaimed with two minutes' notice. A stateful primary database cannot lose its host on short notice without an outage. Spot fits work that can be interrupted and retried.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="right-sizing">Right-sizing: finding the waste</h2>
+    <p>Buying a discount on an oversized instance locks in waste. Right-size first, then commit. Two AWS tools find the candidates, and they look at different evidence.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>AWS Compute Optimizer</th><th>AWS Trusted Advisor</th></tr></thead>
+      <tbody>
+        <tr><th>What it does</th><td>Analyses utilisation metrics with machine learning and recommends a better type or size.</td><td>Runs a fixed list of best-practice checks across cost, security, fault tolerance, performance and service limits.</td></tr>
+        <tr><th>Covers</th><td>EC2 instances, Auto Scaling groups, EBS volumes, Lambda functions, ECS services on Fargate, RDS and more.</td><td>Broad: idle load balancers, unattached Elastic IPs, underused EBS volumes, low-utilisation instances, open security groups, MFA on root.</td></tr>
+        <tr><th>Output</th><td>"This m5.2xlarge would run fine as an m6g.xlarge", with projected utilisation and savings.</td><td>Red, amber or green status per check, with the affected resources listed.</td></tr>
+        <tr><th>Access</th><td>Opt in; free at default settings.</td><td>Core checks for everyone; the full set needs Business Support or higher.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>"Which instance size should this be?" points to Compute Optimizer. "Find idle and unused resources across the account" or "check against best practices" points to Trusted Advisor.</p></div>
+
+    <p>Compute Optimizer only sees memory if the CloudWatch agent publishes memory metrics, because the hypervisor cannot see inside the guest. Without them, a recommendation to downsize a memory-hungry instance may be wrong. Also look at Graviton (Arm) instance families: same workload, often a better price for the performance, if your software runs on Arm.</p>
+
+    <div class="callout new"><span class="label">Newer feature</span><p>Cost Optimization Hub gathers recommendations from Compute Optimizer, Savings Plans and other sources into one prioritised list across the organization, with savings already deduplicated. Recognise the name; the exam's answers use Compute Optimizer and Trusted Advisor.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Why right-size before buying a Savings Plan?</summary>
+        <div class="reveal-body"><p>A Savings Plan commits you to an hourly spend for one or three years. If you commit at today's oversized spend, you pay for the waste for the whole term even after you downsize.</p></div></details>
+      <details class="reveal"><summary>Compute Optimizer suggests halving an instance that keeps running out of memory. What is probably missing?</summary>
+        <div class="reveal-body"><p>Memory metrics. EC2 does not report guest memory by default; install the CloudWatch agent so Compute Optimizer can include memory in its analysis.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="storage">Storage cost levers</h2>
+    <p>Storage is cheap per gigabyte and expensive in aggregate, because it accumulates forever unless something deletes or moves it. Every lever below answers one question: how often is this data read, and how fast must it come back?</p>
+
+    <h3>S3 storage classes and lifecycle</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Class</th><th>Access pattern</th><th>Catch</th></tr></thead>
+      <tbody>
+        <tr><th>S3 Standard</th><td>Frequent, or unknown and short-lived</td><td>Highest storage price, no retrieval fee.</td></tr>
+        <tr><th>S3 Intelligent-Tiering</th><td>Unknown or changing</td><td>Small monitoring fee per object; objects under 128 KB are not moved between tiers. No retrieval fees.</td></tr>
+        <tr><th>S3 Standard-IA</th><td>Monthly-ish, needs milliseconds</td><td>Retrieval fee per GB, 30-day minimum, 128 KB minimum billable size.</td></tr>
+        <tr><th>S3 One Zone-IA</th><td>Like Standard-IA, but data you can recreate</td><td>Lives in one AZ; lost if that AZ is lost.</td></tr>
+        <tr><th>S3 Glacier Instant Retrieval</th><td>Quarterly, still needs milliseconds</td><td>Higher retrieval fee, 90-day minimum.</td></tr>
+        <tr><th>S3 Glacier Flexible Retrieval</th><td>Rare; minutes to hours is fine</td><td>Restore before reading, 90-day minimum.</td></tr>
+        <tr><th>S3 Glacier Deep Archive</th><td>Compliance archives; hours is fine</td><td>Cheapest storage, slowest restore, 180-day minimum.</td></tr>
+      </tbody>
+    </table></div>
+
+    <p><strong>Lifecycle rules</strong> move objects to colder classes on a schedule, or expire them, based on age since creation. They work when you know the pattern: "game footage is hot for a week, watched occasionally for a season, kept for three years". <strong>Intelligent-Tiering</strong> works when you do not: it watches each object and moves it automatically. Lifecycle rules can also expire old noncurrent versions and abort incomplete multipart uploads, two common sources of invisible growth.</p>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>Moving millions of tiny objects to Standard-IA or Glacier can raise the bill: each object is billed at a minimum size, each transition is a billed request, and Glacier classes add per-object metadata overhead. Infrequent-access classes pay off for larger objects that really are read rarely.</p></div>
+
+    <h3>Block and file storage</h3>
+    <ul>
+      <li><strong>EBS gp3 over gp2.</strong> gp2 ties IOPS to volume size, so people over-provision gigabytes to buy IOPS. gp3 gives a baseline of 3,000 IOPS and 125 MiB/s at any size, lets you buy more of each separately, and costs less per GB. Migrating is an online volume modification.</li>
+      <li><strong>Snapshots</strong> are incremental: each stores only blocks changed since the last one, so deleting an old snapshot never breaks newer ones. Amazon Data Lifecycle Manager creates and expires them on a schedule. The snapshot archive tier is much cheaper for snapshots kept for months, at the price of a slow restore and a minimum retention period.</li>
+      <li><strong>Unattached volumes</strong> keep billing after the instance is gone. Trusted Advisor and Compute Optimizer both flag them.</li>
+      <li><strong>EFS lifecycle management</strong> moves files not read for a set period from Standard to Infrequent Access and then Archive, and can move them back on first access. EFS One Zone classes cut cost further for data that does not need multi-AZ durability.</li>
+    </ul>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Known pattern: lifecycle rule. Unknown or changing pattern: Intelligent-Tiering. Recreatable data: One Zone. Compliance archive read once a year: Deep Archive.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Scout reports are read heavily for an unpredictable period after upload, then rarely. Lifecycle rule or Intelligent-Tiering?</summary>
+        <div class="reveal-body"><p>Intelligent-Tiering. A lifecycle rule moves objects on a fixed age, so it would either move hot reports too early (paying retrieval fees) or cold ones too late. Intelligent-Tiering reacts to actual access per object.</p></div></details>
+      <details class="reveal"><summary>Why did people provision 1 TB gp2 volumes for a 100 GB database?</summary>
+        <div class="reveal-body"><p>gp2 IOPS scale with size, so a bigger volume was the only way to get more IOPS. gp3 decouples IOPS and throughput from size, so you can buy 100 GB with the IOPS you need.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="databases">Database cost levers</h2>
+    <p>Databases are often the largest single line, because they are provisioned for peak and run all the time. The levers mirror compute.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Lever</th><th>How it saves</th><th>Use when</th></tr></thead>
+      <tbody>
+        <tr><th>Serverless or on-demand capacity</th><td>Aurora Serverless v2 scales capacity in small steps; DynamoDB on-demand charges per request.</td><td>Spiky, intermittent or unknown load; dev and test databases.</td></tr>
+        <tr><th>Provisioned plus reservation</th><td>RDS and Aurora Reserved Instances, DynamoDB reserved capacity on provisioned tables, ElastiCache reserved nodes.</td><td>Steady, predictable load for a year or more.</td></tr>
+        <tr><th>DynamoDB provisioned with auto scaling</th><td>Cheaper per unit than on-demand when traffic is smooth enough to track.</td><td>Predictable daily curves.</td></tr>
+        <tr><th>Cache in front</th><td>ElastiCache or DynamoDB Accelerator (DAX) absorbs repeated reads so the database can be smaller.</td><td>Read-heavy with repeated keys; tolerates slightly stale data.</td></tr>
+        <tr><th>Read replicas</th><td>Spread reads across copies so the primary need not be sized for all reads.</td><td>Read-heavy queries that vary, or reporting that needs SQL.</td></tr>
+        <tr><th>Right engine</th><td>Aurora or open-source engines avoid commercial licence cost; DynamoDB avoids instance cost entirely for key-value access.</td><td>Migrations off Oracle or SQL Server; simple access patterns on a relational instance.</td></tr>
+        <tr><th>Stop or schedule</th><td>Stop dev RDS instances outside working hours (they restart automatically after seven days).</td><td>Non-production.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout why"><span class="label">Why</span><p>A cache is usually cheaper than a replica for repeated reads, because one cache node serves far more reads per second than a database instance of the same price, and it does not have to store the whole dataset. A replica is better when reads are diverse or need full SQL, because a cache only helps for keys it has seen.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A league dashboard database is busy two hours on game nights and idle otherwise. What is the cost-optimised option?</summary>
+        <div class="reveal-body"><p>Aurora Serverless v2 (or DynamoDB on-demand if the access pattern is key-value). Capacity follows load, so you stop paying for a peak-sized instance through idle hours. A Reserved Instance would discount capacity that sits idle most of the week.</p></div></details>
+      <details class="reveal"><summary>The same 200 player profiles are read thousands of times a second. Read replica or cache?</summary>
+        <div class="reveal-body"><p>Cache. The working set is tiny and repeated, which is exactly where a cache gives the most reads per dollar and lets you shrink the database.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="network">Network cost levers</h2>
+    <p>Network costs come from always-on devices and from traffic crossing boundaries. The best-known trade-off is how many NAT gateways to run.</p>
+
+    <figure class="diagram ct-fig">
+      <svg viewBox="0 0 760 260" role="img" aria-labelledby="fig-ct-nat-title">
+        <title id="fig-ct-nat-title">One shared NAT gateway compared with one NAT gateway per Availability Zone</title>
+        <rect class="d-zone" x="10" y="10" width="360" height="240" rx="10"/>
+        <text class="d-title" x="190" y="32" text-anchor="middle">One shared NAT gateway</text>
+        <rect class="d-zone" x="25" y="45" width="155" height="145" rx="8"/>
+        <text class="d-muted" x="35" y="63">AZ a</text>
+        <rect class="d-box-accent" x="40" y="72" width="125" height="40" rx="8"/>
+        <text x="102" y="97" text-anchor="middle">NAT gateway</text>
+        <rect class="d-box" x="40" y="138" width="125" height="40" rx="8"/>
+        <text x="102" y="163" text-anchor="middle">Private app</text>
+        <path class="d-line-allow" d="M102 138V112"/>
+        <rect class="d-zone" x="195" y="45" width="160" height="145" rx="8"/>
+        <text class="d-muted" x="205" y="63">AZ b</text>
+        <rect class="d-box" x="215" y="138" width="125" height="40" rx="8"/>
+        <text x="277" y="163" text-anchor="middle">Private app</text>
+        <path class="d-line-deny" d="M215 150L165 100"/>
+        <text class="d-deny" x="290" y="112" text-anchor="middle">cross-AZ, charged</text>
+        <text class="d-muted" x="190" y="215" text-anchor="middle">One hourly charge</text>
+        <text class="d-muted" x="190" y="235" text-anchor="middle">AZ a outage cuts egress for AZ b too</text>
+
+        <rect class="d-zone" x="390" y="10" width="360" height="240" rx="10"/>
+        <text class="d-title" x="570" y="32" text-anchor="middle">One NAT gateway per AZ</text>
+        <rect class="d-zone" x="405" y="45" width="155" height="145" rx="8"/>
+        <text class="d-muted" x="415" y="63">AZ a</text>
+        <rect class="d-box-accent" x="420" y="72" width="125" height="40" rx="8"/>
+        <text x="482" y="97" text-anchor="middle">NAT gateway</text>
+        <rect class="d-box" x="420" y="138" width="125" height="40" rx="8"/>
+        <text x="482" y="163" text-anchor="middle">Private app</text>
+        <path class="d-line-allow" d="M482 138V112"/>
+        <rect class="d-zone" x="575" y="45" width="160" height="145" rx="8"/>
+        <text class="d-muted" x="585" y="63">AZ b</text>
+        <rect class="d-box-accent" x="592" y="72" width="125" height="40" rx="8"/>
+        <text x="654" y="97" text-anchor="middle">NAT gateway</text>
+        <rect class="d-box" x="592" y="138" width="125" height="40" rx="8"/>
+        <text x="654" y="163" text-anchor="middle">Private app</text>
+        <path class="d-line-allow" d="M654 138V112"/>
+        <text class="d-muted" x="570" y="215" text-anchor="middle">Two hourly charges, no cross-AZ hop</text>
+        <text class="d-muted" x="570" y="235" text-anchor="middle">Each AZ keeps egress if the other fails</text>
+      </svg>
+      <figcaption>A shared NAT gateway saves an hourly charge but adds cross-AZ transfer and a single point of failure.</figcaption>
+    </figure>
+
+    <p>Which is cheaper depends on traffic. With little egress, one gateway saves money. With heavy egress from the other AZ, the cross-AZ charge on every byte can outweigh the saved hourly fee. For production the exam expects one per AZ, because a NAT gateway is a zonal resource. For dev and test, one shared gateway, or none at all with endpoints, is the cost answer.</p>
+
+    <div class="callout new"><span class="label">Newer feature</span><p>NAT gateways can now also be created in a regional availability mode that spans AZs automatically. It postdates the exam; answer exam questions with the zonal model above.</p></div>
+
+    <h3>Other network levers</h3>
+    <ul>
+      <li><strong>Gateway endpoints</strong> for S3 and DynamoDB: free, and they take traffic off NAT.</li>
+      <li><strong>CloudFront</strong> in front of S3, ALB or API Gateway: origin fetch is free, edge egress is cheaper than most direct egress, and cache hits shrink origin capacity.</li>
+      <li><strong>Hybrid links.</strong> Site-to-Site VPN is cheap to start and runs over the internet. Direct Connect has a port-hour charge and a lead time, but a much lower per-GB data-transfer-out rate, and steady bandwidth. Large, steady volumes to on premises favour Direct Connect; small or bursty ones favour VPN.</li>
+      <li><strong>Keep chatty pairs together.</strong> Put tightly coupled services in the same AZ where resilience allows, or reduce chatter with batching and caching.</li>
+      <li><strong>Release unused public IPv4 addresses</strong>, which bill hourly.</li>
+    </ul>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A dev VPC has a NAT gateway per AZ in three AZs and almost no traffic. What is the cheapest change that keeps instances patchable?</summary>
+        <div class="reveal-body"><p>Drop to one NAT gateway (accepting reduced resilience in dev), and add gateway endpoints for S3 and DynamoDB. Most of the cost was three hourly charges, not traffic.</p></div></details>
+      <details class="reveal"><summary>A data warehouse sends 50 TB a month back to an on-premises data centre. VPN or Direct Connect, on cost?</summary>
+        <div class="reveal-body"><p>Direct Connect. Its lower per-GB transfer-out rate on that steady volume outweighs the port charge. VPN traffic leaves at internet egress rates.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="serverless">Serverless and containers as cost tools</h2>
+    <p>Serverless services move the idle-capacity risk to AWS. You pay per request or per second of work, so a workload that is idle 90% of the time pays for 10%. That makes Lambda, Fargate, DynamoDB on-demand, Aurora Serverless v2, Step Functions and S3 the default cost answer for spiky, unpredictable or low-volume work.</p>
+    <p>Containers save money a different way: <strong>bin packing</strong>. Many small services share one instance, so a fleet of half-empty VMs becomes fewer, fuller hosts. On ECS or EKS with EC2 capacity, Spot capacity providers add the Spot discount for interruptible tasks. Fargate removes host management, and Fargate Spot discounts interruptible tasks.</p>
+    <div class="callout trap"><span class="label">Exam trap</span><p>Serverless is not always cheapest. A function that runs flat-out all day costs more on Lambda than a right-sized instance with a Savings Plan. Look for the words "steady", "predictable" and "24/7" before choosing serverless on cost grounds.</p></div>
+    <p>Use the operational-overhead side too. The exam often asks for "most cost-effective with least operational overhead", and managed or serverless services win the second half even when the raw price is close.</p>
+  </section>
+
+  <section>
+    <h2 id="visibility">Cost visibility and control</h2>
+    <p>You cannot cut what you cannot see. The tools fall into three jobs: <strong>explain</strong> past spending, <strong>warn or act</strong> on future spending, and <strong>attribute</strong> spending to owners.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Tool</th><th>Job</th><th>Key behaviour</th></tr></thead>
+      <tbody>
+        <tr><th>AWS Cost Explorer</th><td>Explain</td><td>Interactive charts by service, account, Region, tag; forecasts up to 18 months ahead (monthly) or 3 months (daily); Savings Plan and RI recommendations and coverage reports.</td></tr>
+        <tr><th>AWS Budgets</th><td>Warn or act</td><td>Thresholds on cost, usage, or Savings Plan and RI coverage and utilisation; alerts on actual or forecast spend.</td></tr>
+        <tr><th>Budget actions</th><td>Act</td><td>When a threshold is hit, apply an IAM policy or a service control policy, or stop EC2 and RDS instances, automatically or after approval.</td></tr>
+        <tr><th>Cost Anomaly Detection</th><td>Warn</td><td>Machine learning learns your normal spend and alerts on unusual spikes, with root-cause hints. No threshold to guess.</td></tr>
+        <tr><th>Cost and Usage Report (CUR)</th><td>Explain, in depth</td><td>The most detailed billing data, line by line, delivered to S3; query it with Athena or load it into Amazon QuickSight (the exam's name; now Quick Sight, a feature of AWS Quick). Now delivered through Data Exports.</td></tr>
+        <tr><th>Cost allocation tags</th><td>Attribute</td><td>Tags such as <code>team=falcons</code> become bill dimensions once activated in the management account.</td></tr>
+        <tr><th>Consolidated billing</th><td>Attribute and save</td><td>One bill for the organization; usage is pooled for volume tiers, and RI and Savings Plan discounts are shared across accounts.</td></tr>
+      </tbody>
+    </table></div>
+
+    <ul>
+      <li><strong>Tags only count from activation onward.</strong> Activating a cost allocation tag does not relabel past bills, which is why a tagging policy belongs at the start of a project. Tag policies in AWS Organizations enforce consistent keys and values.</li>
+      <li><strong>Discount sharing is on by default</strong> across the organization. An unused Reserved Instance in the Comets account can cover matching usage in the Tide account. The management account can turn sharing off for specific accounts.</li>
+      <li><strong>Budgets warn; they do not cap.</strong> AWS has no hard spending limit. A budget action that applies a deny policy or stops instances is the closest thing to a brake.</li>
+    </ul>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>"Why did we spend this?" is Cost Explorer. "Tell me before we exceed X" is Budgets. "Tell me when something unusual happens" is Cost Anomaly Detection. "Give me every line item for custom analysis" is the Cost and Usage Report.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Finance wants each team's monthly cost, and some resources are untagged. What two things do you need?</summary>
+        <div class="reveal-body"><p>Activated cost allocation tags (applied consistently, ideally enforced with tag policies) and a report grouped by those tags in Cost Explorer or the CUR. Separate accounts per team give the same answer without depending on tags.</p></div></details>
+      <details class="reveal"><summary>A sandbox account must stop launching instances once it spends $200 this month. What do you configure?</summary>
+        <div class="reveal-body"><p>An AWS Budget with a budget action at $200 that applies an SCP or IAM policy denying launches (and optionally stops running instances). An alert alone would not stop anything.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="migration">Migration: strategies and services</h2>
+    <p>Migration questions ask two things: <em>how much do we change the application</em>, and <em>which service moves this kind of thing</em>. The first is the seven Rs; the second is a short service map.</p>
+
+    <h3>The seven Rs, in brief</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Strategy</th><th>What happens</th><th>Typical cue</th></tr></thead>
+      <tbody>
+        <tr><th>Retire</th><td>Turn it off.</td><td>Nobody uses it.</td></tr>
+        <tr><th>Retain</th><td>Leave it where it is for now.</td><td>Recent hardware, regulatory hold, not worth moving yet.</td></tr>
+        <tr><th>Rehost</th><td>Lift and shift servers as they are onto EC2.</td><td>"Quickly", "minimal changes", data-centre exit deadline.</td></tr>
+        <tr><th>Relocate</th><td>Move a whole hypervisor estate, such as VMware Cloud on AWS.</td><td>Keep VMware tooling, no VM changes.</td></tr>
+        <tr><th>Repurchase</th><td>Replace with a SaaS product.</td><td>Commodity app such as CRM or email.</td></tr>
+        <tr><th>Replatform</th><td>Lift, tinker and shift: same code, managed platform underneath (self-managed MySQL to RDS).</td><td>"Reduce operational overhead without changing code."</td></tr>
+        <tr><th>Refactor</th><td>Re-architect, often to serverless or containers.</td><td>New features, scale or agility the old design cannot give.</td></tr>
+      </tbody>
+    </table></div>
+
+    <figure class="diagram ct-fig">
+      <svg viewBox="0 0 760 300" role="img" aria-labelledby="fig-ct-mig-title">
+        <title id="fig-ct-mig-title">Migration service map: discovery feeds four movers, for servers, databases, files online and data offline, all landing in an AWS Region</title>
+        <defs>
+          <marker id="ct-arr-mig" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-box-info" x="20" y="115" width="150" height="70" rx="8"/>
+        <text class="d-title" x="95" y="145" text-anchor="middle">Discover</text>
+        <text class="d-muted" x="95" y="165" text-anchor="middle">servers, dependencies</text>
+
+        <rect class="d-box" x="210" y="20" width="250" height="50" rx="8"/>
+        <text class="d-title" x="335" y="41" text-anchor="middle">Application Migration Service</text>
+        <text class="d-muted" x="335" y="60" text-anchor="middle">servers, rehost</text>
+        <rect class="d-box" x="210" y="90" width="250" height="50" rx="8"/>
+        <text class="d-title" x="335" y="111" text-anchor="middle">DMS + Schema Conversion</text>
+        <text class="d-muted" x="335" y="130" text-anchor="middle">databases, ongoing replication</text>
+        <rect class="d-box" x="210" y="160" width="250" height="50" rx="8"/>
+        <text class="d-title" x="335" y="181" text-anchor="middle">DataSync, Transfer Family</text>
+        <text class="d-muted" x="335" y="200" text-anchor="middle">files over the network</text>
+        <rect class="d-box" x="210" y="230" width="250" height="50" rx="8"/>
+        <text class="d-title" x="335" y="251" text-anchor="middle">Snowball Edge</text>
+        <text class="d-muted" x="335" y="270" text-anchor="middle">bulk data, shipped offline</text>
+
+        <rect class="d-box-accent" x="580" y="115" width="160" height="70" rx="8"/>
+        <text class="d-title" x="660" y="145" text-anchor="middle">AWS Region</text>
+        <text class="d-muted" x="660" y="165" text-anchor="middle">EC2, RDS, S3, EFS</text>
+
+        <path class="d-line" d="M170 140L210 45M170 145L210 115M170 155L210 185M170 160L210 255"/>
+        <path class="d-line-accent" d="M460 45L580 135" marker-end="url(#ct-arr-mig)"/>
+        <path class="d-line-accent" d="M460 115L580 145" marker-end="url(#ct-arr-mig)"/>
+        <path class="d-line-accent" d="M460 185L580 155" marker-end="url(#ct-arr-mig)"/>
+        <path class="d-line-accent" d="M460 255L580 165" marker-end="url(#ct-arr-mig)"/>
+      </svg>
+      <figcaption>Choose the mover by what you are moving: whole servers, live databases, files online, or bulk data offline.</figcaption>
+    </figure>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Service</th><th>Moves</th><th>How, and why that matters</th></tr></thead>
+      <tbody>
+        <tr><th>AWS Application Discovery Service</th><td>Nothing; it inventories</td><td>Collects server configuration, utilisation and network dependencies (agent-based or agentless) so you can right-size and plan move groups.</td></tr>
+        <tr><th>AWS Migration Hub</th><td>Nothing; it tracks</td><td>One place to see migration status across tools and plan waves.</td></tr>
+        <tr><th>AWS Application Migration Service (MGN, also AWS Transform MGN)</th><td>Whole servers</td><td>Continuous block-level replication into a staging area, then a short cutover that launches EC2 instances. Minimal downtime, no application change: the rehost tool.</td></tr>
+        <tr><th>AWS Database Migration Service (DMS)</th><td>Database data</td><td>Full load plus change data capture keeps the source live while the target catches up. Homogeneous (MySQL to RDS MySQL) or heterogeneous (Oracle to Aurora PostgreSQL).</td></tr>
+        <tr><th>DMS Schema Conversion and AWS Schema Conversion Tool</th><td>Schema and code</td><td>Converts tables, views and stored procedures between engines. Needed only for heterogeneous moves; DMS moves rows, not schema logic.</td></tr>
+        <tr><th>AWS DataSync</th><td>Files and objects online</td><td>Agent-based, incremental, verified transfer from NFS, SMB, HDFS or other clouds to S3, EFS or FSx, on a schedule.</td></tr>
+        <tr><th>AWS Transfer Family</th><td>Files via SFTP, FTPS, FTP, AS2</td><td>Managed endpoints for partners who keep their existing file-transfer clients, landing in S3 or EFS.</td></tr>
+        <tr><th>AWS Snowball Edge</th><td>Bulk data offline</td><td>A rugged device shipped to you. Wins when the network would take weeks, or when there is no usable link.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout why"><span class="label">Why</span><p>Network versus device is arithmetic. 100 TB over a dedicated 1 Gbps link takes roughly nine to ten days at full speed, and real links rarely run at full speed while also carrying business traffic. A device that takes a week round trip wins once the link is slow, shared or expensive. When the question gives a deadline and a bandwidth, do the division.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>DMS alone cannot convert an Oracle schema to PostgreSQL. A heterogeneous migration needs schema conversion first, then DMS for the data. And Application Migration Service is wrong for "migrate the database to Amazon RDS": it produces EC2 instances, not a managed database.</p></div>
+
+    <div class="callout new"><span class="label">Newer feature</span><p>Service availability has shifted since the exam was written. Snowcone and Snowmobile were retired; AWS Migration Hub, Application Discovery Service and the Snowball Edge device types stopped accepting new customers in November 2025, with AWS Transform positioned as the agentic migration and modernization service. The exam still asks about the older services by name, so learn their roles as shown here.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Forty Windows and Linux servers must move to AWS in six weeks with no code changes and less than an hour of downtime each. Which service?</summary>
+        <div class="reveal-body"><p>AWS Application Migration Service. Continuous block replication keeps the copy current, so cutover is short, and it is a pure rehost.</p></div></details>
+      <details class="reveal"><summary>A SQL Server database must move to Aurora PostgreSQL while the source keeps taking writes. What is the sequence?</summary>
+        <div class="reveal-body"><p>Convert the schema (DMS Schema Conversion or AWS SCT), then run DMS with full load plus change data capture until the target is in sync, then cut over.</p></div></details>
+      <details class="reveal"><summary>500 TB of archive footage, a 200 Mbps shared link, and a three-week deadline. Which service, and why?</summary>
+        <div class="reveal-body"><p>Snowball Edge devices. At 200 Mbps, 500 TB would take many months; physical shipping is the only way to meet the deadline.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="hybrid">Hybrid options</h2>
+    <p>Not everything leaves the data centre. Two services bring AWS to the data rather than the other way round.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>AWS Storage Gateway</th><th>AWS Outposts</th></tr></thead>
+      <tbody>
+        <tr><th>What it is</th><td>A VM or appliance on premises that presents AWS storage through local protocols, with a local cache.</td><td>AWS-owned racks or servers in your data centre, running EC2, EBS, ECS, RDS and more, managed by AWS.</td></tr>
+        <tr><th>Flavours</th><td>S3 File Gateway (NFS or SMB to S3), FSx File Gateway (closed to new customers since October 2024), Volume Gateway (iSCSI, cached or stored), Tape Gateway (virtual tape library to S3 Glacier classes).</td><td>Racks and smaller servers.</td></tr>
+        <tr><th>Picks it when</th><td>On-premises apps need cloud storage capacity, backup or tape replacement without changing their protocol.</td><td>Very low latency to on-premises systems, local data processing, or data residency, with the same AWS APIs.</td></tr>
+        <tr><th>Cost angle</th><td>Replaces expanding on-premises storage and physical tape with pay-as-you-go S3 storage.</td><td>A committed term; expensive, so only when latency or residency requires it.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>"Replace tape backups" is Tape Gateway. "On-premises file shares backed by S3" is S3 File Gateway. "AWS services in our own data centre for latency or residency" is Outposts.</p></div>
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Why is Storage Gateway a migration aid as well as a hybrid service?</summary>
+        <div class="reveal-body"><p>It moves data into S3 through protocols the on-premises applications already use, so you can shift storage first and the applications later, without a big-bang cutover.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="in-the-lab">In the lab</h2>
+    <p>The lab turns this page into an audit of everything you have built for Courtside so far.</p>
+    <ul>
+      <li><strong>Tag, then read.</strong> You will apply <code>team</code> and <code>module</code> tags, activate them as cost allocation tags, and group Cost Explorer by them. Expect a gap: tags only count from activation.</li>
+      <li><strong>Find the three avoidable costs.</strong> The usual suspects from this page: a NAT gateway carrying S3 traffic (fix with a gateway endpoint), an idle load balancer (an hourly meter with no requests) and an over-provisioned database (Compute Optimizer or Trusted Advisor will point at it).</li>
+      <li><strong>Put on a brake.</strong> A budget with a budget action shows the difference between warning and acting.</li>
+      <li><strong>Run the season simulation on Spot</strong> with an On-Demand fallback, and observe how a mixed instances policy keeps the job running when Spot capacity disappears.</li>
+    </ul>
+    <div class="callout cost"><span class="label">Cost</span><p>Your account already has a $20 monthly budget and Cost Anomaly Detection. The lab adds no always-on resources beyond what earlier modules left running, and its main goal is to find and delete those.</p></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  var PATHS = [
+    { label: "Internet upload into an EC2 instance", free: true, why: "Inbound data transfer from the internet is free. AWS wants your data in." },
+    { label: "EC2 instance serving responses to the internet", free: false, why: "Data transfer out to the internet is billed per GB, in tiers that get cheaper with volume." },
+    { label: "EC2 to EC2, same AZ, private IP addresses", free: true, why: "Traffic stays on the VPC fabric inside one Availability Zone, so there is no transfer charge." },
+    { label: "EC2 to EC2, same AZ, using a public or Elastic IP", free: false, why: "Addressing the other instance by a public IP routes the traffic as if it left the VPC, so it is billed even within one AZ. Use private IPs." },
+    { label: "EC2 to EC2 in different AZs, same Region", free: false, why: "Cross-AZ traffic is charged in each direction, because it crosses the physical link between separate sites. This is the price of Multi-AZ designs." },
+    { label: "EC2 to S3 in the same Region (public subnet)", free: true, why: "Transfer between EC2 and S3 in the same Region is free. You still pay for S3 requests." },
+    { label: "Private EC2 to S3 via a NAT gateway", free: false, why: "The S3 transfer itself is free, but the NAT gateway bills a per-GB processing charge on every byte that passes through it." },
+    { label: "Private EC2 to S3 via a gateway VPC endpoint", free: true, why: "Gateway endpoints for S3 and DynamoDB have no hourly or per-GB charge, and they keep the traffic off the NAT gateway." },
+    { label: "Private EC2 to Secrets Manager via an interface endpoint", free: false, why: "Interface endpoints (PrivateLink) bill per hour per AZ and per GB processed. Often cheaper than NAT for heavy traffic, but not free." },
+    { label: "S3 origin to CloudFront (origin fetch)", free: true, why: "Transfer from AWS origins into CloudFront is not charged, so adding a CDN never makes you pay twice for the same bytes." },
+    { label: "CloudFront edge to viewers", free: false, why: "Edge egress is billed per GB, usually at a lower rate than direct egress from the Region, and caching also cuts origin load." },
+    { label: "EC2 in Region A to EC2 in Region B", free: false, why: "Inter-Region transfer is billed, charged by the source Region, because it crosses the AWS backbone between Regions." },
+    { label: "S3 Cross-Region Replication of new objects", free: false, why: "Replication to another Region pays inter-Region transfer plus replication requests. Same-Region Replication avoids the transfer charge." },
+    { label: "VPC peering between instances in the same AZ", free: true, why: "Peered traffic that stays within one Availability Zone (same AZ ID) is free. If it crosses AZs, the cross-AZ charge applies." },
+    { label: "DynamoDB global table replicating to another Region", free: false, why: "Global tables pay for replicated writes and inter-Region data transfer, the cost of active-active across Regions." }
+  ];
+
+  var sel = document.getElementById("ct-path");
+  var res = document.getElementById("ct-result");
+  var verdict = document.getElementById("ct-verdict");
+  var mark = document.getElementById("ct-mark");
+  var why = document.getElementById("ct-why");
+  var scoreEl = document.getElementById("ct-score");
+  if (!sel) return;
+
+  var right = 0, tried = 0, answered = {};
+
+  for (var i = 0; i < PATHS.length; i++) {
+    var opt = document.createElement("option");
+    opt.value = String(i);
+    opt.textContent = PATHS[i].label;
+    sel.appendChild(opt);
+  }
+
+  function hide() { res.hidden = true; res.className = "ct-result"; }
+
+  function guess(saysFree) {
+    var idx = parseInt(sel.value, 10);
+    var p = PATHS[idx];
+    var ok = (saysFree === p.free);
+    if (!answered[idx]) {
+      answered[idx] = true;
+      tried++;
+      if (ok) right++;
+      scoreEl.textContent = right + " of " + tried + " right";
+    }
+    res.className = "ct-result " + (p.free ? "ct-is-free" : "ct-is-paid");
+    verdict.textContent = p.free ? "FREE" : "CHARGED";
+    mark.textContent = ok ? "You got it." : "Not quite.";
+    why.textContent = p.why;
+    res.hidden = false;
+  }
+
+  document.getElementById("ct-guess-free").addEventListener("click", function () { guess(true); });
+  document.getElementById("ct-guess-paid").addEventListener("click", function () { guess(false); });
+  document.getElementById("ct-next").addEventListener("click", function () {
+    var cur = parseInt(sel.value, 10), n = cur;
+    while (n === cur && PATHS.length > 1) { n = Math.floor(Math.random() * PATHS.length); }
+    sel.value = String(n);
+    hide();
+    sel.focus();
+  });
+  sel.addEventListener("change", hide);
+})();
+</script>
+</body>
+</html>

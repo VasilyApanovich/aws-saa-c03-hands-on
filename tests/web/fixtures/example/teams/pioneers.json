@@ -1,0 +1,47 @@
+{
+  "id": "pioneers",
+  "name": "Pioneers",
+  "arena": "Frontier Fieldhouse",
+  "roster": [
+    {
+      "number": 4,
+      "name": "Gideon Thistlewood",
+      "position": "G"
+    },
+    {
+      "number": 12,
+      "name": "Anselm Oduya",
+      "position": "G"
+    },
+    {
+      "number": 14,
+      "name": "Cyrus Pemberton-Achebe",
+      "position": "F"
+    },
+    {
+      "number": 25,
+      "name": "Jasper Vukovic-Reyes",
+      "position": "F"
+    },
+    {
+      "number": 31,
+      "name": "Ondrej Lafleur",
+      "position": "C"
+    },
+    {
+      "number": 0,
+      "name": "Barnaby Asante-Wolfe",
+      "position": "G"
+    },
+    {
+      "number": 20,
+      "name": "Quentin Haverkamp",
+      "position": "F"
+    },
+    {
+      "number": 41,
+      "name": "Isidore Mensah-Larkin",
+      "position": "C"
+    }
+  ]
+}

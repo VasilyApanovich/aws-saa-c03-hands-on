@@ -1,0 +1,15 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DoorMayAssumeAndTagWithTeamOnly",
+      "Effect": "Allow",
+      "Principal": { "AWS": "arn:aws:iam::__ACCOUNT__:role/locker-room-door-role" },
+      "Action": ["sts:AssumeRole", "sts:TagSession"],
+      "Condition": {
+        "StringLike": { "aws:RequestTag/team": "*" },
+        "ForAllValues:StringEquals": { "aws:TagKeys": ["team"] }
+      }
+    }
+  ]
+}

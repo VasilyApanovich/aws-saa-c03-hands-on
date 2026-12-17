@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab: the playbook vault · Module 1 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  .lab-map { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin: 18px 0; padding: 0; list-style: none; }
+  .lab-map li { margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14.5px; }
+  .lab-map b { display: block; }
+  .lab-map span { color: var(--muted); font-size: 13px; }
+  .level-tag { display: inline-block; margin-right: 8px; padding: 1px 9px; border-radius: 999px; background: var(--deny-soft); color: var(--deny); font-size: 12.5px; font-weight: 700; vertical-align: middle; }
+  .iam-stretch { display: inline-block; margin-left: 8px; padding: 1px 9px; border-radius: 999px; background: var(--info-soft); color: var(--info); font-size: 12.5px; font-weight: 700; vertical-align: middle; }
+</style>
+</head>
+<body data-root="../../" data-module="m01" data-page="lab">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 1 · Lab</p>
+    <h1>The playbook vault</h1>
+    <p class="lede">Add a playbook vault to Courtside (an S3 bucket of files and a DynamoDB index) where each team reads only its own playbooks, give the league office and an outside auditor the right access, put a guardrail around the sandbox account, then defend the vault against break-ins. The vault stays deployed for the rest of the course.</p>
+    <ul class="chips">
+      <li class="chip">About 2 h 45, plus 1 h 15 of stretch</li>
+      <li class="chip accent">Exam task 1.1</li>
+      <li class="chip" data-steps-counter>0 steps done</li>
+    </ul>
+  </div>
+
+  <section>
+    <div class="callout checkpoint"><span class="label">Verified</span><p>This lab has been run end to end on a real account.</p></div>
+    <p>Identity and access management is about 30% of the exam, so this lab is deliberately longer than the others: the core path is about 2 hours 45 minutes. Split it over two sittings if you like; Part 0 is how every sitting starts.</p>
+
+    <h2 id="what-you-build">What you build</h2>
+    <p><strong>Everything here is software: picture a team's staff app, not a building.</strong> The <em>vault</em> is an S3 bucket of playbook files (<code>teams/falcons/…</code>, <code>teams/comets/…</code>) plus a DynamoDB table that indexes them. A <em>badge</em> is the ID string the app sends for a coach or scout, such as <code>C-SCOUT-07</code>. The <em>locker-room door</em> is a Lambda function that looks the badge up in a roster table and hands back temporary AWS credentials that reach only that team's files. A trusted middleman that checks who you are and hands out short-lived, narrowly scoped credentials is a common pattern, sometimes called a token vending machine. The lab skips the app's sign-in screen, so a badge here is only a string that anyone who knows it could send; Module 5 covers how a real app signs people in, with Amazon Cognito.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 390" role="img" aria-labelledby="fig-lab-title"><title id="fig-lab-title">Inside the sandbox account, a coach's or scout's app sends a badge ID to the locker-room door Lambda function, which assumes the team-access role with a session tag and returns temporary credentials that reach only that team's objects in S3 and rows in DynamoDB. The Lab 0 platform sits beside the vault unchanged, and the management account attaches a Region guardrail to the sandbox's organizational unit.</title>
+        <defs>
+          <marker id="lab-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead"/></marker>
+          <marker id="lab-arrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead-accent"/></marker>
+        </defs>
+        <rect x="270" y="14" width="476" height="362" rx="12" class="d-zone"/>
+        <text x="286" y="36" class="d-muted">Sandbox account · Sandbox OU · Courtside-Vault (stays)</text>
+
+        <rect x="14" y="118" width="150" height="62" rx="8" class="d-box"/>
+        <text x="89" y="144" text-anchor="middle" class="d-title">Coach or scout</text>
+        <text x="89" y="163" text-anchor="middle" class="d-muted">sends a badge ID</text>
+
+        <rect x="296" y="110" width="170" height="78" rx="8" class="d-box-accent"/>
+        <text x="381" y="136" text-anchor="middle" class="d-title">locker-room-door</text>
+        <text x="381" y="155" text-anchor="middle" class="d-muted">Lambda, Python</text>
+        <text x="381" y="173" text-anchor="middle" class="d-muted">looks the badge up</text>
+
+        <rect x="296" y="232" width="170" height="60" rx="8" class="d-box-accent"/>
+        <text x="381" y="258" text-anchor="middle" class="d-title">Roster table</text>
+        <text x="381" y="277" text-anchor="middle" class="d-muted">badge → team</text>
+
+        <rect x="296" y="52" width="170" height="40" rx="8" class="d-box-info"/>
+        <text x="381" y="77" text-anchor="middle" class="d-title">STS</text>
+
+        <rect x="556" y="52" width="174" height="78" rx="8" class="d-box-accent"/>
+        <text x="643" y="78" text-anchor="middle" class="d-title">team-access role</text>
+        <text x="643" y="97" text-anchor="middle" class="d-muted">one policy for all teams</text>
+        <text x="643" y="116" text-anchor="middle" class="d-mono">tag: team=comets</text>
+
+        <rect x="556" y="166" width="174" height="56" rx="8" class="d-box-accent"/>
+        <text x="643" y="190" text-anchor="middle" class="d-title">S3 vault</text>
+        <text x="643" y="209" text-anchor="middle" class="d-mono">teams/comets/…</text>
+
+        <rect x="556" y="240" width="174" height="56" rx="8" class="d-box-accent"/>
+        <text x="643" y="264" text-anchor="middle" class="d-title">Playbook index</text>
+        <text x="643" y="283" text-anchor="middle" class="d-mono">partition: comets</text>
+
+        <rect x="296" y="318" width="434" height="44" rx="8" class="d-box"/>
+        <text x="513" y="345" text-anchor="middle" class="d-muted">Lab 0 platform, unchanged: Courtside-Scores, Courtside-SiteV0</text>
+
+        <rect x="14" y="232" width="226" height="96" rx="8" class="d-box"/>
+        <text x="127" y="258" text-anchor="middle" class="d-title">Management account</text>
+        <text x="127" y="278" text-anchor="middle" class="d-muted">Organizations, account access</text>
+        <text x="127" y="306" text-anchor="middle" class="d-accent">SCP: two Regions only</text>
+
+        <path d="M164 142 H294" class="d-line" marker-end="url(#lab-arrow)"/>
+        <text x="229" y="134" text-anchor="middle" class="d-muted">1 badge ID</text>
+        <path d="M381 188 V230" class="d-line" marker-end="url(#lab-arrow)"/>
+        <text x="392" y="214" class="d-muted">2</text>
+        <path d="M381 110 V94" class="d-line-accent" marker-end="url(#lab-arrow-a)"/>
+        <text x="392" y="106" class="d-muted">3 AssumeRole + tag</text>
+        <path d="M466 72 H554" class="d-line-accent" marker-end="url(#lab-arrow-a)"/>
+        <path d="M294 158 H166" class="d-line" marker-end="url(#lab-arrow)"/>
+        <text x="229" y="176" text-anchor="middle" class="d-muted">4 credentials</text>
+        <path d="M643 130 V164" class="d-line" marker-end="url(#lab-arrow)"/>
+        <path d="M600 130 V148 H540 V268 H554" class="d-line" marker-end="url(#lab-arrow)"/>
+        <text x="652" y="152" class="d-muted">5</text>
+        <path d="M240 300 H268" class="d-line-accent" marker-end="url(#lab-arrow-a)"/>
+      </svg>
+      <figcaption>Everything in the accent colour is this lab's work and stays deployed. Step 5 is the point: the temporary credentials reach only that team's objects and index rows. The door enforces nothing about objects; it only decides which tag the session carries, and IAM does the rest.</figcaption>
+    </figure>
+
+    <ul class="lab-map">
+      <li><b>Part 0 · Start of every sitting</b><span>5 min · sign-in, venv, ready</span></li>
+      <li><b>Part 1 · Look at what you built in Lab 0</b><span>15 min · member accounts, trust policies, assumed roles</span></li>
+      <li><b>Part 2 · Team-scoped access</b><span>55 min · roles, STS, session tags</span></li>
+      <li><b>Part 3 · Office and auditor</b><span>35 min · explicit deny, cross-account</span></li>
+      <li><b>Part 4 · A guardrail</b><span>20 min · service control policy</span></li>
+      <li><b>Part 5 · The heist, levels 1–3</b><span>25 min · identity, resource and trust policies</span></li>
+      <li><b>Part 6 · The presigned shortcut</b><span>Stretch · 30 min · Python, signer's permissions</span></li>
+      <li><b>Part 7 · The heist, levels 4–6</b><span>Stretch · 45 min · session tags, boundary, SCP</span></li>
+      <li><b>Part 8 · Wrap up</b><span>10 min · prove it, what stays</span></li>
+    </ul>
+
+    <div class="callout cost"><span class="label">Cost</span>
+      <p><strong>Platform stacks, idle:</strong> <code>Courtside-Vault</code> costs nothing while idle. IAM roles, STS and service control policies are free; the bucket holds a dozen small text files, the two on-demand tables a few dozen rows, and the function and its one-week log group bill only when invoked. Expect cents per month at most.</p>
+      <p><strong>Session stacks, per hour:</strong> none. This lab deploys no session stack.</p>
+    </div>
+
+    <div class="callout rule"><span class="label">House rules</span>
+      <p><strong>You write the policies.</strong> Every access decision lives in a JSON file under <code>infra/policies/lab01/</code>. The CDK stack only wires those files to resources, and it avoids CDK's <code>grant</code> helpers on purpose, because they write the policy for you.</p>
+      <p><strong>The referee decides.</strong> <code>tools/referee.py</code> calls the real AWS APIs as each character and reports what happened. Try before you peek: each fix has a hint, then a worked answer in <code>infra/policies/lab01-solutions/</code>.</p>
+      <p><strong>Stuck for good?</strong> Deploy the worked answers and compare them with yours: <code>(cd infra &amp;&amp; npx cdk deploy Courtside-Vault --profile sandbox -c solutions=true)</code>. Deploy again without the flag to go back to your own files.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="part-0">Part 0 · Start of every sitting</h2>
+    <p class="lab-part">Two profiles appear throughout. <code>default</code> is the organization's management account, used here only for Organizations, account access and service control policies. <code>sandbox</code> is the member account where Courtside lives. Every command names its profile, because a command without one would run against the account that pays the bills. If you have not done <a href="../00-kickoff/lab.html#part-0">Lab 0's Part 0</a> and <a href="../00-kickoff/lab.html#part-1">Part 1</a> (tools, the sandbox account, its profile, the CDK bootstrap and <code>courtside.py init</code>), do them first: this lab starts where they end.</p>
+    <ol class="steps">
+      <li class="step" id="p0-s1">
+        <h3>Sign in and activate the venv</h3>
+        <pre data-lang="bash"><code>cd ~/Developer/aws-learning
+aws login --profile default
+aws login --profile sandbox
+source .venv/bin/activate
+aws sts get-caller-identity --profile sandbox --query '[Account,Arn]' --output text</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>&lt;sandbox-id&gt;    arn:aws:sts::&lt;sandbox-id&gt;:assumed-role/SandboxAdmin/&lt;session-id&gt;</code></pre></div>
+        <p>This lab uses both profiles, so sign in with each. Part 1 explains why that ARN says <code>assumed-role</code>.</p>
+      </li>
+      <li class="step" id="p0-s2">
+        <h3>Check that Lab 0's platform is in place</h3>
+        <pre data-lang="bash"><code>python tools/courtside.py ready 01</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Is the platform ready for lab 01?
+  ok    lab00  Courtside-Scores           us-west-2  CREATE_COMPLETE
+  ok    lab00  Courtside-SiteV0           us-west-2  CREATE_COMPLETE
+
+Ready.</code></pre></div>
+        <p>If a stack is missing, the tool prints <code>python tools/courtside.py catchup 01</code>, which deploys Lab 0's worked answers. The vault does not use Lab 0's stacks, but the course keeps the platform whole, so later labs can rely on everything earlier being there.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-1">Part 1 · Look at what you built in Lab 0</h2>
+    <p class="lab-part">In Lab 0 you created a member account, put it in an organizational unit (OU) and gave yourself access to it, with short explanations so you could move on. Now take the full tour. Nothing in this part creates or changes anything: every command is a <code>describe</code>, <code>list</code> or <code>get</code>. The background is on <a href="multi-account.html">the multi-account page</a>.</p>
+    <ol class="steps">
+      <li class="step" id="p1-s1">
+        <h3>The organization and where the sandbox sits in it</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab01.py env)"
+aws organizations describe-organization --profile default \
+  --query 'Organization.[Id,FeatureSet,MasterAccountId]' --output text
+aws organizations list-roots --profile default --query 'Roots[0].[Id,PolicyTypes]'
+aws organizations list-parents --profile default --child-id "$SANDBOX_ID" \
+  --query 'Parents[0].[Id,Type]' --output text
+aws organizations list-organizational-units-for-parent --profile default \
+  --parent-id "$(aws organizations list-roots --profile default --query 'Roots[0].Id' --output text)" \
+  --query 'OrganizationalUnits[].[Name,Id]' --output text</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>o-…    ALL    &lt;management-id&gt;
+[ "r-…", [] ]
+ou-…    ORGANIZATIONAL_UNIT
+Sandbox    ou-…</code></pre></div>
+        <p>The first line of <code>eval</code> sets <code>SANDBOX_ID</code>, <code>MGMT_ID</code>, <code>VAULT_BUCKET</code> and <code>AUDITOR_EXTERNAL_ID</code> from <code>infra/lab.config.json</code>; it makes no AWS call. <code>ALL</code> means all features are on, which service control policies (SCPs) require. The second line's list shows which policy types are switched on at the root: an empty list means none yet. If your organization was created in the console, SCPs may already be on, and the list shows <code>SERVICE_CONTROL_POLICY</code> as <code>ENABLED</code>. Either is fine; Part 4 handles both.</p>
+        <div class="callout why"><span class="label">Why an OU</span><p>An organization is a tree: the root, OUs beneath it, accounts as leaves. A policy attached to a node applies to everything below it. The sandbox's parent is the <code>Sandbox</code> OU, not the root, so a guardrail attached to that OU in Part 4 binds the sandbox and never the management account, which sits directly under the root and which SCPs do not affect anyway.</p></div>
+      </li>
+      <li class="step" id="p1-s2">
+        <h3>A member account, and the organization's way in</h3>
+        <p>A member account is a full AWS account with its own resources, IAM and quotas. What makes it a member is only that it belongs to the organization: the management account pays its bill, can attach policies to it, and can reach into it. Look at how:</p>
+        <pre data-lang="bash"><code>aws iam get-role --profile sandbox --role-name OrganizationAccountAccessRole \
+  --query 'Role.AssumeRolePolicyDocument.Statement[0].[Principal.AWS,Action]' --output text
+aws iam list-role-policies --profile sandbox --role-name OrganizationAccountAccessRole \
+  --query 'PolicyNames' --output text
+aws iam list-attached-role-policies --profile sandbox --role-name OrganizationAccountAccessRole \
+  --query 'AttachedPolicies[].PolicyName' --output text</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>arn:aws:iam::&lt;management-id&gt;:root    sts:AssumeRole
+AdministratorAccess</code></pre></div>
+        <p>The second and third commands ask the same question two ways: which <em>inline</em> policies the role has, and which <em>managed</em> policies are attached to it. <code>AdministratorAccess</code> appears in one of them and the other prints nothing (or <code>None</code>). Which one depends on how the role was made; either way the role is a full administrator of the sandbox. The difference matters on the exam: an inline policy lives and dies with its role, a managed policy is a separate object you can attach to many.</p>
+        <div class="callout why"><span class="label">Why it exists</span><p>Organizations created this role when it created the account. Its trust policy names the management account as a whole, which delegates the choice to that account's own IAM: any principal there whose identity policy allows <code>sts:AssumeRole</code> on this role can become an administrator of the sandbox. It is the break-glass door that still works when your everyday sign-in does not, and it is what the <code>sandbox-breakglass</code> profile from Lab 0 uses. On the exam, "an administrator in the management account needs to manage resources in a member account created by Organizations" is answered by this role.</p></div>
+      </li>
+      <li class="step" id="p1-s3">
+        <h3>Your everyday door: a role that trusts a service</h3>
+        <p>Every IAM role has two halves. The <em>permissions policy</em> says what a session of the role may do; the <em>trust policy</em> says who may start a session at all. The trust policy's <code>Principal</code> comes in three kinds: an AWS account or role (<code>"AWS"</code>), an AWS service (<code>"Service"</code>), or an outside identity provider (<code>"Federated"</code>). Which kind a role trusts decides how anyone ends up inside it. <code>OrganizationAccountAccessRole</code> in the last step trusts an account. The role you sign in with every day, <code>SandboxAdmin</code>, which you made in <a href="../00-kickoff/lab.html#p1-s4">Lab 0</a>, trusts a service:</p>
+        <pre data-lang="bash"><code>aws iam get-role --profile sandbox --role-name SandboxAdmin \
+  --query 'Role.[Path,MaxSessionDuration]' --output text
+aws iam get-role --profile sandbox --role-name SandboxAdmin \
+  --query 'Role.AssumeRolePolicyDocument.Statement[0].[Principal.Service,Action]'
+aws iam list-attached-role-policies --profile sandbox --role-name SandboxAdmin \
+  --query 'AttachedPolicies[].PolicyName' --output text</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>/    43200
+[
+    "account-access.amazonaws.com",
+    [ "sts:AssumeRole", "sts:SetContext" ]
+]
+AdministratorAccess</code></pre></div>
+        <p>The role answers "what may a session do" (everything, through <code>AdministratorAccess</code>, for up to 43,200 seconds, which is 12 hours). It does not name you anywhere. The "who" lives in the other account: Account Access Manager keeps <em>entitlements</em> in the management account, in us-east-1, each one saying "this person may use this role". Ask it which entitlements point into the sandbox:</p>
+        <pre data-lang="bash"><code>APP_ARN=$(aws account-access list-applications --profile default --region us-east-1 \
+  --query 'applications[0].applicationArn' --output text)
+aws account-access list-entitlements --profile default --region us-east-1 --application-arn "$APP_ARN" \
+  --filter "{\"principalRole\":{\"account\":\"$SANDBOX_ID\"}}" \
+  --query 'entitlements[].entitlement.principalRole.[roleArn,principal.identityCenter.userId]' --output text</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>arn:aws:iam::&lt;sandbox-id&gt;:role/SandboxAdmin    &lt;your-user-id&gt;</code></pre></div>
+        <p>The <code>identityCenter</code> key in that output is not a contradiction. Your Builder ID user is kept in an identity store that AWS created along with your organization, and Account Access Manager uses it to name people. What your setup does not have is permission sets: access is granted by an entitlement to a role you made yourself.</p>
+        <div class="callout why"><span class="label">Why</span><p>Trusting a service, not an account, is what makes this the everyday door. Nobody in the management account can call <code>sts:AssumeRole</code> on <code>SandboxAdmin</code> directly, however much IAM power they have: only Account Access Manager can, and it does so only for the people its entitlements name. That splits the job across two accounts. The role (what you may do) lives in the sandbox; the entitlement (who may do it) lives in the management account. Delete the entitlement and the sandbox vanishes from your sign-in picker though the role is still there; delete the role and the entitlement points at nothing. <code>sts:SetContext</code> is the second action the service needs: it lets the service attach your identity to the session, so the session knows which person is behind it.</p></div>
+      </li>
+      <li class="step" id="p1-s4">
+        <h3>Why your own sign-in is an assumed-role session</h3>
+        <p>Put the pieces together and read the ARN from Part 0 again: <code>arn:aws:sts::&lt;sandbox-id&gt;:assumed-role/SandboxAdmin/&lt;session-id&gt;</code>. Here is the chain that produced it. <code>aws login --profile sandbox</code> opened your browser, and you proved who you are with your Builder ID and its passkey; that proves you to the sign-in service, not yet to any account. You picked <strong>courtside-sandbox</strong>, and Account Access Manager found an entitlement from your user to <code>SandboxAdmin</code>. The service then asked STS for a session of that role, which the trust policy you just read allows, and STS returned temporary credentials: an access key ID, a secret key and a session token, all with an expiry. The CLI keeps the sign-in on the profile and fetches fresh credentials until the 12 hours are up. The <code>&lt;session-id&gt;</code> at the end is the session's name, which the service sets to your user ID, the same ID the entitlement named.</p>
+        <p>Now go through the other door. <code>sandbox-breakglass</code> borrows your <code>default</code> session in the management account and calls <code>sts:AssumeRole</code> on <code>OrganizationAccountAccessRole</code> itself:</p>
+        <pre data-lang="bash"><code>aws sts get-caller-identity --profile sandbox-breakglass --query Arn --output text</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>arn:aws:sts::&lt;sandbox-id&gt;:assumed-role/OrganizationAccountAccessRole/&lt;session-name&gt;</code></pre></div>
+        <p>The session name is <code>botocore-session-…</code> unless the profile sets one with <code>role_session_name</code>. Same account, same <code>AdministratorAccess</code>, two different roads. <code>SandboxAdmin</code> trusts a service, and who may use it is decided by entitlements; you sign in straight to the sandbox. <code>OrganizationAccountAccessRole</code> trusts the management account, and who may use it is decided by IAM policies there; you pass through the account that pays the bills. Because your <code>default</code> credentials are themselves a role session (<code>AccountFullAccessRole</code>), this second road is <em>role chaining</em>: a role session assuming another role. STS caps a chained session at one hour, whatever the role's maximum says. The CLI renews it quietly, so you rarely notice, but the exam does.</p>
+        <div class="callout why"><span class="label">On the exam</span><p>Most companies solve the same problem with IAM Identity Center. People sign in once at the AWS access portal, and an administrator assigns them a <em>permission set</em> (a template of policies kept in the management account) on each account they need. Identity Center then creates a real role in every assigned account, named <code>AWSReservedSSO_&lt;permission-set&gt;_&lt;suffix&gt;</code>, which trusts a SAML provider it also creates, and keeps every copy in sync with the template; you never edit those roles by hand. Your setup ends in the same place, a session of a role in the target account with temporary credentials and no IAM user, but you made the role yourself and an entitlement points at it. Account Access Manager is newer than the exam guide: when a question says "employees need one sign-in to many accounts, with access assigned centrally", the answer is IAM Identity Center with permission sets.</p></div>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p>You can say, without looking: who trusts whom in <code>OrganizationAccountAccessRole</code> and in <code>SandboxAdmin</code>, where the role lives and where the entitlement that lets you use it lives, why the break-glass session cannot last more than an hour, and what <code>&lt;session-id&gt;</code> at the end of your ARN is (the session name, not an IAM user: there is no IAM user anywhere in this setup).</p></div>
+        <div class="callout rule"><span class="label">Rule to keep</span><p>People get roles, not access keys. A sign-in service for people (IAM Identity Center in most companies, Account Access Manager here), roles for workloads, and IAM users only when something truly cannot assume a role. The rest of this lab is built on that idea: every character is a role, and the door hands out sessions, not keys.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-2">Part 2 · Team-scoped access</h2>
+    <p class="lab-part">Deploy the vault with its starter policies, watch the referee fail, and fix the policies one failure at a time. Open these three files side by side before you start: <code>infra/lib/lab01/playbook-vault-stack.ts</code>, <code>infra/policies/lab01/team-access.trust.json</code> and <code>infra/policies/lab01/team-access.permissions.json</code>.</p>
+    <div class="callout trap"><span class="label">After every deploy</span><p>IAM is eventually consistent: CloudFormation can report a policy change complete a few seconds before every IAM endpoint enforces it. If a referee line still shows the old result straight after a deploy, run the referee once more before you doubt your fix. The referee reminds you whenever something fails. This applies to every part of this lab, the heist included.</p></div>
+    <ol class="steps">
+      <li class="step" id="p2-s1">
+        <h3>Read the diff, then deploy</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk diff Courtside-Vault --profile sandbox)
+(cd infra &amp;&amp; npx cdk deploy Courtside-Vault --profile sandbox)</code></pre>
+        <p>CDK lists every IAM statement it is about to create and asks you to confirm. Read the table once: it shows each role's trust policy and permissions as resource, effect, action, principal and condition, which is the request context from the concepts page laid out in columns. The deploy takes two to four minutes; meanwhile open CloudFormation in the sandbox account (us-west-2) and watch <code>Courtside-Vault</code>'s <em>Events</em> tab. Notice that the roles appear before the function and the bucket policy: the stack declares those dependencies because IAM refuses a policy that names a role which does not exist yet.</p>
+        <div class="callout why"><span class="label">Why</span><p>CDK compiles TypeScript into a CloudFormation template, and CloudFormation creates the resources as one stack. CloudFormation is in scope for the exam; CDK itself is not. You get the stack model (create, update, roll back, delete as a unit) without writing YAML. <code>Courtside-Vault</code> is a platform stack: it stays deployed after this lab, tagged <code>billing=always-on</code>.</p></div>
+      </li>
+      <li class="step" id="p2-s2">
+        <h3>Seed the vault and run the referee</h3>
+        <pre data-lang="bash"><code>python tools/referee.py seed
+python tools/referee.py check vault</code></pre>
+        <div class="expected"><span class="label">Expected: the first failure</span><pre data-lang="text" data-nocopy><code>FAIL  Door issues credentials for badge F-COACH-01
+      AccessDenied: User: arn:aws:sts::…:assumed-role/locker-room-door-role/locker-room-door
+      is not authorized to perform: sts:TagSession on resource: arn:aws:iam::…:role/team-access</code></pre></div>
+        <p>Read the error as a sentence: <em>this principal</em> may not perform <em>this action</em> on <em>this resource</em>. The door's own policy (<code>door.permissions.json</code>) does allow <code>sts:TagSession</code> on that role. So who is refusing?</p>
+      </li>
+      <li class="step" id="p2-s3">
+        <h3>Fix the trust policy</h3>
+        <p>Edit <code>infra/policies/lab01/team-access.trust.json</code> so the door may pass a session tag, and so that it must pass exactly one tag, named <code>team</code>.</p>
+        <details class="reveal"><summary>Hint</summary>
+          <div class="reveal-body"><p>A trust policy is a resource-based policy on the role. Assuming the role and tagging the session are two actions, and the role's trust policy has to allow both. Two condition keys describe the tags in the request: <code>aws:RequestTag/&lt;key&gt;</code> for a tag's value and <code>aws:TagKeys</code> for the set of keys.</p></div></details>
+        <details class="reveal"><summary>Worked answer</summary>
+          <div class="reveal-body"><pre data-lang="json"><code>{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DoorMayAssumeAndTagWithTeamOnly",
+      "Effect": "Allow",
+      "Principal": { "AWS": "arn:aws:iam::__ACCOUNT__:role/locker-room-door-role" },
+      "Action": ["sts:AssumeRole", "sts:TagSession"],
+      "Condition": {
+        "StringLike": { "aws:RequestTag/team": "*" },
+        "ForAllValues:StringEquals": { "aws:TagKeys": ["team"] }
+      }
+    }
+  ]
+}</code></pre>
+          <p><code>StringLike … "*"</code> requires a <code>team</code> tag to be present, whatever its value. <code>ForAllValues</code> on <code>aws:TagKeys</code> says every tag key in the request must be in the list, so no other tag can ride along. The two belong together: on its own, <code>ForAllValues</code> is satisfied by a request with no tags at all.</p></div></details>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Vault --profile sandbox)
+python tools/referee.py check vault</code></pre>
+        <div class="callout why"><span class="label">Why</span><p><code>__ACCOUNT__</code> is a placeholder the stack fills in. <code>${aws:PrincipalTag/team}</code>, which you are about to use, is different: it is an IAM policy variable that stays in the policy and is resolved by IAM on every request.</p></div>
+      </li>
+      <li class="step" id="p2-s4">
+        <h3>Make one statement work for every team</h3>
+        <p>The door now works, and the Falcons can read their playbook. The Comets cannot read theirs, because the starter policy in <code>team-access.permissions.json</code> names <code>teams/falcons/*</code>. You could add a statement per team. Instead, make the one statement follow the session's tag.</p>
+        <details class="reveal"><summary>Hint</summary>
+          <div class="reveal-body"><p>The session tag arrives in every request as <code>aws:PrincipalTag/team</code>. A policy variable can be used inside a <code>Resource</code> ARN, in the part after the fifth colon.</p></div></details>
+        <details class="reveal"><summary>Worked answer</summary>
+          <div class="reveal-body"><pre data-lang="json"><code>{
+  "Sid": "ReadOwnTeamObjects",
+  "Effect": "Allow",
+  "Action": "s3:GetObject",
+  "Resource": "arn:aws:s3:::__VAULT_BUCKET__/teams/${aws:PrincipalTag/team}/*"
+}</code></pre></div></details>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Vault --profile sandbox)
+python tools/referee.py check vault</code></pre>
+        <p>The four object-read lines should pass.</p>
+        <div class="callout rule"><span class="label">Rule to keep</span><p>This is attribute-based access control. A fifth team needs a roster entry and a prefix, and no policy change. When a question says the number of teams or projects keeps growing and asks for the least operational overhead, tags are the answer.</p></div>
+      </li>
+      <li class="step" id="p2-s5">
+        <h3>Listing is a different action on a different resource</h3>
+        <p>The referee still fails "Comets scout lists teams/comets/". <code>s3:GetObject</code> acts on objects (<code>bucket/key</code>). <code>s3:ListBucket</code> acts on the bucket itself, and the prefix being listed is not part of the ARN. Add a statement that allows listing only under the caller's own prefix, deploy, and check.</p>
+        <details class="reveal"><summary>Hint</summary>
+          <div class="reveal-body"><p>The Resource is the bucket ARN with no <code>/*</code>. The prefix in the request is exposed as the condition key <code>s3:prefix</code>.</p></div></details>
+        <details class="reveal"><summary>Worked answer</summary>
+          <div class="reveal-body"><pre data-lang="json"><code>{
+  "Sid": "ListOwnTeamPrefix",
+  "Effect": "Allow",
+  "Action": "s3:ListBucket",
+  "Resource": "arn:aws:s3:::__VAULT_BUCKET__",
+  "Condition": {
+    "StringLike": { "s3:prefix": "teams/${aws:PrincipalTag/team}/*" }
+  }
+}</code></pre></div></details>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Vault --profile sandbox)
+python tools/referee.py check vault</code></pre>
+        <div class="callout trap"><span class="label">Exam trap</span><p>A policy that puts <code>s3:ListBucket</code> on <code>arn:aws:s3:::bucket/*</code>, or <code>s3:GetObject</code> on <code>arn:aws:s3:::bucket</code>, grants nothing. Bucket-level actions need the bucket ARN; object-level actions need the object ARN.</p></div>
+      </li>
+      <li class="step" id="p2-s6">
+        <h3>Scope DynamoDB by partition key</h3>
+        <p>Last failure: the index query. The table's partition key is <code>team</code>. Allow <code>dynamodb:Query</code> and <code>dynamodb:GetItem</code> only when the request touches the caller's own partition, then deploy and check.</p>
+        <details class="reveal"><summary>Hint</summary>
+          <div class="reveal-body"><p>DynamoDB exposes the partition key values of a request as <code>dynamodb:LeadingKeys</code>. It is multi-valued, so it needs a set operator.</p></div></details>
+        <details class="reveal"><summary>Worked answer</summary>
+          <div class="reveal-body"><pre data-lang="json"><code>{
+  "Sid": "ReadOwnTeamIndex",
+  "Effect": "Allow",
+  "Action": ["dynamodb:Query", "dynamodb:GetItem"],
+  "Resource": "arn:aws:dynamodb:__REGION__:__ACCOUNT__:table/__INDEX_TABLE__",
+  "Condition": {
+    "ForAllValues:StringEquals": { "dynamodb:LeadingKeys": ["${aws:PrincipalTag/team}"] }
+  }
+}</code></pre>
+          <p><code>dynamodb:Scan</code> is deliberately absent: a scan has no leading key, so this condition could not restrict it.</p></div></details>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Vault --profile sandbox)
+python tools/referee.py check vault</code></pre>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p><code>python tools/referee.py check vault</code> prints "All checks pass." One role, one policy, four teams, each confined to its own slice of two services.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-3">Part 3 · The league office and the auditor</h2>
+    <p class="lab-part">Two more actors. The league office reads every team's playbooks but must never see medical files. An auditor signs in to a different AWS account and needs read access here.</p>
+    <ol class="steps">
+      <li class="step" id="p3-s1">
+        <h3>Carve an exception out of an Allow</h3>
+        <pre data-lang="bash"><code>python tools/referee.py check office</code></pre>
+        <p>The office reads the Falcons' injury report, because its policy allows <code>teams/*</code>. You cannot subtract from an Allow. Add a statement to <code>infra/policies/lab01/vault-bucket-policy.json</code> that wins against it, for this role only, then deploy and check again.</p>
+        <details class="reveal"><summary>Hint</summary>
+          <div class="reveal-body"><p>An explicit Deny in any applicable policy beats every Allow. In a bucket policy, a statement says who it applies to with <code>Principal</code>. A <code>*</code> may appear in the middle of a resource ARN.</p></div></details>
+        <details class="reveal"><summary>Worked answer</summary>
+          <div class="reveal-body"><pre data-lang="json"><code>{
+  "Sid": "MedicalStaysWithTheTeam",
+  "Effect": "Deny",
+  "Principal": { "AWS": "arn:aws:iam::__ACCOUNT__:role/league-office" },
+  "Action": "s3:GetObject",
+  "Resource": "arn:aws:s3:::__VAULT_BUCKET__/teams/*/medical/*"
+}</code></pre></div></details>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Vault --profile sandbox)
+python tools/referee.py check office</code></pre>
+        <div class="callout why"><span class="label">Why</span><p>You could put the same Deny in the league office's identity policy. Putting it on the bucket means the guarantee belongs to the data's owner and holds no matter how that role's own policy is edited later.</p></div>
+      </li>
+      <li class="step" id="p3-s2">
+        <h3>Let the auditor in from another account</h3>
+        <pre data-lang="bash"><code>python tools/referee.py check auditor</code></pre>
+        <p>Two failures, one cause: the starter trust policy in <code>league-auditor.trust.json</code> names the sandbox account itself. Change it to trust your management account, and require the external ID that <code>courtside.py init</code> generated in Lab 0. Two placeholders are available: <code>__MGMT_ACCOUNT__</code> and <code>__EXTERNAL_ID__</code>.</p>
+        <details class="reveal"><summary>Worked answer</summary>
+          <div class="reveal-body"><pre data-lang="json"><code>{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AuditorsFromTheManagementAccountWithTheAgreedExternalId",
+      "Effect": "Allow",
+      "Principal": { "AWS": "arn:aws:iam::__MGMT_ACCOUNT__:root" },
+      "Action": "sts:AssumeRole",
+      "Condition": { "StringEquals": { "sts:ExternalId": "__EXTERNAL_ID__" } }
+    }
+  ]
+}</code></pre></div></details>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Vault --profile sandbox)
+python tools/referee.py check auditor</code></pre>
+        <p>Then do it once by hand from the management account, so you see a session of a sandbox role come back to a caller in another account:</p>
+        <pre data-lang="bash"><code>eval "$(python tools/lab01.py env)"
+aws sts assume-role --profile default \
+  --role-arn "arn:aws:iam::${SANDBOX_ID}:role/league-auditor" \
+  --role-session-name audit \
+  --external-id "$AUDITOR_EXTERNAL_ID" \
+  --query '[AssumedRoleUser.Arn,Credentials.Expiration]' --output text</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>arn:aws:sts::&lt;sandbox-id&gt;:assumed-role/league-auditor/audit    &lt;an hour from now&gt;</code></pre></div>
+        <div class="callout why"><span class="label">Why</span><p>Naming an account as the principal does not admit everyone in it. It delegates: the other account's administrators decide which of their principals get <code>sts:AssumeRole</code> on this role. Your management-account session has it through AdministratorAccess. That is the two-sided handshake of cross-account access. The <code>--query</code> prints only the session's ARN and expiry: the credentials themselves are secrets, and there is no reason to put them on your screen.</p></div>
+        <div class="callout trap"><span class="label">Exam trap</span><p>The external ID is not a password and adds little between two accounts you own. It exists for a third party that assumes roles in many customers' accounts: it stops customer A from tricking the vendor into using customer B's role (the confused deputy problem). When a question says "third-party vendor needs access to our account", the answer is a cross-account role with an external ID.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-4">Part 4 · A guardrail around the account</h2>
+    <p class="lab-part">Everything so far was decided inside the sandbox account, by policies its administrator can edit. A service control policy is decided outside it. These commands run as the management account (the <code>default</code> profile). This guardrail stays for the rest of the course: later labs rely on the sandbox using only <code>us-west-2</code> and <code>us-east-1</code>.</p>
+    <ol class="steps">
+      <li class="step" id="p4-s1">
+        <h3>Make sure service control policies are on</h3>
+        <p>Find the root and the Sandbox OU again (this block is safe to rerun in a new terminal), then look at which policy types the root has:</p>
+        <pre data-lang="bash"><code>ROOT_ID=$(aws organizations list-roots --profile default --query 'Roots[0].Id' --output text)
+OU_ID=$(aws organizations list-organizational-units-for-parent --profile default --parent-id "$ROOT_ID" \
+  --query "OrganizationalUnits[?Name=='Sandbox'].Id" --output text)
+echo "root=$ROOT_ID ou=$OU_ID"
+aws organizations list-roots --profile default --query 'Roots[0].PolicyTypes' --output text</code></pre>
+        <p>If the last line prints <code>ENABLED    SERVICE_CONTROL_POLICY</code>, SCPs are already on (organizations created in the console start that way): skip the next command. If it prints nothing, switch them on, then rerun the last line until it says <code>ENABLED</code> (it is asynchronous and usually takes seconds):</p>
+        <pre data-lang="bash"><code>aws organizations enable-policy-type --profile default --root-id "$ROOT_ID" \
+  --policy-type SERVICE_CONTROL_POLICY</code></pre>
+        <p>Either way, look at what is attached to the OU now:</p>
+        <pre data-lang="bash"><code>aws organizations list-policies-for-target --profile default --target-id "$OU_ID" \
+  --filter SERVICE_CONTROL_POLICY --query 'Policies[].Name'</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>[
+    "FullAWSAccess"
+]</code></pre></div>
+        <div class="callout why"><span class="label">Why</span><p>Enabling the policy type attaches <code>FullAWSAccess</code> to the root, every OU and every account. An SCP is a filter, and an action must be allowed at every level from the root down to the account. Without that default policy, every request in every member account would fail. If your organization was created in the console, the root may also carry a default policy that denies leaving the organization and closing accounts; that one stays.</p></div>
+      </li>
+      <li class="step" id="p4-s2">
+        <h3>Confine the sandbox to two Regions</h3>
+        <p>Read <code>org/lab01/scp-region-guard.json</code> first. It denies everything outside <code>us-west-2</code> and <code>us-east-1</code>, with a <code>NotAction</code> list of global services that must keep working. Create the policy once (a second run fails with <code>DuplicatePolicyException</code>, which only means it already exists), then look its id up by name and attach it to the OU:</p>
+        <pre data-lang="bash"><code>aws organizations create-policy --profile default --name courtside-region-guard \
+  --type SERVICE_CONTROL_POLICY \
+  --description "Sandbox: only us-west-2 and us-east-1" \
+  --content file://org/lab01/scp-region-guard.json \
+  --query 'Policy.PolicySummary.Id' --output text
+REGION_GUARD_ID=$(aws organizations list-policies --profile default --filter SERVICE_CONTROL_POLICY \
+  --query "Policies[?Name=='courtside-region-guard'].Id" --output text)
+aws organizations attach-policy --profile default --policy-id "$REGION_GUARD_ID" --target-id "$OU_ID"
+python tools/referee.py check guardrail</code></pre>
+        <p>An SCP change is eventually consistent: it can take a minute or two before every endpoint enforces it. If the eu-west-1 line still says ALLOWED, predict what the next run will say, wait a minute, and run the check again.</p>
+        <p>Then feel it by hand. Same call, administrator rights in both, two accounts:</p>
+        <pre data-lang="bash"><code>aws ec2 describe-availability-zones --profile sandbox --region eu-west-1
+aws ec2 describe-availability-zones --profile default --region eu-west-1 --query 'length(AvailabilityZones)'</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>An error occurred (UnauthorizedOperation) when calling the DescribeAvailabilityZones operation:
+You are not authorized to perform this operation. … with an explicit deny in a service control policy …
+3</code></pre></div>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p>The sandbox call fails with an explicit deny from a service control policy, although you are an administrator there. The management-account call succeeds: SCPs never apply to the management account.</p></div>
+        <div class="callout why"><span class="label">Why us-east-1 too</span><p>Global services such as IAM, CloudFront and Route 53 answer from <code>us-east-1</code>, and later labs deploy a few pieces there. Keep this SCP attached: it is also a cost guardrail, because nothing you start by mistake in another Region can run up a bill you do not see.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-5">Part 5 · The heist, levels 1–3</h2>
+    <p class="lab-part">Teddy Brandt scouts for the Comets and wants the Falcons' playbook. The vault you deployed has six flawed setups in it, each open through a different IAM mechanism; the first three are core, the last three are the stretch Part 7. For each level: run the attack, find the flaw, fix it, deploy, run it again (twice, if the first run straight after the deploy still says BREACHED: IAM takes a few seconds to catch up). A level is held only when the break-in fails <em>and</em> the honest user still gets in. The setups are defined in <code>infra/lib/lab01/heist.ts</code>; the policies are in <code>infra/policies/lab01/heist/</code>.</p>
+    <ol class="steps">
+      <li class="step" id="p5-s1">
+        <h3><span class="level-tag">Level 1</span>The wide-open wildcard</h3>
+        <pre data-lang="bash"><code>python tools/referee.py heist 1</code></pre>
+        <p><strong>Mechanism: identity-based policy.</strong> The scout's own policy, <code>heist/l1-scout.permissions.json</code>, was meant to let scouts read their team's playbooks. Fix it, then:</p>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Vault --profile sandbox)
+python tools/referee.py heist 1</code></pre>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>Look at where the <code>*</code> sits in the Resource. The role carries a tag <code>team=comets</code>.</p></div></details>
+        <details class="reveal"><summary>What to take from it</summary><div class="reveal-body"><p>Least privilege is mostly about the Resource element. Either name the prefix (<code>teams/comets/*</code>) or let the principal's tag pick it (<code>teams/${aws:PrincipalTag/team}/*</code>). The second keeps working when the scout changes teams.</p></div></details>
+      </li>
+      <li class="step" id="p5-s2">
+        <h3><span class="level-tag">Level 2</span>The side door</h3>
+        <pre data-lang="bash"><code>python tools/referee.py heist 2</code></pre>
+        <p><strong>Mechanism: resource-based policy.</strong> This scout's role has no permissions policy at all, and it still reads the playbook. Find out what is granting access: <code>heist/l2-bucket-policy-statements.json</code>. Fix it, deploy as above, and run <code>heist 2</code> again.</p>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>Within one account, a request is allowed if the identity-based policy <em>or</em> the resource-based policy allows it. The "scouting partner programme" should reach only the Comets' own files.</p></div></details>
+        <details class="reveal"><summary>What to take from it</summary><div class="reveal-body"><p>Inside an account, a bucket policy that names a role is enough by itself. Auditing a role's own policies does not tell you everything it can reach; you also have to read the policies on the resources. Across accounts the rule changes: both sides must allow.</p></div></details>
+      </li>
+      <li class="step" id="p5-s3">
+        <h3><span class="level-tag">Level 3</span>The borrowed jersey</h3>
+        <pre data-lang="bash"><code>python tools/referee.py heist 3</code></pre>
+        <p><strong>Mechanism: trust policy.</strong> The scout assumes the Falcons coach's role. Its permissions are fine; the question is who may become the coach: <code>heist/l3-falcons-coach.trust.json</code>. A genuine Falcons staff member (role tagged <code>team=falcons</code>) must still be able to. Fix it, deploy, and run <code>heist 3</code> again.</p>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>The trust policy names the whole account, which hands the decision to anyone whose identity policy allows <code>sts:AssumeRole</code>, and the scout's allows it on <code>*</code>. A trust policy can carry a condition on the caller's tags; a role's own tags are principal tags of every session of it.</p></div></details>
+        <details class="reveal"><summary>What to take from it</summary><div class="reveal-body"><p>A role is protected by two policies, and the trust policy is the one that guards the door. Fixing only the scout's policy would leave the role open to the next principal with a broad <code>sts:AssumeRole</code>. Fix the resource you own.</p></div></details>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p>Each of <code>heist 1</code>, <code>heist 2</code> and <code>heist 3</code> ends with HELD. Three break-ins, three mechanisms: identity policy, resource policy, trust policy. Do not run <code>heist all</code> yet unless you are doing Part 7: levels 4 to 6 are still open by design.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-6">Part 6 · The presigned shortcut <span class="iam-stretch">Stretch</span></h2>
+    <p class="lab-part">Optional, about 30 minutes; nothing later depends on it. The door can also return a presigned URL, so a browser can download a playbook without AWS credentials. Whoever wrote it took a shortcut. Open <code>src/lambdas/locker_room_door/handler.py</code> and read <code>presign_download</code>.</p>
+    <ol class="steps">
+      <li class="step" id="x6-s1">
+        <h3>Catch the door signing for the wrong team</h3>
+        <pre data-lang="bash"><code>python tools/referee.py check door</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>FAIL  Comets scout downloads the FALCONS playbook through a presigned URL
+      expected DENIED, got ALLOWED
+…
+FAIL  The door's own role can read playbooks
+      expected DENIED, got ALLOWED</code></pre></div>
+        <p>Two failures, and the next two steps fix one each. See the first yourself: ask the door, as a Comets scout, for a link to the Falcons' playbook. The answer is written to <code>/dev/stdout</code>, so it appears in your terminal next to the status line.</p>
+        <pre data-lang="bash"><code>aws lambda invoke --profile sandbox --function-name locker-room-door \
+  --cli-binary-format raw-in-base64-out \
+  --payload '{"badge":"C-SCOUT-07","action":"presign","key":"teams/falcons/playbook.md"}' \
+  /dev/stdout</code></pre>
+        <p>Copy the <code>url</code> value from the answer (everything between its quotes) and fetch it, keeping the single quotes, because the URL is full of <code>&amp;</code> and <code>?</code>:</p>
+        <pre data-lang="bash"><code>curl -s -o /dev/null -w '%{http_code}\n' '&lt;url&gt;'</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>200</code></pre></div>
+        <div class="callout why"><span class="label">Why</span><p>A presigned URL is a request that someone signed in advance. S3 evaluates it as the signer. The function signed with its own execution role, and that role's policy has a statement allowing <code>s3:GetObject</code> on every team. The scout's identity never enters into it.</p></div>
+      </li>
+      <li class="step" id="x6-s2">
+        <h3>Sign as the member, not as the door</h3>
+        <p>Change <code>presign_download</code> so the S3 client is built from the member's team-scoped credentials. <code>assume_team_access(member)</code> already returns them.</p>
+        <details class="reveal"><summary>Hint</summary>
+          <div class="reveal-body"><p><code>boto3.client</code> accepts <code>aws_access_key_id</code>, <code>aws_secret_access_key</code> and <code>aws_session_token</code>. The dictionary from STS uses the keys <code>AccessKeyId</code>, <code>SecretAccessKey</code> and <code>SessionToken</code>.</p></div></details>
+        <details class="reveal"><summary>Worked answer</summary>
+          <div class="reveal-body"><pre data-lang="python"><code>credentials = assume_team_access(member)
+s3 = boto3.client(
+    "s3",
+    region_name=REGION,
+    config=S3_CONFIG,
+    aws_access_key_id=credentials["AccessKeyId"],
+    aws_secret_access_key=credentials["SecretAccessKey"],
+    aws_session_token=credentials["SessionToken"],
+)</code></pre>
+          <p>The full file is in <code>src/lambdas/locker_room_door_solution/handler.py</code>.</p></div></details>
+      </li>
+      <li class="step" id="x6-s3">
+        <h3>Take the shortcut away from the door</h3>
+        <p>Delete the <code>ShortcutSignAnyPlaybook</code> statement from <code>infra/policies/lab01/door.permissions.json</code>, deploy, and check.</p>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Vault --profile sandbox)
+python tools/referee.py check door</code></pre>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p>All three checks pass. Notice that the door still <em>returns</em> a URL for the Falcons' key: signing is local arithmetic with no permission check. The refusal comes later, as HTTP 403, when someone uses the URL.</p></div>
+        <div class="callout rule"><span class="label">Rule to keep</span><p>A presigned URL has the signer's permissions, and it stops working when the signer's credentials expire, even if the URL's own expiry is later. Sign with the narrowest identity you have.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-7">Part 7 · The heist, levels 4–6 <span class="iam-stretch">Stretch</span></h2>
+    <p class="lab-part">Optional, about 45 minutes; nothing later depends on it. Same routine as Part 5: run the level, fix, deploy with <code>(cd infra &amp;&amp; npx cdk deploy Courtside-Vault --profile sandbox)</code>, run it again. Level 6 adds a second SCP, which the wrap-up removes again.</p>
+    <ol class="steps">
+      <li class="step" id="x7-s1">
+        <h3><span class="level-tag">Level 4</span>The forged tag</h3>
+        <pre data-lang="bash"><code>python tools/referee.py heist 4</code></pre>
+        <p><strong>Mechanism: session tags.</strong> Scouts may assume <code>heist-l4-scouting-access</code>, whose policy is correctly scoped by <code>${aws:PrincipalTag/team}</code>. The scout simply asks STS for a session tagged <code>team=falcons</code>. Fix <code>heist/l4-scouting-access.trust.json</code> so a scout can only pass their own team.</p>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>The scout's role is itself tagged <code>team=comets</code>. In a trust-policy condition, <code>aws:RequestTag/team</code> is the tag being asked for and <code>${aws:PrincipalTag/team}</code> is the caller's own.</p></div></details>
+        <details class="reveal"><summary>What to take from it</summary><div class="reveal-body"><p>Tag-based access is only as strong as your control over who sets the tags. That is why the real <code>team-access</code> role in Part 2 can be assumed only by the door, which reads the team from the roster instead of trusting the caller.</p></div></details>
+      </li>
+      <li class="step" id="x7-s2">
+        <h3><span class="level-tag">Level 5</span>The self-promotion</h3>
+        <pre data-lang="bash"><code>python tools/referee.py heist 5</code></pre>
+        <p><strong>Mechanism: permissions boundary.</strong> A junior developer was allowed to edit the inline policies of their own role "to iterate faster". The attack adds a policy granting the whole vault (the referee removes it again after each run). Do not take the permission away; cap it. Read <code>heist/l5-boundary.json</code>, then attach it: in <code>infra/lib/lab01/heist.ts</code>, set <code>attachBoundaryToJuniorDev</code> to <code>true</code>.</p>
+        <details class="reveal"><summary>What to take from it</summary><div class="reveal-body"><p>After the fix the referee reports that the role now <em>has</em> an inline policy allowing the read and is still refused. Effective permissions are the intersection of the identity policy and the boundary, and the boundary grants nothing by itself. This is the tool for delegating role and policy management safely. In production you would also require the boundary on any role a developer creates, with the condition key <code>iam:PermissionsBoundary</code>.</p></div></details>
+      </li>
+      <li class="step" id="x7-s3">
+        <h3><span class="level-tag">Level 6</span>The inside job</h3>
+        <p><strong>Mechanism: service control policy.</strong> The scout has stolen the credentials of an administrator of the sandbox account. Nothing inside the account can stop AdministratorAccess: whatever you add, an administrator can remove. The fix has to live where that administrator cannot reach. Run this as the management account; as in Part 4, create once, then look the id up by name:</p>
+        <pre data-lang="bash"><code>eval "$(python tools/lab01.py env)"
+aws organizations create-policy --profile default --name courtside-vault-guard \
+  --type SERVICE_CONTROL_POLICY \
+  --description "Only the vault's own roles read playbooks" \
+  --content file://org/lab01/scp-vault-guard.json \
+  --query 'Policy.PolicySummary.Id' --output text
+VAULT_GUARD_ID=$(aws organizations list-policies --profile default --filter SERVICE_CONTROL_POLICY \
+  --query "Policies[?Name=='courtside-vault-guard'].Id" --output text)
+aws organizations attach-policy --profile default --policy-id "$VAULT_GUARD_ID" --target-id "$SANDBOX_ID"
+python tools/referee.py heist 6</code></pre>
+        <p>The starter SCP stops the insider and also everyone else: the referee says LOCKED OUT (allow a minute for the SCP to reach every endpoint). Edit <code>org/lab01/scp-vault-guard.json</code> so the deny skips the roles that are supposed to read playbooks, then update the policy in place:</p>
+        <pre data-lang="bash"><code>aws organizations update-policy --profile default --policy-id "$VAULT_GUARD_ID" \
+  --content file://org/lab01/scp-vault-guard.json
+python tools/referee.py heist all</code></pre>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>An SCP cannot grant, so "allow only these roles" is written as "deny, unless the caller is one of these roles": a condition with <code>ArnNotLike</code> on <code>aws:PrincipalArn</code>. For an assumed-role session that key holds the role's ARN, not the session's. Include <code>arn:aws:iam::*:role/heist-l*</code> so the honest users of levels 1 to 5 keep working.</p></div></details>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><p>See <code>org/lab01/solutions/scp-vault-guard.json</code>.</p></div></details>
+        <details class="reveal"><summary>What to take from it, and its limit</summary><div class="reveal-body"><p>An SCP is the only one of the six mechanisms that an account's own administrator cannot undo. That is its purpose and why exam questions about "even administrators of member accounts must not…" point at SCPs.</p><p>This guard is not complete. The insider could still rewrite the trust policy of <code>team-access</code> and walk in through an allowed role. A production guardrail would also deny IAM changes to those roles for everyone except the deployment role. Think about how you would write that statement.</p></div></details>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p><code>python tools/referee.py heist all</code> ends with "Every level you ran is held." Six break-ins, six different mechanisms: identity policy, resource policy, trust policy, session tags, permissions boundary, service control policy.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-8">Part 8 · Wrap up</h2>
+    <ol class="steps">
+      <li class="step" id="p8-s1">
+        <h3>Remove the vault guard, if you made one</h3>
+        <p>Only if you did level 6. Look for it by name; if the line prints <code>vault guard: none</code>, skip the rest of this step.</p>
+        <pre data-lang="bash"><code>VAULT_GUARD_ID=$(aws organizations list-policies --profile default --filter SERVICE_CONTROL_POLICY \
+  --query "Policies[?Name=='courtside-vault-guard'].Id" --output text)
+echo "vault guard: ${VAULT_GUARD_ID:-none}"</code></pre>
+        <p>If it printed an id, detach it from the sandbox account and delete it:</p>
+        <pre data-lang="bash"><code>eval "$(python tools/lab01.py env)"
+aws organizations detach-policy --profile default --policy-id "$VAULT_GUARD_ID" --target-id "$SANDBOX_ID"
+aws organizations delete-policy --profile default --policy-id "$VAULT_GUARD_ID"</code></pre>
+        <div class="callout why"><span class="label">Why this one goes and the Region guardrail stays</span><p>The vault guard was an exercise. It denies playbook reads to every principal not on its list, including your own administrator session and any tool a later lab writes, and nothing inside the sandbox shows that it exists: you would only see requests being denied, which makes a forgotten SCP hard to diagnose. Catch-up never creates it, so removing it also keeps your platform the same as anyone else's at the start of Lab 2. The Region guardrail is the opposite: a real control that later labs assume is there.</p></div>
+      </li>
+      <li class="step" id="p8-s2">
+        <h3>Prove the vault is healthy</h3>
+        <pre data-lang="bash"><code>python tools/lab01.py check all</code></pre>
+        <div class="expected"><span class="label">Expected, after the referee's own output</span><pre data-lang="text" data-nocopy><code>Lab 1 core path (Parts 2-5): is the vault healthy?
+  ok    referee check vault
+  ok    referee check office
+  ok    referee check auditor
+  ok    referee check guardrail
+  ok    referee heist 1
+  ok    referee heist 2
+  ok    referee heist 3
+
+The vault is healthy: every core check passes and heist levels 1-3 are held.</code></pre></div>
+        <p>It runs every referee check the core path must leave passing, nothing from the stretch parts. Fix anything that fails before you move on: later labs start from this state.</p>
+      </li>
+      <li class="step" id="p8-s3">
+        <h3>Confirm nothing bills by the hour</h3>
+        <pre data-lang="bash"><code>python tools/courtside.py status</code></pre>
+        <div class="expected"><span class="label">Expected (abridged)</span><pre data-lang="text" data-nocopy><code>Platform stacks: always on  (expected; they cost nothing or cents while idle)
+  us-west-2  Courtside-Scores               CREATE_COMPLETE
+  us-west-2  Courtside-SiteV0               CREATE_COMPLETE
+  us-west-2  Courtside-Vault                UPDATE_COMPLETE
+…
+Nothing is billing by the hour. Only the platform is up.</code></pre></div>
+      </li>
+      <li class="step" id="p8-s4">
+        <h3>What stays, and what it costs</h3>
+        <ul>
+          <li><strong><code>Courtside-Vault</code></strong> stays deployed for good, with your policies, the seeded playbooks and every heist role. It costs nothing while idle (cents per month of storage at most). The heist roles are harmless to keep: each can be assumed only by principals of this account whose own policies allow it, which today means only you.</li>
+          <li><strong>The Region guardrail</strong> (<code>courtside-region-guard</code> on the Sandbox OU) stays. Later labs rely on it: the sandbox may use only <code>us-west-2</code> and <code>us-east-1</code>. SCPs are free.</li>
+          <li><strong>Lab 0's platform</strong> is untouched. This lab deployed no session stack, so there is nothing to switch off.</li>
+          <li>If you skipped Part 6, the door's role still carries <code>ShortcutSignAnyPlaybook</code>, so the door will sign a link to any team's playbook for any badge. It is fictional data in your own account; fix it whenever you do Part 6.</li>
+          <li>Likewise, if you skipped Part 7, heist levels 4 and 5 are still open (level 6 needs no clean-up: without its SCP the insider role is just an administrator role that only you can assume). Same fictional data, same answer: fix them whenever you do Part 7.</li>
+        </ul>
+        <p>Any later <code>cdk deploy Courtside-Vault</code> deploys whatever is in your policy files, so keep your fixes. If you ever deployed with <code>-c solutions=true</code>, deploy once more without it, or the stack keeps running the worked answers.</p>
+      </li>
+    </ol>
+
+    <div class="check-yourself">
+      <h3>Say it back</h3>
+      <details class="reveal"><summary>Why did the door get "not authorized to perform sts:TagSession" when its own policy allowed it?</summary>
+        <div class="reveal-body"><p>Assuming a role needs both sides to agree: the caller's identity policy and the role's trust policy. The trust policy allowed only <code>sts:AssumeRole</code>, and passing session tags is the separate action <code>sts:TagSession</code>, so the role refused it.</p></div></details>
+      <details class="reveal"><summary>Why could a role with no permissions policy read from the bucket?</summary>
+        <div class="reveal-body"><p>Within one account, an Allow in either the identity policy or the resource policy is enough. The bucket policy named the role, so it granted the read on its own.</p></div></details>
+      <details class="reveal"><summary>How does one team-access policy give four teams four different slices of the vault?</summary>
+        <div class="reveal-body"><p>The door assumes the role with a session tag <code>team=&lt;team&gt;</code>, and the policy uses <code>${aws:PrincipalTag/team}</code> in the Resource and in the <code>dynamodb:LeadingKeys</code> condition. IAM resolves the variable per request, so the same statement means a different prefix and partition for each session.</p></div></details>
+      <details class="reveal"><summary>Why did the eu-west-1 call fail in the sandbox and succeed in the management account, when you are an administrator in both?</summary>
+        <div class="reveal-body"><p>The SCP on the Sandbox OU denies every Region but two for every principal in the accounts below it, administrators included. SCPs never apply to the management account, which is why it is kept for organization and billing work only.</p></div></details>
+      <details class="reveal"><summary>What is the external ID for, and when does the exam want one?</summary>
+        <div class="reveal-body"><p>It protects against the confused deputy: a third party that assumes roles in many customers' accounts must present the value agreed with this customer, so another customer cannot trick it into using this role. "A third-party vendor needs access to our account" points to a cross-account role with an external ID.</p></div></details>
+    </div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

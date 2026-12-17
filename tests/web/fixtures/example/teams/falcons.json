@@ -1,0 +1,47 @@
+{
+  "id": "falcons",
+  "name": "Falcons",
+  "arena": "Ridgeline Dome",
+  "roster": [
+    {
+      "number": 3,
+      "name": "Arlo Pennington",
+      "position": "G"
+    },
+    {
+      "number": 8,
+      "name": "Desmond Achterberg",
+      "position": "G"
+    },
+    {
+      "number": 11,
+      "name": "Kofi Marlowe",
+      "position": "F"
+    },
+    {
+      "number": 21,
+      "name": "Silas Brennerman",
+      "position": "F"
+    },
+    {
+      "number": 34,
+      "name": "Tobias Wrenfield",
+      "position": "C"
+    },
+    {
+      "number": 5,
+      "name": "Emeka Thorsby",
+      "position": "G"
+    },
+    {
+      "number": 17,
+      "name": "Joaquin Delacroix-Hale",
+      "position": "F"
+    },
+    {
+      "number": 44,
+      "name": "Wyatt Osei-Lindqvist",
+      "position": "C"
+    }
+  ]
+}

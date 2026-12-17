@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheat sheet · Module 8 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the cheat sheet. Prefix: cs- */
+  .cs-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 12px; }
+  .cs-tools p { margin: 0; font-size: 13px; color: var(--muted); }
+  .cs-abbr { margin: 0 0 16px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .cs-abbr b { color: var(--text); font-weight: 650; }
+  .cs-grid { column-count: 2; column-gap: 14px; }
+  .cs-card {
+    display: inline-block; width: 100%; margin: 0 0 14px; padding: 12px 14px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    font-size: 13.5px; line-height: 1.45;
+    break-inside: avoid; page-break-inside: avoid; -webkit-column-break-inside: avoid;
+  }
+  .cs-card h2 { margin: 0 0 8px; padding: 0; font-size: 12.5px; line-height: 1.3; letter-spacing: .07em; text-transform: uppercase; color: var(--accent-text); }
+  .cs-card p { margin: 0 0 6px; }
+  .cs-card > :last-child { margin-bottom: 0; }
+  .cs-card ul, .cs-card ol { margin: 0 0 6px; padding-left: 18px; }
+  .cs-card li { margin: 3px 0; }
+  .cs-card code { font-size: .86em; padding: 1px 3px; }
+  .cs-card table { font-size: 12.5px; }
+  .cs-card th, .cs-card td { padding: 4px 6px; }
+  .cs-card thead th { font-size: 10.5px; }
+  .cs-card tbody th { white-space: normal; font-weight: 650; }
+  .cs-card tbody tr:last-child > th { border-bottom: 0; }
+  .cs-card .table-wrap { margin: 0 0 6px; }
+  .cs-kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; margin: 0; }
+  .cs-kv dt { font-weight: 700; color: var(--accent-text); white-space: nowrap; }
+  .cs-kv dd { margin: 0; }
+  .cs-card.cs-new { border-left: 4px solid var(--new); }
+  .cs-card.cs-new h2 { color: var(--new); }
+  .cs-card.cs-trap { border-left: 4px solid var(--deny); }
+  .cs-card.cs-trap h2 { color: var(--deny); }
+  @media (max-width: 720px) { .cs-grid { column-count: 1; } .cs-kv dt { white-space: normal; } }
+  @media print {
+    @page { margin: 7mm; }
+    .cs-noprint { display: none !important; }
+    .page-head .lede, .page-head .chips { display: none; }
+    .page-head .eyebrow { font-size: 6.5pt; margin: 0; }
+    h1 { font-size: 13pt; margin: 0 0 3pt; }
+    .cs-abbr { font-size: 5.8pt; line-height: 1.25; margin: 0 0 4pt; }
+    .cs-grid { column-count: 3; column-gap: 6pt; }
+    .cs-card { font-size: 6.5pt; line-height: 1.24; margin: 0 0 4pt; padding: 4pt 6pt; border-radius: 3pt; }
+    .cs-card h2 { font-size: 6.3pt; margin: 0 0 2pt; }
+    .cs-card p { margin: 0 0 2pt; }
+    .cs-card ul, .cs-card ol { margin: 0 0 2pt; padding-left: 10pt; }
+    .cs-card li { margin: .8pt 0; }
+    .cs-card table { font-size: 6.1pt; }
+    .cs-card th, .cs-card td { padding: 1.5pt 3pt; }
+    .cs-card thead th { font-size: 5.4pt; letter-spacing: 0; }
+    .cs-card .table-wrap { margin: 0 0 2pt; overflow: visible; }
+    .cs-kv { display: block; }
+    .cs-kv dt, .cs-kv dd { display: inline; }
+    .cs-kv dt::after { content: "\00a0\00a0"; }
+    .cs-kv dd::after { content: ""; display: block; margin-bottom: .8pt; }
+  }
+</style>
+</head>
+<body data-root="../../" data-module="m08" data-page="cheatsheet">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 8 · Cheat sheet</p>
+    <h1>DNS and edge on one page</h1>
+    <p class="lede">Route 53, CloudFront and Global Accelerator, condensed for the night before the exam. No explanations; follow any surprise back to the mental-model page.</p>
+    <ul class="chips"><li class="chip">About 5 min</li><li class="chip">Reference</li><li class="chip accent">Exam tasks 2.2, 3.4, 4.4</li></ul>
+  </div>
+
+  <section class="wide">
+    <div class="cs-tools cs-noprint">
+      <button class="btn small" type="button" id="cs-print">Print this page</button>
+      <p>Laid out to print on one sheet: three columns, light theme.</p>
+    </div>
+
+    <p class="cs-abbr"><b>Abbreviations.</b> <b>DNS</b> Domain Name System · <b>TTL</b> time to live · <b>CDN</b> content delivery network · <b>OAC</b> origin access control · <b>OAI</b> origin access identity · <b>ACM</b> AWS Certificate Manager · <b>WAF</b> web application firewall · <b>ALB</b>/<b>NLB</b> Application/Network Load Balancer · <b>RAM</b> Resource Access Manager · <b>CIDR</b> Classless Inter-Domain Routing · <b>SNI</b> Server Name Indication · <b>SAN</b> Subject Alternative Name</p>
+
+    <div class="cs-grid">
+
+      <article class="cs-card">
+        <h2 id="which-service">Which service</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Need</th><th>Answer</th></tr></thead>
+          <tbody>
+            <tr><th>Cache HTTP content near users</th><td>CloudFront</td></tr>
+            <tr><th>TCP/UDP, static IPs, failover in seconds</th><td>Global Accelerator</td></tr>
+            <tr><th>Pick a Region per user, cheaply</th><td>Route 53 routing policy</td></tr>
+            <tr><th>Faster long-distance uploads to S3</th><td>S3 Transfer Acceleration</td></tr>
+            <tr><th>Static anycast IPs</th><td>Global Accelerator, not API Gateway</td></tr>
+            <tr><th>Managed GraphQL API</th><td>AWS AppSync</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="routing">Routing policies</h2>
+        <dl class="cs-kv">
+          <dt>Simple</dt><dd>One record set, no health checks</dd>
+          <dt>Weighted</dt><dd>Percent split; canary, blue/green</dd>
+          <dt>Latency</dt><dd>Lowest-latency Region for the user</dd>
+          <dt>Geolocation</dt><dd>By continent, country, US state; add a default</dd>
+          <dt>Geoproximity</dt><dd>By distance, with bias to shift traffic</dd>
+          <dt>IP-based</dt><dd>By client CIDR, from a CIDR collection</dd>
+          <dt>Multivalue</dt><dd>Up to 8 healthy records per answer</dd>
+          <dt>Failover</dt><dd>Primary plus secondary; health check on primary</dd>
+        </dl>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="records">Records and zones</h2>
+        <ul>
+          <li><strong>Alias</strong>: apex allowed, AWS targets only, free queries to AWS targets, TTL from target.</li>
+          <li><strong>CNAME</strong>: any name, never at the apex.</li>
+          <li>Alias targets: ELB, CloudFront, API Gateway, S3 website, Global Accelerator, VPC interface endpoint, record in same zone. Not an EC2 instance name.</li>
+          <li><strong>Public zone</strong>: internet. <strong>Private zone</strong>: associated VPCs only; needs DNS resolution and DNS hostnames on the VPC.</li>
+          <li>Lower the TTL before a planned change so the cutover spreads fast.</li>
+          <li>Hosted zones are global, not tied to a Region.</li>
+          <li><strong>S3 website</strong>: bucket name must equal the record name (<code>example.com</code>); A alias to the website endpoint. HTTP only, so put CloudFront in front for HTTPS. MX records are for mail.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="health">Health checks</h2>
+        <ul>
+          <li>Types: endpoint, calculated (combines child checks), CloudWatch alarm.</li>
+          <li>Interval 30 s standard or 10 s fast; failure threshold default 3.</li>
+          <li>Private resource: alarm-based check, because checkers are on the internet.</li>
+          <li>Allow the Route 53 health checker IP ranges in security groups.</li>
+          <li><strong>Active-active</strong>: any policy except failover (weighted, latency, geolocation…) plus health checks; every healthy record serves.</li>
+          <li><strong>Active-passive</strong>: failover policy; the secondary answers only while the primary is unhealthy.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="resolver">Resolver (hybrid DNS)</h2>
+        <ul>
+          <li><strong>Inbound endpoint</strong>: on-premises asks a VPC private zone.</li>
+          <li><strong>Outbound endpoint + forwarding rule</strong>: VPC asks on-premises DNS.</li>
+          <li>Share rules across accounts with AWS RAM.</li>
+          <li>VPC resolver is at the VPC base CIDR + 2.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="cloudfront">CloudFront essentials</h2>
+        <ul>
+          <li>Origins: S3 bucket (with OAC), S3 website (custom, public), ALB, EC2, any HTTP server.</li>
+          <li>Cache behaviours match path patterns; each picks an origin and policies.</li>
+          <li>Cache policy = cache key (headers, cookies, query strings) + TTLs. Origin request policy = what is forwarded without joining the key.</li>
+          <li>Default TTL 24 h when the origin sends no cache headers.</li>
+          <li>Invalidation: paths or <code>/*</code>; first 1,000 paths a month free. Prefer versioned file names.</li>
+          <li>Origin group: primary and secondary origin, failover on chosen status codes.</li>
+          <li>Price classes: All, 200, 100. Fewer edges, lower price.</li>
+          <li>Geo restriction: allowlist or blocklist of countries.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="security">CloudFront security</h2>
+        <ul>
+          <li>ACM certificate for the distribution: <strong>us-east-1</strong>.</li>
+          <li>Viewer protocol policy: redirect HTTP to HTTPS.</li>
+          <li>OAC + bucket policy scoped to the distribution ARN; OAI is legacy.</li>
+          <li>Signed URL: one object. Signed cookies: many objects. Sign with a trusted key group.</li>
+          <li>AWS WAF web ACL in global scope; Shield Standard is included.</li>
+          <li>ALB origin lock-down: CloudFront prefix list in the security group plus a secret header.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="edge-code">Code at the edge</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th></th><th>CF Functions</th><th>Lambda@Edge</th></tr></thead>
+          <tbody>
+            <tr><th>Language</th><td>JavaScript</td><td>Node.js, Python</td></tr>
+            <tr><th>Events</th><td>Viewer only</td><td>Viewer and origin</td></tr>
+            <tr><th>Network</th><td>No</td><td>Yes</td></tr>
+            <tr><th>Use</th><td>Headers, redirects, URL rewrites</td><td>Auth calls, origin choice, resizing</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="ga">Global Accelerator</h2>
+        <ul>
+          <li>2 static anycast IPv4 addresses (dual-stack option adds IPv6).</li>
+          <li>Listeners: TCP or UDP ports. Endpoint groups: one per Region.</li>
+          <li>Endpoints: ALB, NLB, EC2 instance, Elastic IP.</li>
+          <li>Traffic dial per endpoint group; weights per endpoint.</li>
+          <li>Client affinity keeps a client on one endpoint.</li>
+          <li>No caching. Failover without DNS changes.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="static-ip-tls">Static IPs and certificates</h2>
+        <ul>
+          <li><strong>ALB</strong>: no static IPs, no Elastic IPs; its addresses change as it scales.</li>
+          <li><strong>NLB</strong>: one Elastic IP per AZ, for client allow-lists.</li>
+          <li><strong>Global Accelerator</strong>: 2 static anycast IPs.</li>
+          <li>ALB features plus static IPs: NLB with the ALB as target, or Global Accelerator in front.</li>
+          <li>ALB HTTPS listener holds a certificate list; SNI picks one per hostname, so many unrelated domains share one ALB.</li>
+          <li>Wildcard <code>*.example.com</code>: one subdomain level of one domain, not the apex. SAN certificate: one cert, listed names; a new name means a new cert.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card cs-trap">
+        <h2 id="traps">Traps</h2>
+        <ul>
+          <li>CNAME at the apex: invalid.</li>
+          <li>ACM cert outside us-east-1 for CloudFront: not selectable.</li>
+          <li>Geolocation without a default: no answer.</li>
+          <li>DNS failover is bounded by TTL caching.</li>
+          <li>CloudFront does not carry UDP.</li>
+          <li>OAC does not apply to S3 website endpoints.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card cs-new">
+        <h2 id="newer">Newer features</h2>
+        <ul>
+          <li>OAC replaced OAI as the recommended S3 origin protection.</li>
+          <li>CloudFront VPC origins: private ALB, NLB or EC2 as origin.</li>
+          <li>CloudFront KeyValueStore: key-value data read by CloudFront Functions.</li>
+        </ul>
+      </article>
+
+    </div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  var saved = null;
+  var switched = false;
+  function toLight() {
+    if (switched) return;
+    saved = root.getAttribute("data-theme");
+    root.setAttribute("data-theme", "light");
+    switched = true;
+  }
+  function restore() {
+    if (!switched) return;
+    if (saved === null) root.removeAttribute("data-theme");
+    else root.setAttribute("data-theme", saved);
+    switched = false;
+  }
+  window.addEventListener("beforeprint", toLight);
+  window.addEventListener("afterprint", restore);
+  var btn = document.getElementById("cs-print");
+  if (btn) btn.addEventListener("click", function () { window.print(); });
+})();
+</script>
+</body>
+</html>

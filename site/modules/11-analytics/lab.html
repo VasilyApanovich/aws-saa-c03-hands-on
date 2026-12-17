@@ -1,0 +1,698 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab: The shot-chart data lake · Module 11 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  .lab-map { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin: 18px 0; padding: 0; list-style: none; }
+  .lab-map li { margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14.5px; }
+  .lab-map b { display: block; }
+  .lab-map span { color: var(--muted); font-size: 13px; }
+  .l11-sheet input { width: 100%; min-width: 6em; box-sizing: border-box; font: inherit; font-size: 14px; padding: 4px 6px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 4px; }
+</style>
+</head>
+<body data-root="../../" data-module="m11" data-page="lab">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 11 · Lab</p>
+    <h1>The shot-chart data lake</h1>
+    <p class="lede">Turn Courtside's play-by-play into a data lake: Amazon Data Firehose converts every shot to Parquet in S3, partitioned by game date, with a raw JSON copy beside it. Then ask Athena the same question three ways and write down what each answer cost in bytes scanned, break the lake twice, and publish a shot chart to the site.</p>
+    <ul class="chips">
+      <li class="chip">About 2¼ hours, plus stretch</li>
+      <li class="chip accent">Exam tasks 3.5, 4.1, 4.3</li>
+      <li class="chip" data-steps-counter>0 steps done</li>
+    </ul>
+  </div>
+
+  <section class="wide">
+    <div class="callout checkpoint"><span class="label">Verified</span><p>This lab has been run end to end on a real account.</p></div>
+
+    <h2 id="what-you-build">What you build</h2>
+    <p>The exam's most common analytics answer fits in one line: <em>Firehose to S3, convert to Parquet, partition, query with Athena</em>. You build exactly that, fed by Courtside's own pipeline. Lab 5's topic already carries every play; a new subscription takes the shots and hands them to a Firehose stream. A bulk loader sends a season's worth straight to the same stream, so you have megabytes to measure with.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 420" role="img" aria-labelledby="fig-l11-title"><title id="fig-l11-title">Lab 5's play-by-play topic and the lab11 shoot command feed the courtside-shots Firehose stream. Firehose reads each record's game date with a jq query, converts JSON to Parquet using the Glue table's schema and writes it under a dt= prefix per game date, and also writes the raw JSON under a second prefix. A Glue crawler run on demand catalogs both prefixes into its own database. Athena queries through a workgroup with a scan limit. The publish command stores the zone result as an object, and the GET /api/shots/zones route reads only that object. A session-only Kinesis data stream is stretch X3.</title>
+        <defs>
+          <marker id="l11-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead"/></marker>
+          <marker id="l11-arrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead-accent"/></marker>
+        </defs>
+        <rect x="14" y="30" width="170" height="56" rx="8" class="d-box"/>
+        <text x="99" y="54" text-anchor="middle" class="d-title">SNS courtside-plays</text>
+        <text x="99" y="73" text-anchor="middle" class="d-muted">Lab 5 · lab05.py play</text>
+        <rect x="14" y="110" width="170" height="56" rx="8" class="d-box-accent"/>
+        <text x="99" y="134" text-anchor="middle" class="d-title">lab11.py shoot</text>
+        <text x="99" y="153" text-anchor="middle" class="d-muted">PutRecordBatch</text>
+
+        <rect x="240" y="40" width="210" height="120" rx="8" class="d-box-accent"/>
+        <text x="345" y="64" text-anchor="middle" class="d-title">Firehose courtside-shots</text>
+        <text x="345" y="88" text-anchor="middle" class="d-mono">jq: .timestamp[0:10]</text>
+        <text x="345" y="110" text-anchor="middle" class="d-mono">JSON → Parquet</text>
+        <text x="345" y="134" text-anchor="middle" class="d-muted">buffer 64 MiB or 60 s</text>
+        <path d="M184 58 H238" class="d-line-accent" marker-end="url(#l11-arrow-a)"/>
+        <text x="211" y="50" text-anchor="middle" class="d-accent">type=shot</text>
+        <path d="M184 138 H238" class="d-line-accent" marker-end="url(#l11-arrow-a)"/>
+
+        <rect x="500" y="20" width="246" height="190" rx="12" class="d-zone"/>
+        <text x="512" y="40" class="d-muted">Lake bucket</text>
+        <rect x="512" y="50" width="222" height="40" rx="6" class="d-box-allow"/>
+        <text x="623" y="75" text-anchor="middle" class="d-mono">shots/parquet/dt=…/</text>
+        <rect x="512" y="100" width="222" height="40" rx="6" class="d-box-deny"/>
+        <text x="623" y="125" text-anchor="middle" class="d-mono">shots/json/yyyy/MM/dd/HH/</text>
+        <rect x="512" y="150" width="222" height="40" rx="6" class="d-box"/>
+        <text x="623" y="175" text-anchor="middle" class="d-mono">published/shot-zones.json</text>
+        <path d="M450 70 H510" class="d-line-accent" marker-end="url(#l11-arrow-a)"/>
+        <path d="M450 120 H510" class="d-line" marker-end="url(#l11-arrow)"/>
+
+        <rect x="240" y="200" width="210" height="64" rx="8" class="d-box-accent"/>
+        <text x="345" y="224" text-anchor="middle" class="d-title">Glue Data Catalog</text>
+        <text x="345" y="246" text-anchor="middle" class="d-muted">shots (projection), shots_raw</text>
+        <path d="M345 200 V162" class="d-line" marker-end="url(#l11-arrow)"/>
+        <text x="352" y="186" class="d-muted">schema</text>
+
+        <rect x="14" y="200" width="170" height="64" rx="8" class="d-box-accent"/>
+        <text x="99" y="224" text-anchor="middle" class="d-title">Glue crawler</text>
+        <text x="99" y="246" text-anchor="middle" class="d-muted">on demand only</text>
+        <path d="M184 232 H238" class="d-line" marker-end="url(#l11-arrow)"/>
+
+        <rect x="240" y="300" width="210" height="64" rx="8" class="d-box-accent"/>
+        <text x="345" y="324" text-anchor="middle" class="d-title">Athena courtside-lake</text>
+        <text x="345" y="346" text-anchor="middle" class="d-muted">scan limit per query</text>
+        <path d="M345 300 V266" class="d-line" marker-end="url(#l11-arrow)"/>
+        <path d="M450 330 C 560 330, 600 260, 600 212" class="d-line" marker-end="url(#l11-arrow)"/>
+        <text x="560" y="300" class="d-muted">lab11.py publish</text>
+
+        <rect x="500" y="340" width="246" height="56" rx="8" class="d-box-accent"/>
+        <text x="623" y="364" text-anchor="middle" class="d-title">GET /api/shots/zones</text>
+        <text x="623" y="383" text-anchor="middle" class="d-muted">reads the object, never queries</text>
+        <path d="M700 340 V212" class="d-line-accent" marker-end="url(#l11-arrow-a)"/>
+
+        <rect x="14" y="320" width="170" height="64" rx="8" class="d-zone"/>
+        <text x="99" y="346" text-anchor="middle" class="d-muted">Session-Stream</text>
+        <text x="99" y="366" text-anchor="middle" class="d-accent">stretch X3 · session only</text>
+      </svg>
+      <figcaption>Accent boxes are this lab's <code>Courtside-Lake</code>; it stays for good and costs nothing while idle. Plain boxes come from earlier labs. The green prefix is what Athena should read; the red one is the raw copy you compare against.</figcaption>
+    </figure>
+
+    <ul class="lab-map">
+      <li><b>Part 0 · Start of every sitting</b><span>5 min · sign in, ready check</span></li>
+      <li><b>Part 1 · Deploy the lake and fill it</b><span>30 min · Firehose, dynamic partitioning, format conversion, SNS to Firehose</span></li>
+      <li><b>Part 2 · Run the crawler</b><span>10 min · schema inference, partitions in the catalog</span></li>
+      <li><b>Part 3 · One question, three bills</b><span>15 min · JSON vs Parquet vs partition filter, the query you write</span></li>
+      <li><b>Part 4 · Break: the missing partitions</b><span>30 min · crawler, MSCK REPAIR, partition projection</span></li>
+      <li><b>Part 5 · Break: Firehose cannot read the schema</b><span>30 min, plus waiting for the break to show · error logs, error prefix, the statement you write</span></li>
+      <li><b>Part 6 · Publish the shot chart</b><span>10 min · snapshots for public routes, duplicates</span></li>
+      <li><b>Stretch X1 · Lake Formation column permissions</b><span>Stretch · 15 min reading</span></li>
+      <li><b>Stretch X2 · Schema drift</b><span>Stretch · 15 min</span></li>
+      <li><b>Stretch X3 · A Kinesis data stream in front</b><span>Stretch · 25 min · session stack</span></li>
+      <li><b>Stretch X4 · Shards, hot keys and fan-out</b><span>Stretch · 35 min · same session stack as X3</span></li>
+      <li><b>Part 7 · Wrap up</b><span>10 min · check all, what stays</span></li>
+    </ul>
+
+    <div class="callout cost"><span class="label">Cost</span>
+      <p><strong>Platform stack, idle:</strong> <code>Courtside-Lake</code> costs nothing while idle. Firehose has no hourly charge for a Direct PUT stream: it bills $0.029 per GB ingested (each record rounded up to 5 KB), $0.018 per GB converted to Parquet, and for dynamic partitioning $0.020 per GB, $0.005 per 1,000 objects delivered and $0.07 per hour of jq processing (Amazon Data Firehose pricing page, checked for this lab). A season is 5,122 shots, billed as about 26 MB because of the 5 KB rounding: well under one cent. The Glue Data Catalog's first million objects and first million requests each month are free (AWS Glue pricing page); this lab adds a handful of tables and a few dozen partitions. The crawler bills only while it runs, at $0.44 per DPU-hour by the second. Athena bills $5 per TB scanned, with a 10 MB minimum per query (Amazon Athena pricing page): 10 MB is $0.00005, so every query in this lab is far below a cent. The lake holds about 3 MB. The workgroup itself has no charge.</p>
+      <p><strong>Session stack:</strong> <code>Session-Stream</code> (stretches X3 and X4 only) holds a Kinesis data stream, which bills by the shard-hour from the moment it exists, written to or not: $0.015 per shard-hour in us-west-2. X4 adds a second shard and one enhanced fan-out consumer ($0.015 per consumer-shard-hour plus $0.013 per GB it reads; AWS Price List, checked for this lab), so an hour of X3 and X4 together stays under $0.10. That is why it can never live in a platform stack. Destroy it in the same sitting.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="part-0">Part 0 · Start of every sitting</h2>
+    <ol class="steps">
+      <li class="step" id="p0-s1">
+        <h3>Sign in and check where you are</h3>
+        <pre data-lang="bash"><code>cd ~/Developer/aws-learning
+aws login --profile default
+aws login --profile sandbox
+source .venv/bin/activate
+aws sts get-caller-identity --profile sandbox --query Account --output text
+python tools/courtside.py ready 11</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>&lt;sandbox-id&gt;
+Is the platform ready for lab 11?
+  ok    lab00  Courtside-Scores  …
+  …
+  ok    lab05  Courtside-PlayByPlay  …
+  …
+Ready.</code></pre></div>
+        <p>This lab needs the shared API (Lab 0) and the play-by-play topic (Lab 5, published as <code>/courtside/plays/topic-arn</code>). If <code>ready</code> lists a missing stack, run the catch-up command it prints and come back.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-1">Part 1 · Deploy the lake and fill it</h2>
+    <p class="lab-part">Open <code>infra/lib/lab11/lake-stack.ts</code> and <code>infra/lib/lab11/names.ts</code>. One platform stack: a bucket, a Glue database with two tables you can read line by line, a Firehose stream, the SNS subscription, an on-demand crawler, an Athena workgroup and one small function behind <code>GET /api/shots/zones</code>.</p>
+    <ol class="steps">
+      <li class="step" id="p1-s1">
+        <h3>Read the stream before you deploy it</h3>
+        <p>Find these in <code>lake-stack.ts</code>; each is an exam idea:</p>
+        <ul>
+          <li><code>dataFormatConversionConfiguration</code>: an OpenX JSON deserializer in, a Parquet serializer (Snappy) out, and a <code>schemaConfiguration</code> that points at the Glue table <code>courtside_lake.shots</code>. Firehose does not guess a schema: it reads the table's columns from the Data Catalog, with the stream's role. Fields the table does not list are dropped. Remember that for Part 5 and stretch X2.</li>
+          <li><code>dynamicPartitioningConfiguration</code> and a <code>MetadataExtraction</code> processor with the jq query <code>{dt: .timestamp[0:10]}</code>: Firehose reads each record's own game date and uses it in the prefix <code>lake/shots/parquet/dt=!{partitionKeyFromQuery:dt}/</code>.</li>
+          <li><code>bufferingHints</code>: 64 MiB or 60 seconds, whichever comes first. With format conversion or dynamic partitioning on, 64 MiB is the smallest buffer Firehose accepts and zero buffering is not available. A few megabytes never fill 64 MiB, so the 60-second timer decides when you see objects. With dynamic partitioning, Firehose buffers each partition separately and can take up to about 1.5 times the interval end to end.</li>
+          <li><code>s3BackupMode: 'Enabled'</code>: every source record, untouched, is also written under <code>lake/shots/json/</code>, with Firehose's default arrival-time folders (<code>yyyy/MM/dd/HH/</code>). That raw copy is your comparison, and your safety net when conversion fails.</li>
+          <li>The <code>sns.Subscription</code>: protocol <code>firehose</code>, raw message delivery, a filter policy <code>{"type": ["shot"]}</code>, and a <code>subscriptionRoleArn</code>. Unlike an SQS queue, a Firehose stream has no resource policy for SNS to be allowed by. SNS assumes the role you give it (trusting <code>sns.amazonaws.com</code>) and calls <code>firehose:PutRecordBatch</code> as that role.</li>
+          <li>The table <code>shots</code>: Parquet input and output formats, the Parquet SerDe, one partition key <code>dt</code>, and table parameters that start with <code>projection.</code>. Part 4 is about those.</li>
+          <li>The workgroup: <code>enforceWorkGroupConfiguration</code>, a results location under <code>athena-results/</code> (expired after one day by the bucket's lifecycle rule), and <code>bytesScannedCutoffPerQuery</code> of 100,000,000 bytes. Athena cancels any query in this workgroup once it has scanned that much. The API's minimum is 10,000,000.</li>
+        </ul>
+        <div class="callout why"><span class="label">Why partition by the game date, read from the record</span><p>Firehose's ordinary prefix expressions (<code>!{timestamp:yyyy-MM-dd}</code>) use the time the record <em>arrived</em>. Every game you load today would land under today's date, and a "games on 21 November" query could not skip anything. Dynamic partitioning takes the key from the data itself. The alternatives the exam offers are: a Lambda transform in Firehose that returns partition keys (more code, more cost), or landing raw data and running a Glue ETL job to rewrite it partitioned (a second copy and a scheduled job). Inline jq is the least code for a key that is already a field. Its price is the extra per-GB and per-object charge in the cost box, and one rule to remember: dynamic partitioning can only be switched on when a stream is created, and never switched off.</p></div>
+      </li>
+      <li class="step" id="p1-s2">
+        <h3>Deploy Courtside-Lake</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Lake --profile sandbox)</code></pre>
+        <p>CDK asks you to confirm IAM changes: four roles (Firehose, SNS to Firehose, the crawler, the function) and the bucket clean-up helper. Expect <strong>3 to 5 minutes</strong>. While it runs, predict: a game is about 210 shots. With a 60-second buffer and one partition per game date, how many Parquet objects does one replayed game produce?</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code> ✅  Courtside-Lake
+
+Outputs:
+Courtside-Lake.CrawledDatabaseName = courtside_lake_crawled
+Courtside-Lake.CrawlerName = courtside-lake-crawler
+Courtside-Lake.DatabaseName = courtside_lake
+Courtside-Lake.FirehoseRoleName = courtside-lab11-firehose
+Courtside-Lake.LakeBucket = courtside-lake-&lt;sandbox-id&gt;-us-west-2
+Courtside-Lake.StreamArn = arn:aws:firehose:us-west-2:&lt;sandbox-id&gt;:deliverystream/courtside-shots
+Courtside-Lake.StreamLogGroup = /aws/kinesisfirehose/courtside-shots
+Courtside-Lake.StreamName = courtside-shots
+Courtside-Lake.WorkgroupName = courtside-lake
+Courtside-Lake.ZonesUrl = https://&lt;api-id&gt;.execute-api.us-west-2.amazonaws.com/api/shots/zones</code></pre></div>
+        <div class="callout trap"><span class="label">If the stream fails to create</span><p>Firehose checks that its role can read the Glue table while the stream is being created. The role's policy is created seconds earlier, and IAM changes take a little while to reach every service, so the very first deploy can fail with "Access was denied when calling Glue" and roll back. Nothing is wrong with your files: wait a minute and run the same deploy again (CDK removes the rolled-back stack first).</p></div>
+        <pre data-lang="bash"><code>python tools/lab11.py check deploy</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Part 1 · the lake, the stream and the subscription
+  PASS  Platform parameters lake/bucket, lake/database, lake/workgroup exist  (…)
+  PASS  Firehose stream courtside-shots is ACTIVE  (ACTIVE)
+  PASS  The play-by-play topic feeds shots into the stream  (raw delivery true, filter {"type":["shot"]})
+
+All checks pass.</code></pre></div>
+      </li>
+      <li class="step" id="p1-s3">
+        <h3>A live game through the pipeline</h3>
+        <p>Replay a game with Lab 5's publisher. Every play goes to the topic as before; now the shots also go to Firehose. <code>play</code> on a finished game resets it to 0-0 and replays it to the same final score, and the final whistle starts Lab 5's approval workflow, so answer that afterwards to leave nothing waiting:</p>
+        <pre data-lang="bash"><code>python tools/lab05.py play --game g005 --pace fast
+python tools/lab05.py approve --game g005</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>g005 was already played (final, last play &lt;n&gt;). Resetting it to 0-0 so you can watch it again; it ends with the same score.
+…
+Final: &lt;away&gt; &lt;a&gt;, &lt;home&gt; &lt;h&gt; · matches the play-by-play
+  approved  g005  &lt;execution&gt;</code></pre></div>
+        <p>The workflow starts a few seconds after the scoreboard shows the final. If <code>approve</code> answers "Nothing is waiting", run it again after ten seconds; a workflow left waiting is not harmful (it gives up after a day), but it is untidy.</p>
+        <p>g005 was played on 2026-11-09, and its events carry that date, so its shots go to <code>dt=2026-11-09</code> however late you replay it. That is the whole point of reading the key from the record.</p>
+        <p>About a minute after the final, look for the game in the lake:</p>
+        <pre data-lang="bash"><code>eval "$(python tools/lab11.py env)"
+aws s3 ls "s3://$LAKE_BUCKET/lake/shots/" --recursive --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>&lt;date&gt; &lt;time&gt;  &lt;about 63,000&gt; lake/shots/json/&lt;yyyy&gt;/&lt;MM&gt;/&lt;dd&gt;/&lt;HH&gt;/courtside-shots-&lt;…&gt;
+&lt;date&gt; &lt;time&gt;  &lt;about 11,000&gt; lake/shots/parquet/dt=2026-11-09/courtside-shots-&lt;…&gt;.parquet</code></pre></div>
+        <p>One raw object in a folder named for today, and one Parquet object in the folder named for the game's date. If nothing is there yet, Firehose's 60-second buffer has not flushed: wait a minute and list again.</p>
+      </li>
+      <li class="step" id="p1-s4">
+        <h3>Bulk-load the season</h3>
+        <p><code>shoot</code> generates shots with the same simulator Lab 0 seeded the scoreboard with, so the lake and the site agree. With no option it sends every game day except the last two; Part 4 needs those two.</p>
+        <pre data-lang="bash"><code>python tools/lab11.py shoot</code></pre>
+        <div class="expected"><span class="label">Expected, after 1 to 3 minutes</span><pre data-lang="text" data-nocopy><code>Shooting 4282 shots from 20 games on 10 game day(s) into courtside-shots  (1.38 MB of JSON, 2026-11-03 to 2026-11-30)
+  sent 4282/4282
+  waiting: Firehose to write Parquet for 10 day(s) (buffer: 60 s, often up to 1.5x) (up to 360 s)........
+  Parquet delivered for 10 day(s).</code></pre></div>
+        <p>Then look at what landed:</p>
+        <pre data-lang="bash"><code>eval "$(python tools/lab11.py env)"
+aws s3 ls "s3://$LAKE_BUCKET/lake/shots/parquet/" --recursive --summarize --profile sandbox
+aws s3 ls "s3://$LAKE_BUCKET/lake/shots/json/" --recursive --summarize --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>&lt;date&gt; &lt;time&gt;  &lt;size&gt; lake/shots/parquet/dt=2026-11-03/courtside-shots-&lt;…&gt;.parquet
+…
+Total Objects: &lt;about 11&gt;
+   Total Size: &lt;a few hundred KB&gt;
+&lt;date&gt; &lt;time&gt;  &lt;size&gt; lake/shots/json/&lt;yyyy&gt;/&lt;MM&gt;/&lt;dd&gt;/&lt;HH&gt;/courtside-shots-&lt;…&gt;
+…
+Total Objects: &lt;a few&gt;
+   Total Size: &lt;about 1.4 to 1.5 MB&gt;</code></pre></div>
+        <p>Same shots, two shapes. The Parquet side is one folder per game date, and much smaller: Parquet stores each column together and compresses it, and a column such as <code>zone</code> with six possible values compresses to almost nothing. The JSON side is in folders named for <em>today</em>, because the backup copy uses arrival time.</p>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p>Eleven-ish Parquet objects under ten <code>dt=</code> folders (2026-11-09 may hold two: the replayed game and the bulk load), and the raw JSON beside them.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-2">Part 2 · Run the crawler</h2>
+    <p class="lab-part">You wrote the platform's tables by hand in CDK. A crawler is the other way into the Data Catalog: it samples the files under a path, infers columns and types, and registers every folder it recognises as a partition. This one writes to its own database, <code>courtside_lake_crawled</code>, with the table prefix <code>crawled_</code>, so it can never change the tables Firehose depends on.</p>
+    <ol class="steps">
+      <li class="step" id="p2-s1">
+        <h3>Crawl both prefixes once</h3>
+        <pre data-lang="bash"><code>python tools/lab11.py crawl</code></pre>
+        <p>Usually 1 to 3 minutes. Meanwhile predict: what will the crawler call the partition key of the JSON table, whose folders are <code>2026/11/17/14/</code> rather than <code>dt=…</code>?</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Started courtside-lake-crawler.
+  waiting: the crawler to finish (usually 1 to 3 minutes) (up to 600 s)........
+Last crawl: SUCCEEDED
+  last run &lt;n&gt; s; tables created 2, updated 0
+  courtside_lake_crawled.crawled_json  json  &lt;n&gt; columns, partition keys ['partition_0', 'partition_1', 'partition_2', 'partition_3'], &lt;n&gt; partitions
+    s3://courtside-lake-&lt;sandbox-id&gt;-us-west-2/lake/shots/json/
+  courtside_lake_crawled.crawled_parquet  parquet  &lt;n&gt; columns, partition keys ['dt'], 10 partitions
+    s3://courtside-lake-&lt;sandbox-id&gt;-us-west-2/lake/shots/parquet/</code></pre></div>
+        <p>Hive-style folder names (<code>dt=2026-11-03</code>) give the crawler a column name; plain folders give it <code>partition_0</code> and up. That is one reason Firehose prefixes are written <code>key=value</code>.</p>
+      </li>
+      <li class="step" id="p2-s2">
+        <h3>Compare its schema with the hand-written one</h3>
+        <pre data-lang="bash"><code>aws glue get-table --database-name courtside_lake_crawled --name crawled_parquet --profile sandbox \
+  --query 'Table.{columns: StorageDescriptor.Columns[].Name, partitions: PartitionKeys[].Name, location: StorageDescriptor.Location}'
+aws glue get-partitions --database-name courtside_lake_crawled --table-name crawled_parquet --profile sandbox \
+  --query 'Partitions[].Values[0]' --output text</code></pre>
+        <p>The columns match the table you deployed, because the crawler read them from the Parquet files Firehose wrote with that very schema. The second command lists the ten dates the catalog now knows. Hold on to that list: a catalog table only knows the partitions somebody registered.</p>
+        <div class="callout cost"><span class="label">What a crawler run costs</span><p>$0.44 per DPU-hour, billed by the second while it runs (AWS Glue pricing page). The pricing page no longer states a minimum run time; it has long been quoted as 10 minutes per run, which at the usual 2 DPUs would make a run about $0.15. Plan on up to that per run, and never put a crawler like this on a schedule "just in case".</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-3">Part 3 · One question, three bills</h2>
+    <p class="lab-part">Athena bills by the bytes it reads from S3, and it tells you that number exactly for every query. The question is always the same: shooting percentage by zone, league-wide. Write each result's <strong>data scanned</strong> in this table as you go:</p>
+    <div class="table-wrap"><table class="compare l11-sheet" id="l11-scans">
+      <thead><tr><th>Query</th><th>Table</th><th>Data scanned (yours)</th></tr></thead>
+      <tbody>
+        <tr><th>1 · raw JSON</th><td><code>shots_raw</code></td><td><input aria-label="raw JSON data scanned" data-k="scan-json"></td></tr>
+        <tr><th>2 · Parquet</th><td><code>shots</code></td><td><input aria-label="Parquet data scanned" data-k="scan-parquet"></td></tr>
+        <tr><th>3 · Parquet, one game day</th><td><code>shots</code>, <code>dt</code> filter</td><td><input aria-label="Parquet one day data scanned" data-k="scan-day"></td></tr>
+      </tbody>
+    </table></div>
+    <p>Your entries are saved in this browser only.</p>
+    <ol class="steps">
+      <li class="step" id="p3-s1">
+        <h3>JSON, then Parquet</h3>
+        <pre data-lang="bash"><code>python tools/lab11.py query json
+python tools/lab11.py query parquet</code></pre>
+        <div class="expected"><span class="label">Expected (first query; the second has the same rows)</span><pre data-lang="text" data-nocopy><code>SELECT zone, count(*) AS attempts, count_if(made) AS makes,
+       round(100.0 * count_if(made) / count(*), 1) AS pct
+FROM courtside_lake.shots_raw
+WHERE type = 'shot'
+GROUP BY zone
+ORDER BY attempts DESC
+  zone               attempts  makes  pct
+  above_break_three  &lt;n&gt;       &lt;n&gt;    &lt;about 36&gt;
+  …
+  6 row(s)
+  data scanned: &lt;about 1,450,000&gt; bytes (&lt;about 1.45 MB&gt;)   run time: &lt;n&gt; s engine, &lt;n&gt; s total   query id &lt;id&gt;</code></pre></div>
+        <p>The JSON query reads every byte of every file: a text format has no way to skip the fields the query does not use. The Parquet query reads only the three columns it touches (<code>type</code>, <code>zone</code>, <code>made</code>) plus each file's footer, so expect tens of kilobytes. The rows are identical; only the bill differs.</p>
+        <div class="callout why"><span class="label">Why the counts should match</span><p>Both tables hold the same records: Firehose wrote each one twice, once converted and once raw. Both also count g005's shots twice (the bulk load and the replay). Part 6 deals with that. The raw table reads one record per line, and nothing in the pipeline adds a line break: with raw delivery, SNS passes each message through unchanged, and the source backup stores records exactly as they arrive. So both producers end every record with a newline themselves (<code>shoot</code>, and Lab 5's publisher). Without that, a whole game's shots would sit on one line and the JSON reader would skip all but the first. The converted table never had that problem: Firehose parses each record on its own.</p></div>
+      </li>
+      <li class="step" id="p3-s2">
+        <h3>Write the third query yourself</h3>
+        <p>Ask the same question of <code>courtside_lake.shots</code> for game day 2026-11-21 only, in a way that lets Athena skip every other folder. Run it with <code>--sql</code>; quote the SQL in double quotes and the date in single quotes:</p>
+        <pre data-lang="bash"><code>python tools/lab11.py query --sql "YOUR SQL HERE"</code></pre>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>Athena can only prune on the partition column. A filter on <code>substr("timestamp", 1, 10)</code> gives the right rows but still opens every file.</p></div></details>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="bash"><code>python tools/lab11.py query --sql "SELECT zone, count(*) AS attempts, count_if(made) AS makes FROM courtside_lake.shots WHERE type = 'shot' AND dt = '2026-11-21' GROUP BY zone ORDER BY attempts DESC"</code></pre><p>The same query is <code>python tools/lab11.py query parquet-day</code>.</p></div></details>
+        <p>Expect well under a kilobyte to a few kilobytes: one folder of ten, and inside it three columns. Fill in the third row of your table.</p>
+        <div class="callout rule"><span class="label">Rule to keep</span><p>Columnar format cuts the columns you read; partitions cut the files you open; compression cuts both. When the exam asks how to make Athena cheaper and faster on the same data, the answer is usually all three, in that order.</p></div>
+        <div class="callout trap"><span class="label">Exam trap</span><p>Your three numbers are all under Athena's 10 MB minimum per query, so in dollars these three queries cost the same today. The ratio is what matters: at a terabyte of JSON, the same ratios separate a $5 query (Athena's price per TB scanned) from one that costs dimes or cents. Partitions also have a cost: thousands of tiny files are slower than a few large ones, which is why Firehose's large buffers are a feature.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-4">Part 4 · Break: the missing partitions</h2>
+    <p class="lab-part">A new game day arrives. Firehose writes it under a new <code>dt=</code> folder within a couple of minutes. Whether a query can see it depends on how the table learns about partitions.</p>
+    <ol class="steps">
+      <li class="step" id="p4-s1">
+        <h3>Load a new day and ask both tables</h3>
+        <pre data-lang="bash"><code>python tools/lab11.py shoot --day 2026-12-03
+python tools/lab11.py query crawled-day --day 2026-12-03
+python tools/lab11.py query parquet-day --day 2026-12-03</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Shooting 415 shots from 2 games on 1 game day(s) into courtside-shots  (0.13 MB of JSON, 2026-12-03 to 2026-12-03)
+…
+  Parquet delivered for 1 day(s).
+…
+FROM courtside_lake_crawled.crawled_parquet
+…
+  0 row(s)
+  data scanned: 0 bytes (0 B)   …
+…
+FROM courtside_lake.shots
+…
+  6 row(s)
+  data scanned: &lt;a few thousand&gt; bytes …</code></pre></div>
+        <p><strong>Symptom:</strong> the files are in S3 and the query succeeds, but the crawler's table returns no rows and scans nothing. No error anywhere. The platform's own table answers at once.</p>
+        <p><strong>Where AWS tells you why:</strong> the partitions the catalog holds for the crawler's table.</p>
+        <pre data-lang="bash"><code>python tools/lab11.py query partitions</code></pre>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>Is <code>dt=2026-12-03</code> in that list? For a table with catalog partitions, Athena plans the query from the catalog's partition list and opens only those folders. What does Athena do with a folder the catalog has never heard of?</p></div></details>
+        <details class="reveal"><summary>Answer</summary><div class="reveal-body"><p>The crawled table knows ten partitions, the ones that existed when the crawler ran. Athena never lists S3 to discover new ones; it reads only registered partitions, so the new day is invisible and the query honestly finds nothing. The platform's table <code>shots</code> uses <em>partition projection</em>: its parameters say "<code>dt</code> is a date, one per day, between these bounds, at this path", and Athena computes the folders to read from the query's filter. Nothing has to be registered.</p></div></details>
+      </li>
+      <li class="step" id="p4-s2">
+        <h3>Fix one: run the crawler again</h3>
+        <pre data-lang="bash"><code>python tools/lab11.py crawl
+python tools/lab11.py query crawled-day --day 2026-12-03</code></pre>
+        <p>One to three minutes, and the run is billed (Part 2's cost box). The crawled table now lists 11 partitions and the query returns six rows. To keep a table like this current, you would schedule the crawler, or trigger it from S3 events, and pay for every run.</p>
+      </li>
+      <li class="step" id="p4-s3">
+        <h3>Fix two: register partitions with SQL you write</h3>
+        <p>Load the last game day, confirm the crawled table cannot see it, then write the one Athena statement that scans the table's location for Hive-style folders (<code>dt=…</code>) and adds every missing partition to the catalog:</p>
+        <pre data-lang="bash"><code>python tools/lab11.py shoot --day 2026-12-06
+python tools/lab11.py query crawled-day --day 2026-12-06
+python tools/lab11.py query --sql "YOUR STATEMENT HERE"
+python tools/lab11.py query crawled-day --day 2026-12-06</code></pre>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="bash"><code>python tools/lab11.py query --sql "MSCK REPAIR TABLE courtside_lake_crawled.crawled_parquet"</code></pre><p>It prints the partitions it added, such as <code>Repair: Added partition to metastore crawled_parquet:dt=2026-12-06</code>. <code>ALTER TABLE … ADD PARTITION (dt = '2026-12-06')</code> does the same for one partition you name, and also works when the folders are not <code>key=value</code>.</p></div></details>
+        <p>Seconds instead of minutes, and no crawler charge. But <code>MSCK REPAIR TABLE</code> lists the whole table location every time, which gets slow with thousands of folders, and something still has to run it after every new day.</p>
+      </li>
+      <li class="step" id="p4-s4">
+        <h3>Fix three, the platform's setting: partition projection</h3>
+        <pre data-lang="bash"><code>aws glue get-table --database-name courtside_lake --name shots --profile sandbox --query 'Table.Parameters'
+python tools/lab11.py check partitions</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>{
+    "EXTERNAL": "TRUE",
+    "classification": "parquet",
+    "projection.dt.format": "yyyy-MM-dd",
+    "projection.dt.interval": "1",
+    "projection.dt.interval.unit": "DAYS",
+    "projection.dt.range": "2026-10-01,2027-09-30",
+    "projection.dt.type": "date",
+    "projection.enabled": "true",
+    "storage.location.template": "s3://courtside-lake-&lt;sandbox-id&gt;-us-west-2/lake/shots/parquet/dt=${dt}/"
+}
+Part 4 · new days are queryable without registering partitions
+  PASS  Partition projection finds the last game day (2026-12-06) with nothing registered  (&lt;n&gt; shots on 2026-12-06, …)
+  PASS  courtside_lake.shots uses partition projection  (projection.enabled = true)
+
+All checks pass.</code></pre></div>
+        <div class="table-wrap"><table class="compare">
+          <thead><tr><th></th><th>Crawler</th><th><code>MSCK REPAIR TABLE</code></th><th>Partition projection</th></tr></thead>
+          <tbody>
+            <tr><th>How a new day appears</th><td>Next crawler run</td><td>Next time someone runs it</td><td>At once, computed from the query</td></tr>
+            <tr><th>Recurring job</th><td>Yes (schedule or trigger)</td><td>Yes</td><td><strong>None</strong></td></tr>
+            <tr><th>Cost per refresh</th><td>Crawler DPU time</td><td>An Athena query, plus listing S3</td><td>Nothing</td></tr>
+            <tr><th>Also infers the schema</th><td>Yes</td><td>No</td><td>No</td></tr>
+            <tr><th>Catch</th><td>Can change a schema you meant to keep</td><td>Slow on many folders; Hive-style names only</td><td>Athena only (other engines read catalog partitions); you must know the pattern</td></tr>
+          </tbody>
+        </table></div>
+        <p><strong>The platform keeps projection.</strong> Courtside's partitions follow a pattern known in advance (one per day) and only Athena reads them, so projection removes a job and a failure mode. The range is fixed rather than ending at <code>NOW</code>, because the season's game dates can lie ahead of the calendar. The crawler stays on demand for exploring data whose shape you do not know yet.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-5">Part 5 · Break: Firehose cannot read the schema</h2>
+    <p class="lab-part">A teammate tidies IAM: "the Firehose role only writes to S3, why does it have Glue permissions?" The fault <code>no-glue-access</code> deploys the role exactly as they left it: without the statements in <code>infra/policies/lab11/firehose-glue.json</code>.</p>
+    <ol class="steps">
+      <li class="step" id="p5-s1">
+        <h3>Break it and send a day</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Lake --profile sandbox -c fault=no-glue-access)</code></pre>
+        <p>The deploy takes about a minute (one IAM policy changes).</p>
+        <div class="callout why"><span class="label">The break can take a while to show</span><p>Firehose does not read the Glue table for every batch: it keeps the schema in memory, refreshes it from time to time, and keeps converting with the copy it has even when a refresh is denied. So conversion can go on working for minutes or a few hours after the deploy. AWS documents no command that forces a refresh. If <code>shoot</code> below reports "Parquet delivered", the break is still in place: send the day again later.</p></div>
+        <pre data-lang="bash"><code>python tools/lab11.py shoot --day 2026-11-03</code></pre>
+        <p><code>shoot</code> then waits up to six minutes for Parquet that does not come. While it waits, open the Firehose console, choose <strong>courtside-shots</strong> and look at its <strong>Monitoring</strong> tab: incoming records rise, delivery to S3 does not succeed.</p>
+        <div class="expected"><span class="label">Expected, after about six minutes</span><pre data-lang="text" data-nocopy><code>Shooting 433 shots from 2 games on 1 game day(s) into courtside-shots  (0.14 MB of JSON, 2026-11-03 to 2026-11-03)
+  sent 433/433
+  waiting: Firehose to write Parquet for 1 day(s) …
+  No new Parquet yet for: 2026-11-03.
+  Firehose wrote records under lake/errors/ since you started: delivery is failing. Read the stream's error log: /aws/kinesisfirehose/courtside-shots</code></pre></div>
+        <p>If the last line is the "give it another minute" hint instead, Firehose is still retrying; the error log below already has the reason.</p>
+      </li>
+      <li class="step" id="p5-s2">
+        <h3>Find the cause with AWS's own tools</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab11.py env)"
+aws logs filter-log-events --log-group-name "$LOG_GROUP" --max-items 5 --profile sandbox --query 'events[].message' --output text
+aws s3 ls "s3://$LAKE_BUCKET/lake/errors/" --recursive --profile sandbox
+aws s3 ls "s3://$LAKE_BUCKET/lake/shots/json/" --recursive --profile sandbox</code></pre>
+        <p><strong>Symptom:</strong> the error log has entries whose <code>errorCode</code> starts with <code>DataFormatConversion.</code> and whose message says access was denied when calling Glue (the exact code is not confirmed in this lab). The failed records sit under <code>lake/errors/format-conversion-failed/…</code>, each one wrapped in JSON with its original data base64-encoded and the same error code. And the raw JSON copy of the day arrived anyway: the backup is written before conversion, so it does not need the schema.</p>
+        <p>Ask IAM's policy simulator the same question Firehose asks, about the table itself:</p>
+        <pre data-lang="bash"><code>ACCOUNT=$(aws sts get-caller-identity --profile sandbox --query Account --output text)
+aws iam simulate-principal-policy --profile sandbox \
+  --policy-source-arn "arn:aws:iam::${ACCOUNT}:role/$FIREHOSE_ROLE" \
+  --action-names glue:GetTable glue:GetTableVersion glue:GetTableVersions \
+  --resource-arns "arn:aws:glue:us-west-2:${ACCOUNT}:table/courtside_lake/shots" \
+  --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text</code></pre>
+        <div class="expected"><span class="label">Expected, while the fault is deployed</span><pre data-lang="text" data-nocopy><code>glue:GetTable	implicitDeny
+glue:GetTableVersion	implicitDeny
+glue:GetTableVersions	implicitDeny</code></pre></div>
+        <p><code>implicitDeny</code> means no statement allows it, as opposed to <code>explicitDeny</code>, where a statement forbids it. After the fix the same command prints <code>allowed</code> three times.</p>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>Which part of the stream's configuration names a Glue database and table, and which role does it use to read them? Format conversion needs the table's columns before it can write a single Parquet file.</p></div></details>
+        <details class="reveal"><summary>Answer</summary><div class="reveal-body"><p>The role in the stream's <code>schemaConfiguration</code> (the same Firehose role) may write to S3 but may not read the table definition, so every record fails conversion and goes to the error prefix. The fix is an identity-policy statement on that role allowing <code>glue:GetTable</code>, <code>glue:GetTableVersion</code> and <code>glue:GetTableVersions</code> on three resources: the catalog, the database and the table. Glue checks all three levels on a table read.</p></div></details>
+      </li>
+      <li class="step" id="p5-s3">
+        <h3>Write the statement</h3>
+        <p>The fault stood in for your teammate. To write the statement rather than just redeploy it, open <code>infra/policies/lab11/firehose-glue.json</code>, replace its contents with <code>[]</code>, and then write one statement into that list from what the error and the answer told you. Use the placeholders <code>__REGION__</code>, <code>__ACCOUNT__</code>, <code>__DATABASE__</code> and <code>__TABLE__</code>; the stack fills them in. Glue ARNs look like <code>arn:aws:glue:&lt;region&gt;:&lt;account&gt;:table/&lt;database&gt;/&lt;table&gt;</code>.</p>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="json"><code>[
+  {
+    "Sid": "ReadTheShotSchema",
+    "Effect": "Allow",
+    "Action": ["glue:GetTable", "glue:GetTableVersion", "glue:GetTableVersions"],
+    "Resource": [
+      "arn:aws:glue:__REGION__:__ACCOUNT__:catalog",
+      "arn:aws:glue:__REGION__:__ACCOUNT__:database/__DATABASE__",
+      "arn:aws:glue:__REGION__:__ACCOUNT__:table/__DATABASE__/__TABLE__"
+    ]
+  }
+]</code></pre><p>The same file is in <code>infra/policies/lab11-solutions/</code>. If you use it, copy it into <code>infra/policies/lab11/firehose-glue.json</code>, or run <code>python tools/courtside.py solutions 11 on</code> so every later deploy of <code>Courtside-Lake</code> uses the worked answer. A single deploy with <code>-c solutions=true</code> is not enough: the next plain deploy reads your file again, and an empty file means a lake that silently stops converting.</p></div></details>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Lake --profile sandbox)</code></pre>
+        <p>About a minute. Then <strong>wait one more minute</strong> before sending data: a changed IAM policy takes a little while to reach every service that checks it, and Firehose may also still be retrying the failed batch.</p>
+      </li>
+      <li class="step" id="p5-s4">
+        <h3>Replay the day and prove delivery</h3>
+        <p>The failed records are not retried from the error prefix by Firehose; replaying is your job. The source is still here, so send the day again, then let the checker push a probe record through:</p>
+        <pre data-lang="bash"><code>python tools/lab11.py shoot --day 2026-11-03
+python tools/lab11.py check delivery</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>…
+  Parquet delivered for 1 day(s).
+
+Parts 1 and 5 · Firehose delivers Parquet
+        sent one probe record (type probe, dt=&lt;today&gt;); queries count only type = 'shot'
+  waiting: the probe's Parquet object (up to 360 s)......
+  PASS  Firehose converts to Parquet and delivers (a probe arrived under its date)  (delivered)
+
+All checks pass.</code></pre></div>
+        <div class="callout why"><span class="label">Why the raw copy matters</span><p>When conversion fails, the error prefix and the backup prefix both still hold the data, so nothing is lost; the cost is a replay. This is the exam's reason for enabling source record backup on a stream that transforms or converts: if the transformation is wrong, you can reprocess from the original. Note that the raw JSON now holds 2026-11-03 three times (the first load, the failed attempt, the replay). Parquet holds it twice. Part 6 explains why that is harmless to the published numbers.</p></div>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p><code>check delivery</code> passes on a deploy without <code>-c fault</code>.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-6">Part 6 · Publish the shot chart</h2>
+    <p class="lab-part">The site is public. If <code>GET /api/shots/zones</code> ran an Athena query, every visitor and every crawler would start a billed query that takes seconds. So, as with Lab 7's standings, a tool with your credentials runs the query and stores its answer; the route's function may read that one object and has no permission in Athena or Glue at all.</p>
+    <ol class="steps">
+      <li class="step" id="p6-s1">
+        <h3>Read the zone query, then publish</h3>
+        <pre data-lang="bash"><code>python tools/lab11.py publish</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>SELECT team, zone, count(*) AS attempts, count_if(made) AS makes,
+       sum(points) AS points, count(DISTINCT game_id) AS games
+FROM (SELECT DISTINCT event_id, game_id, team, zone, made, points
+      FROM courtside_lake.shots WHERE type = 'shot' AND game_id NOT LIKE 'drill-%')
+GROUP BY team, zone
+ORDER BY team, zone
+  team     zone               attempts  makes  points  games
+  comets   above_break_three  &lt;n&gt;       …
+  …
+  24 row(s)
+  data scanned: &lt;n&gt; bytes …
+Published: 5122 shots from 24 games, as of &lt;time&gt;  (s3://&lt;lake&gt;/published/shot-zones.json)
+The shots panel reads it on its next refresh: python tools/courtside.py open</code></pre></div>
+        <div class="callout why"><span class="label">Why DISTINCT event_id</span><p>Firehose, like SNS and SQS, delivers at least once, and you replayed g005 and 2026-11-03 on purpose. Every play carries a unique <code>event_id</code>, so the inner <code>SELECT DISTINCT</code> keeps one copy of each shot before counting. Publishing 5,122 shots, exactly the season, proves it. The outer filter leaves out <code>drill-</code> games: Lab 5's own checks publish a drill shot to the topic, and the subscription stores it like any other shot. The exam calls this making the consumer idempotent; in a lake you do it at read time, or in a compaction job.</p></div>
+      </li>
+      <li class="step" id="p6-s2">
+        <h3>See it on Courtside</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab11.py env)"
+curl -s "$ZONES_URL" | python -m json.tool | head -12
+python tools/courtside.py open
+python tools/lab11.py check publish</code></pre>
+        <p>Open the address <code>open</code> prints. The <strong>Shot chart</strong> panel is lit: a half court for each team, each zone shaded by field-goal percentage, a table of makes and attempts, and a footer that says when you published and how many bytes Athena scanned to make it. It refreshes every five minutes, but its numbers change only when you publish again.</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Part 6 · the shot chart is published
+  PASS  GET /api/shots/zones serves the stored zone result  (HTTP 200, state ready, 4 teams, as of &lt;time&gt;)
+  PASS  The public function cannot start a query or read the catalog  (denied: athena:StartQueryExecution, glue:GetTable)
+
+All checks pass.</code></pre></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x1">Stretch X1 · Lake Formation column permissions</h2>
+    <p class="lab-part">Optional reading; nothing to deploy. Switching an account to Lake Formation permissions changes how every principal reaches the catalog, including Courtside's own tools, so this lab describes the change instead of making it in the account that runs the platform.</p>
+    <ol class="steps">
+      <li class="step" id="x1-s1">
+        <h3>Hide the player column from a scout</h3>
+        <ul>
+          <li><strong>What changes:</strong> you register the lake bucket's location with Lake Formation and grant a <code>scout</code> role <code>SELECT</code> on <code>courtside_lake.shots</code> with a column filter that excludes <code>player</code> and <code>player_id</code>. Athena, asked by the scout, then returns only the other columns and fails a query that names <code>player</code>.</li>
+          <li><strong>Why IAM alone cannot do it:</strong> an IAM policy can allow or deny <code>s3:GetObject</code> on a whole Parquet file, not on a column inside it. Lake Formation hands the engine temporary credentials for the data and tells it which columns and rows the caller may see; the engine enforces that.</li>
+          <li><strong>The catch:</strong> by default, new tables grant <code>IAMAllowedPrincipals</code> full access, which keeps plain IAM in charge. Column permissions only bite once that default grant is removed for the table, and then every principal (the Firehose role's schema read included) needs a Lake Formation grant.</li>
+        </ul>
+        <div class="callout trap"><span class="label">Exam trap</span><p>"Restrict analysts to some columns of an S3 data lake with the least effort" is Lake Formation, not a bucket policy, not a separate copy of the data without the column, and not Athena workgroups (which cap cost and separate results, not data).</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x2">Stretch X2 · Schema drift</h2>
+    <p class="lab-part">Optional, about 15 minutes. The league starts recording assists: every shot event gains a field <code>assisted</code>. Nobody updates the table.</p>
+    <ol class="steps">
+      <li class="step" id="x2-s1">
+        <h3>Send drifted events</h3>
+        <pre data-lang="bash"><code>python tools/lab11.py shoot --day 2026-11-24 --drift
+python tools/lab11.py crawl
+python tools/lab11.py query --sql "SELECT count(*) AS assisted FROM courtside_lake_crawled.crawled_json WHERE assisted = true"
+aws glue get-table --database-name courtside_lake --name shots --profile sandbox --query 'Table.StorageDescriptor.Columns[].Name'</code></pre>
+        <p>Conversion succeeds: the OpenX deserializer ignores keys the schema does not list, so the Parquet files simply have no <code>assisted</code> column, silently. The raw JSON keeps it, and the crawler, which reads the files rather than your table, adds it to <code>crawled_json</code>. A type change would be different: a field the schema says is an <code>int</code> arriving as text fails conversion and goes to the error prefix.</p>
+        <p>To keep the new field you would add the column to the table first (here, to <code>SHOT_COLUMNS</code> in <code>names.ts</code>, then deploy), so Firehose picks it up with its next schema read; older files just return null for it. That is why the raw copy is worth its storage: it lets you backfill a column you did not know you needed.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x3">Stretch X3 · A Kinesis data stream in front</h2>
+    <p class="lab-part">Optional, about 25 minutes. Read <code>infra/lib/lab11/stream-stack.ts</code>: one provisioned shard, 24-hour retention, and a second Firehose stream that reads from it into <code>lake/stream-compare/</code>. A data stream bills per shard-hour, so this is a session stack, and you destroy it at the end of this part (or at the end of X4, which uses it too).</p>
+    <ol class="steps">
+      <li class="step" id="x3-s1">
+        <h3>Deploy it, send a day, read it twice</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Session-Stream --profile sandbox)
+python tools/lab11.py shoot --day 2026-11-27 --via kds
+python tools/lab11.py replay
+python tools/lab11.py replay</code></pre>
+        <p>About 2 minutes to deploy. Both <code>replay</code> runs read the same records from the start of the stream's retention. A data stream is a log that any number of consumers can read, each at its own position, and re-read for as long as it keeps the records. Firehose is a delivery pipe: once it has delivered a record, it is gone. Within a couple of minutes the same shots also appear as plain JSON under <code>lake/stream-compare/</code>, written by the second Firehose stream.</p>
+        <div class="table-wrap"><table class="compare">
+          <thead><tr><th></th><th>Kinesis Data Streams</th><th>Amazon Data Firehose</th></tr></thead>
+          <tbody>
+            <tr><th>You manage</th><td>Shards (or on-demand capacity) and consumers</td><td>Nothing: a destination and buffers</td></tr>
+            <tr><th>Latency</th><td>Sub-second to your consumers</td><td>Buffered: 60 s here</td></tr>
+            <tr><th>Replay</th><td>Yes, within retention</td><td>No</td></tr>
+            <tr><th>Idle cost</th><td>Per shard-hour, always</td><td>None</td></tr>
+          </tbody>
+        </table></div>
+      </li>
+      <li class="step" id="x3-s2">
+        <h3>Destroy it now, unless you go on to X4</h3>
+        <p>Going on to stretch X4? Skip this step: X4 uses the same stream and destroys it at its end.</p>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk destroy Session-Stream --profile sandbox)</code></pre>
+        <p>Answer <code>y</code>. About 2 minutes. The objects it wrote under <code>lake/stream-compare/</code> stay in the lake bucket; nothing queries them.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x4">Stretch X4 · Shards, hot keys and fan-out</h2>
+    <p class="lab-part">Optional, about 35 minutes, straight after X3 with <code>Session-Stream</code> still deployed. X3 showed what a data stream is; this part shows the three things you size and tune on one: shards (capacity), partition keys (which shard a record lands in) and consumers (who reads, and how fast). The exam asks about all three.</p>
+    <div class="callout why"><span class="label">The idea first</span>
+      <p>Think of a shard as one checkout lane. Each lane takes up to 1,000 records or 1 MB a second in, and lets out 2 MB a second. The partition key decides the lane: Kinesis hashes it with MD5 into a 128-bit number, and each shard owns a range of those numbers. Same key, same lane, every time, which is how records for one key stay in order. A stream's capacity is the sum of its lanes, but only if the keys spread the traffic across them (<a href="https://docs.aws.amazon.com/streams/latest/dev/key-concepts.html">Kinesis Data Streams concepts</a>).</p>
+    </div>
+    <ol class="steps">
+      <li class="step" id="x4-s1">
+        <h3>Overfill one shard</h3>
+        <p>The stream has one shard. <code>burst</code> sends season shots for 15 seconds, about 3,000 records a second in <code>PutRecords</code> calls of 500, and does not retry what Kinesis refuses, so you see the refusals. Run it twice: every record with the same key, then a different key per record.</p>
+        <pre data-lang="bash"><code>python tools/lab11.py burst --keys one</code></pre>
+        <pre data-lang="bash"><code>python tools/lab11.py burst --keys many</code></pre>
+        <div class="expected"><span class="label">Expected, both runs (numbers vary)</span><pre data-lang="text" data-nocopy><code>Sending about 3,000 records a second for 15 s to courtside-lab11-shots-kds (1 open shard(s)) with …
+  offered 45000 records in 15.1 s (2,980 a second)
+  shardId-000000000000  accepted &lt;n&gt; (&lt;1,000 to 2,000&gt;/s)  throttled &lt;thousands&gt;
+  total                 accepted &lt;n&gt; (&lt;1,000 to 2,000&gt;/s)  throttled &lt;thousands&gt;  (ProvisionedThroughputExceededException)</code></pre></div>
+        <p>Thousands throttled either way. With one shard the key makes no difference: there is only one lane. Two things to know about the limit. It is a rate per second: a shard absorbs a short spike, and only sustained load above it is refused, which is why <code>burst</code> keeps sending for 15 seconds. And a shard may accept somewhat more than 1,000 records a second; AWS does not document how much, so plan with the documented figure. <code>PutRecords</code> is not all-or-nothing: the call succeeds, and each refused record comes back with an error code, so a producer must check the response and retry the failures with backoff. <code>shoot</code> in X3 stays under the limit because one game day is fewer than 1,000 shots.</p>
+      </li>
+      <li class="step" id="x4-s2">
+        <h3>Add a lane: reshard to two shards</h3>
+        <pre data-lang="bash"><code>aws kinesis update-shard-count --stream-name courtside-lab11-shots-kds --target-shard-count 2 --scaling-type UNIFORM_SCALING --profile sandbox</code></pre>
+        <p>Run this until it prints <code>ACTIVE</code> and <code>2</code> (it shows <code>UPDATING</code> while Kinesis splits the shard, which can take a few minutes):</p>
+        <pre data-lang="bash"><code>aws kinesis describe-stream-summary --stream-name courtside-lab11-shots-kds --profile sandbox --query 'StreamDescriptionSummary.[StreamStatus,OpenShardCount]'</code></pre>
+        <pre data-lang="bash"><code>aws kinesis list-shards --stream-name courtside-lab11-shots-kds --profile sandbox --query 'Shards[].[ShardId,ParentShardId,SequenceNumberRange.EndingSequenceNumber]' --output table</code></pre>
+        <p>Three shards, not two (a reshard can briefly create extra short-lived shards too). The original is now <strong>closed</strong>: it has an ending sequence number, takes no new writes, and keeps its records until they expire. The two new shards name it as their parent and split its hash range in half. <code>UpdateShardCount</code> can at most double or halve the count in one call (<a href="https://docs.aws.amazon.com/kinesis/latest/APIReference/API_UpdateShardCount.html">UpdateShardCount</a>). CloudFormation still believes the stream has one shard; that drift does not matter for a stack you destroy today.</p>
+      </li>
+      <li class="step" id="x4-s3">
+        <h3>Burst again: the hot key</h3>
+        <pre data-lang="bash"><code>python tools/lab11.py burst --keys many</code></pre>
+        <pre data-lang="bash"><code>python tools/lab11.py burst --keys one</code></pre>
+        <p>With many keys, both shards take records, so far fewer are throttled (two shards can take about as much as <code>burst</code> offers). With one key, every record hashes to the same shard: one shard takes what it did in step 1 and the other gets nothing. That is a <strong>hot shard</strong>, and adding shards cannot fix it, because the key, not the shard count, decides where records go. The fix is a key with more distinct values (a player instead of a game, or the key plus a random suffix when order across the key does not matter).</p>
+        <div class="callout trap"><span class="label">Exam trap</span><p>"Producers get <code>ProvisionedThroughputExceededException</code> although the stream has spare capacity" means a hot partition key: choose a higher-cardinality key. "Throttled everywhere, all shards busy" means add shards (<code>UpdateShardCount</code>) or switch the stream to on-demand mode. On-demand mode removes the shard counting, but a single hot key can still be throttled there too (<a href="https://aws.amazon.com/blogs/big-data/amazon-kinesis-data-streams-on-demand-capacity-mode-now-scales-up-to-1-gb-second-ingest-capacity/">AWS Big Data Blog</a>).</p></div>
+      </li>
+      <li class="step" id="x4-s4">
+        <h3>Replay across the split</h3>
+        <pre data-lang="bash"><code>python tools/lab11.py replay</code></pre>
+        <p>Now <code>replay</code> lists each shard: the closed parent holds X3's day and the first two bursts, and the two children hold what came after the split. A consumer reads a parent before its children, which keeps every partition key in order across a reshard. The Kinesis Client Library (KCL) does this for you; a hand-written <code>GetRecords</code> loop must do it itself.</p>
+      </li>
+      <li class="step" id="x4-s5">
+        <h3>A consumer with its own pipe: enhanced fan-out</h3>
+        <p>So far every reader (the second Firehose stream, <code>replay</code>) pulls with <code>GetRecords</code>, and all of them share each shard's 2 MB a second and five reads a second. An <strong>enhanced fan-out</strong> consumer is registered with the stream, and Kinesis pushes records to it over HTTP/2 (<code>SubscribeToShard</code>), with its own 2 MB a second per shard. The AWS CLI has no command for the push side, so <code>fanout</code> does it with boto3.</p>
+        <pre data-lang="bash"><code>KDS_ARN=$(aws kinesis describe-stream-summary --stream-name courtside-lab11-shots-kds --profile sandbox --query StreamDescriptionSummary.StreamARN --output text)</code></pre>
+        <pre data-lang="bash"><code>aws kinesis register-stream-consumer --stream-arn "$KDS_ARN" --consumer-name scout-dashboard --profile sandbox</code></pre>
+        <p>Run this until it prints <code>"ACTIVE"</code> (a few seconds):</p>
+        <pre data-lang="bash"><code>aws kinesis describe-stream-consumer --stream-arn "$KDS_ARN" --consumer-name scout-dashboard --profile sandbox --query ConsumerDescription.ConsumerStatus</code></pre>
+        <pre data-lang="bash"><code>python tools/lab11.py fanout --consumer scout-dashboard</code></pre>
+        <pre data-lang="bash"><code>aws kinesis list-stream-consumers --stream-arn "$KDS_ARN" --profile sandbox --query 'Consumers[].[ConsumerName,ConsumerStatus]'</code></pre>
+        <p><code>fanout</code> subscribes to both open shards from the start of their retention and counts what Kinesis pushes until it has caught up: the records from the bursts after the split. <code>list-stream-consumers</code> shows only <code>scout-dashboard</code>. The Firehose stream reads the same shards but is not registered, because it uses the shared pull model.</p>
+        <div class="table-wrap"><table class="compare">
+          <thead><tr><th></th><th>Shared (GetRecords)</th><th>Enhanced fan-out (SubscribeToShard)</th></tr></thead>
+          <tbody>
+            <tr><th>Read throughput</th><td>2 MB/s per shard, split among all readers</td><td>2 MB/s per shard for each consumer</td></tr>
+            <tr><th>Delay</th><td>About 200 ms with one reader, about 1,000 ms with five</td><td>About 70 ms, with one consumer or five</td></tr>
+            <tr><th>Model</th><td>Pull over HTTP</td><td>Push over HTTP/2</td></tr>
+            <tr><th>Cost</th><td>Included</td><td>Per consumer-shard-hour, plus per GB read</td></tr>
+          </tbody>
+        </table></div>
+        <p>Figures from <a href="https://docs.aws.amazon.com/streams/latest/dev/enhanced-consumers.html">Develop enhanced fan-out consumers</a>. A stream takes up to 20 registered consumers by default.</p>
+        <div class="callout trap"><span class="label">Exam trap</span><p>"Several applications read the same stream and fall behind as more are added" or "each consumer needs low latency" is enhanced fan-out, not more shards and not a second stream. More shards add write capacity; enhanced fan-out adds read capacity per consumer.</p></div>
+      </li>
+      <li class="step" id="x4-s6">
+        <h3>Deregister the consumer, then destroy the stream</h3>
+        <p>Order matters. <code>DeleteStream</code> fails with <code>ResourceInUseException</code> while a consumer is registered, unless the caller asks it to delete consumers too (<a href="https://docs.aws.amazon.com/kinesis/latest/APIReference/API_DeleteStream.html">DeleteStream</a>). This lab does not rely on CloudFormation asking, so remove the consumer yourself first.</p>
+        <pre data-lang="bash"><code>KDS_ARN=$(aws kinesis describe-stream-summary --stream-name courtside-lab11-shots-kds --profile sandbox --query StreamDescriptionSummary.StreamARN --output text)</code></pre>
+        <pre data-lang="bash"><code>aws kinesis deregister-stream-consumer --stream-arn "$KDS_ARN" --consumer-name scout-dashboard --profile sandbox</code></pre>
+        <p>Run this until it prints <code>[]</code> (a few seconds; it shows <code>DELETING</code> first):</p>
+        <pre data-lang="bash"><code>aws kinesis list-stream-consumers --stream-arn "$KDS_ARN" --profile sandbox --query 'Consumers[].[ConsumerName,ConsumerStatus]'</code></pre>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk destroy Session-Stream --profile sandbox)</code></pre>
+        <p>Answer <code>y</code>. About 2 minutes. If the destroy fails with <code>DELETE_FAILED</code>, a consumer is still registered: run the deregister command above, then the destroy again.</p>
+        <pre data-lang="bash"><code>python tools/courtside.py status</code></pre>
+        <p>No Kinesis stream and no <code>Session-Stream</code> listed means nothing from this part bills any more.</p>
+        <div class="check-yourself">
+          <h3>Check yourself</h3>
+          <details class="reveal"><summary>A stream with 10 shards throttles writes while CloudWatch shows most shards nearly idle. What is wrong, and what would not help?</summary>
+            <div class="reveal-body"><p>A hot partition key: one key (or a few) sends everything to one shard. Adding shards would not help, because the same key still hashes to one shard. Use a key with more distinct values.</p></div></details>
+          <details class="reveal"><summary>Three teams want to read the same clickstream with sub-second latency without slowing each other down. What do you add?</summary>
+            <div class="reveal-body"><p>Register each as an enhanced fan-out consumer: each gets its own 2 MB/s per shard, pushed over HTTP/2. Shared GetRecords readers split one 2 MB/s per shard and slow down as more are added.</p></div></details>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-7">Part 7 · Wrap up</h2>
+    <ol class="steps">
+      <li class="step" id="p7-s1">
+        <h3>Prove the platform is healthy</h3>
+        <pre data-lang="bash"><code>python tools/lab11.py check all</code></pre>
+        <p>Two to four minutes: it sends a probe record and waits for its Parquet file, then queries the lake, the last game day through projection and the public route. It tests what later labs rely on: a stream that converts and delivers (so a Glue statement missing from your file fails here), a lake with data, and a published result. If delivery fails, you are still on <code>-c fault=no-glue-access</code> or your statement is incomplete.</p>
+      </li>
+      <li class="step" id="p7-s2">
+        <h3>Nothing bills by the hour</h3>
+        <pre data-lang="bash"><code>python tools/courtside.py status</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>…
+Nothing is billing by the hour. Only the platform is up.</code></pre></div>
+        <p>If <code>Session-Stream</code> is listed, you did stretch X3 or X4 and skipped its last step: destroy it now with the commands in X4's last step (deregister the consumer first if you registered one).</p>
+      </li>
+      <li class="step" id="p7-s3">
+        <h3>What stays</h3>
+        <p><strong>Stays:</strong> <code>Courtside-Lake</code>. From now on every game played through Lab 5's topic lands in the lake as Parquet within a couple of minutes, partitioned by its game date, with a raw copy beside it. The shot chart changes only when you run <code>python tools/lab11.py publish</code>. Idle, it costs nothing; the lake's few megabytes cost a fraction of a cent a month to store, and each game fed through Firehose costs far less than a cent. The crawler never runs unless you start it.</p>
+        <p><strong>Gone:</strong> <code>Session-Stream</code>, if you deployed it. The crawled tables in <code>courtside_lake_crawled</code> stay too; they are free and nothing depends on them.</p>
+      </li>
+      <li class="step" id="p7-s4">
+        <h3>Say it back</h3>
+        <div class="check-yourself">
+          <h3>Check yourself</h3>
+          <details class="reveal"><summary>Firehose names its folders with !{timestamp:yyyy-MM-dd}. Why can't a query for one game date read just that date's folder, and which Firehose setting fixes it?</summary>
+            <div class="reveal-body"><p>That expression is the arrival time, not the event's date, so a bulk load or late data lands under the wrong day. Dynamic partitioning takes the key from each record (inline jq or a Lambda function) and puts it in the prefix. It can only be enabled when the stream is created.</p></div></details>
+          <details class="reveal"><summary>New files are in S3 under a new dt= folder, the query succeeds, and returns no rows. Why, and which fix needs no recurring job?</summary>
+            <div class="reveal-body"><p>The table uses catalog partitions and nobody registered the new one; Athena reads only registered partitions. A crawler run, MSCK REPAIR TABLE or ALTER TABLE ADD PARTITION all register it, but must be run again for every new day. Partition projection computes partitions from table properties and needs no job.</p></div></details>
+          <details class="reveal"><summary>Why did the Parquet query scan a small fraction of the JSON query's bytes for the same answer?</summary>
+            <div class="reveal-body"><p>Parquet is columnar and compressed: Athena reads only the columns the query names, each stored together and compressed well. JSON must be read in full. A partition filter then cuts the files opened as well.</p></div></details>
+          <details class="reveal"><summary>Firehose with format conversion delivers nothing and logs that access was denied when calling Glue. What is missing, and where did the data go?</summary>
+            <div class="reveal-body"><p>The role in the conversion's schema configuration needs glue:GetTable, GetTableVersion and GetTableVersions on the catalog, database and table. The failed records went to the error output prefix; with source backup on, the raw records also reached the backup prefix, so you can replay them.</p></div></details>
+          <details class="reveal"><summary>Why does GET /api/shots/zones read an object instead of querying Athena?</summary>
+            <div class="reveal-body"><p>A public route must not start work that bills per use and takes seconds: any visitor could run up the bill. A tool with the owner's credentials runs the query and stores the result; the route's function may read only that object.</p></div></details>
+        </div>
+      </li>
+    </ol>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  if (!window.SAA || !SAA.store) { return; }
+  var saved = SAA.store.get("lab11-sheets", {}) || {};
+  Array.prototype.forEach.call(document.querySelectorAll(".l11-sheet [data-k]"), function (field) {
+    var key = field.getAttribute("data-k");
+    if (typeof saved[key] === "string") { field.value = saved[key]; }
+    field.addEventListener("input", function () {
+      saved[key] = field.value;
+      SAA.store.set("lab11-sheets", saved);
+    });
+  });
+})();
+</script>
+</body>
+</html>

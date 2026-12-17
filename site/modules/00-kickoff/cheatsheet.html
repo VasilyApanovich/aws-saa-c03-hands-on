@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheat sheet · Module 0 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the cheat sheet. Prefix: cs- */
+  .cs-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 12px; }
+  .cs-tools p { margin: 0; font-size: 13px; color: var(--muted); }
+  .cs-grid { column-count: 2; column-gap: 14px; }
+  .cs-card {
+    display: inline-block; width: 100%; margin: 0 0 14px; padding: 12px 14px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    font-size: 13.5px; line-height: 1.45;
+    break-inside: avoid; page-break-inside: avoid; -webkit-column-break-inside: avoid;
+  }
+  .cs-card h2 { margin: 0 0 8px; padding: 0; font-size: 12.5px; line-height: 1.3; letter-spacing: .07em; text-transform: uppercase; color: var(--accent-text); }
+  .cs-card p { margin: 0 0 6px; }
+  .cs-card > :last-child { margin-bottom: 0; }
+  .cs-card ul, .cs-card ol { margin: 0 0 6px; padding-left: 18px; }
+  .cs-card li { margin: 3px 0; }
+  .cs-kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; margin: 0; }
+  .cs-kv dt { font-weight: 700; color: var(--accent-text); white-space: nowrap; }
+  .cs-kv dd { margin: 0; }
+  .cs-note { font-size: 12px; color: var(--muted); }
+  .cs-card.cs-trap { border-left: 4px solid var(--deny); }
+  .cs-card.cs-trap h2 { color: var(--deny); }
+  @media (max-width: 720px) { .cs-grid { column-count: 1; } .cs-kv dt { white-space: normal; } }
+  @media print {
+    @page { margin: 8mm; }
+    .cs-noprint { display: none !important; }
+    .page-head .lede, .page-head .chips { display: none; }
+    h1 { font-size: 14pt; margin: 0 0 4pt; }
+    .cs-grid { column-count: 3; column-gap: 6pt; }
+    .cs-card { font-size: 7pt; line-height: 1.28; margin: 0 0 5pt; padding: 4pt 6pt; }
+    .cs-card h2 { font-size: 6.8pt; margin: 0 0 2pt; }
+    .cs-card ul, .cs-card ol { padding-left: 10pt; }
+    .cs-card li { margin: 1pt 0; }
+    .cs-note { font-size: 6.2pt; }
+  }
+</style>
+</head>
+<body data-root="../../" data-module="m00" data-page="cheatsheet">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 0 · Cheat sheet</p>
+    <h1>The exam on one page</h1>
+    <p class="lede">The exam's format, what each qualifier prefers, the six pillars, global infrastructure and the shared responsibility model. Reread it before every practice exam.</p>
+    <ul class="chips"><li class="chip">About 5 min</li><li class="chip">Reference</li><li class="chip accent">All domains</li></ul>
+  </div>
+
+  <section class="wide">
+    <div class="cs-tools cs-noprint">
+      <button class="btn small" type="button" id="cs-print">Print this page</button>
+      <p>Laid out to print on one sheet in three columns.</p>
+    </div>
+
+    <div class="cs-grid">
+      <article class="cs-card">
+        <h2 id="exam-facts">Exam facts (SAA-C03)</h2>
+        <dl class="cs-kv">
+          <dt>65</dt><dd>questions: 50 scored, 15 unscored and unmarked</dd>
+          <dt>130 min</dt><dd>about two minutes a question</dd>
+          <dt>720</dt><dd>pass mark on a scale of 100 to 1,000</dd>
+          <dt>2 types</dt><dd>multiple choice (one right of four) and multiple response (two or more right of five or more)</dd>
+          <dt>No penalty</dt><dd>for a wrong answer: never leave one blank</dd>
+          <dt>Lag</dt><dd>new features appear only after the exam guide is updated (guide changes are published about one month ahead); expect the 2022 feature set</dd>
+        </dl>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="domains">The four domains</h2>
+        <ol>
+          <li><strong>Secure architectures, 30%.</strong> Access, workload and data security.</li>
+          <li><strong>Resilient architectures, 26%.</strong> Loose coupling, high availability, fault tolerance.</li>
+          <li><strong>High-performing architectures, 24%.</strong> Storage, compute, database, network, data ingestion.</li>
+          <li><strong>Cost-optimized architectures, 20%.</strong> The cheapest design that still meets every requirement.</li>
+        </ol>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="reading">The four reading moves</h2>
+        <ol>
+          <li><strong>What is asked for?</strong> Read the last line first.</li>
+          <li><strong>Which qualifier?</strong> Least overhead, cost, availability, security, performance.</li>
+          <li><strong>Which phrase rules options out?</strong> Find the constraint that kills the near-misses.</li>
+          <li><strong>Eliminate, then compare</strong> the two survivors on the qualifier.</li>
+        </ol>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="qualifiers">What each qualifier prefers</h2>
+        <dl class="cs-kv">
+          <dt>Least operational overhead</dt><dd>managed or serverless service over anything you patch and scale</dd>
+          <dt>Most cost-effective</dt><dd>cheapest option that still meets every constraint</dd>
+          <dt>Highly available</dt><dd>Multi-AZ, health checks, automatic failover</dd>
+          <dt>Fault tolerant</dt><dd>no loss of capacity when a component fails: spare capacity already running</dd>
+          <dt>Most secure</dt><dd>temporary credentials (roles), least privilege, encryption, guardrails outside the account</dd>
+          <dt>Lowest latency</dt><dd>cache, edge, in-memory, closest Region</dd>
+          <dt>Decoupled</dt><dd>queue or event bus between components</dd>
+        </dl>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="time">Time management</h2>
+        <ul>
+          <li>Two minutes a question; aim to finish a first pass with 20 to 25 minutes left.</li>
+          <li>Unsure after two minutes: pick your best guess, flag it, move on.</li>
+          <li>Check how many answers a multiple-response question asks for.</li>
+          <li>Change a flagged answer only for a concrete reason, not a feeling.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="pillars">Six Well-Architected pillars</h2>
+        <dl class="cs-kv">
+          <dt>Operational excellence</dt><dd>automate, observe, make small reversible changes</dd>
+          <dt>Security</dt><dd>least privilege, traceability, protect data in transit and at rest</dd>
+          <dt>Reliability</dt><dd>recover automatically, scale horizontally, test recovery</dd>
+          <dt>Performance efficiency</dt><dd>right resource type, managed services, go global</dd>
+          <dt>Cost optimization</dt><dd>pay for what you use, measure, right-size</dd>
+          <dt>Sustainability</dt><dd>use less: higher utilisation, efficient hardware</dd>
+        </dl>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="global">Global infrastructure</h2>
+        <dl class="cs-kv">
+          <dt>Region</dt><dd>a geographic area of separate AZs; data stays in it unless you move it</dd>
+          <dt>Availability Zone</dt><dd>one or more data centres with independent power and networking, linked to the other AZs by low-latency links; at least three per Region</dd>
+          <dt>Edge location</dt><dd>CloudFront, Route 53, Global Accelerator and Shield points of presence</dd>
+          <dt>Local Zone</dt><dd>AWS compute near a large city for low latency to its users</dd>
+          <dt>Wavelength</dt><dd>compute inside telecom 5G networks</dd>
+          <dt>Outposts</dt><dd>AWS racks in your own data centre</dd>
+        </dl>
+        <p class="cs-note">Choose a Region by compliance and data residency first, then latency to users, service availability and price.</p>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="shared">Shared responsibility</h2>
+        <p><strong>AWS: security <em>of</em> the cloud.</strong> Facilities, hardware, the network, the hypervisor, and the software of managed services.</p>
+        <p><strong>You: security <em>in</em> the cloud.</strong> Your data, IAM, encryption choices, network rules, and the guest OS and applications on EC2.</p>
+        <p class="cs-note">The more managed the service, the more AWS owns. On EC2 you patch the OS; on RDS AWS patches the database engine; on Lambda AWS manages the runtime. Your data and access rules are always yours.</p>
+      </article>
+
+      <article class="cs-card cs-trap">
+        <h2 id="traps">Traps to remember</h2>
+        <ul>
+          <li>An option that works but ignores the qualifier still loses.</li>
+          <li>Multi-Region when Multi-AZ meets the requirement is over-engineering.</li>
+          <li>Highly available is not fault tolerant.</li>
+          <li>Access keys on an instance are never the secure answer when a role can be used.</li>
+          <li>A real feature attached to the wrong service is a common distractor.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  var btn = document.getElementById("cs-print");
+  if (btn) {
+    btn.addEventListener("click", function () {
+      window.print();
+    });
+  }
+})();
+</script>
+</body>
+</html>

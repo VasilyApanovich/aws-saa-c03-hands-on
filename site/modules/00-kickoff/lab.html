@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab: the tip-off build · Module 0 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  .lab-map { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin: 18px 0; padding: 0; list-style: none; }
+  .lab-map li { margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14.5px; }
+  .lab-map b { display: block; }
+  .lab-map span { color: var(--muted); font-size: 13px; }
+  .kick-stretch { display: inline-block; margin-right: 8px; padding: 1px 9px; border-radius: 999px; background: var(--info-soft); color: var(--info); font-size: 12.5px; font-weight: 700; vertical-align: middle; }
+</style>
+</head>
+<body data-root="../../" data-module="m00" data-page="lab">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 0 · Lab</p>
+    <h1>The tip-off build</h1>
+    <p class="lede">Set up your tools and a sandbox account, then deploy the first two pieces of Courtside: a scores API on API Gateway, Lambda and DynamoDB, and a public website on S3 that shows the season's scoreboard. Every later lab attaches to what you build today.</p>
+    <ul class="chips">
+      <li class="chip">About 2 h 30, plus stretch</li>
+      <li class="chip accent">Exam tasks 1.1, 1.2, 2.1, 3.1</li>
+      <li class="chip" data-steps-counter>0 steps done</li>
+    </ul>
+  </div>
+
+  <section>
+    <div class="callout checkpoint"><span class="label">Verified</span><p>This lab has been run end to end on a real account.</p></div>
+    <h2 id="what-you-build">What you build</h2>
+    <p>Courtside is one stats website for a made-up four-team league, built a piece at a time. Today it is born: two <em>platform stacks</em>, which stay deployed after the lab, because nothing in them costs anything while nobody is using it. Every later lab adds a route to the API you create here, or reads the table you create here.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 380" role="img" aria-labelledby="fig-kick-title"><title id="fig-kick-title">A browser loads Courtside from the public S3 website bucket of the Courtside-SiteV0 stack, then calls the shared HTTP API of the Courtside-Scores stack. The API sends the scores routes to a Python Lambda function, which reads and writes the DynamoDB scores table. A lab tool writes scores through an IAM-authorized PUT route. Both stacks publish their names to Parameter Store, where later labs find them, and later labs add their own routes to the same API.</title>
+        <defs>
+          <marker id="kick-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead"/></marker>
+          <marker id="kick-arrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead-accent"/></marker>
+        </defs>
+        <rect x="170" y="12" width="576" height="356" rx="12" class="d-zone"/>
+        <text x="186" y="34" class="d-muted">Sandbox account · us-west-2</text>
+
+        <rect x="12" y="70" width="140" height="58" rx="8" class="d-box"/>
+        <text x="82" y="95" text-anchor="middle" class="d-title">Browser</text>
+        <text x="82" y="114" text-anchor="middle" class="d-muted">a fan, a coach</text>
+
+        <rect x="12" y="232" width="140" height="58" rx="8" class="d-box"/>
+        <text x="82" y="257" text-anchor="middle" class="d-title">tools/lab00.py</text>
+        <text x="82" y="276" text-anchor="middle" class="d-muted">signed with SigV4</text>
+
+        <rect x="196" y="48" width="196" height="62" rx="8" class="d-box-accent"/>
+        <text x="294" y="72" text-anchor="middle" class="d-title">S3 website bucket</text>
+        <text x="294" y="92" text-anchor="middle" class="d-mono">Courtside-SiteV0</text>
+
+        <rect x="196" y="160" width="196" height="80" rx="8" class="d-box-accent"/>
+        <text x="294" y="184" text-anchor="middle" class="d-title">Shared HTTP API</text>
+        <text x="294" y="203" text-anchor="middle" class="d-muted">throttled, CORS</text>
+        <text x="294" y="222" text-anchor="middle" class="d-mono">/api/scores…</text>
+
+        <rect x="430" y="160" width="148" height="80" rx="8" class="d-box-accent"/>
+        <text x="504" y="190" text-anchor="middle" class="d-title">scores function</text>
+        <text x="504" y="210" text-anchor="middle" class="d-muted">Lambda, Python</text>
+
+        <rect x="610" y="160" width="124" height="80" rx="8" class="d-box-accent"/>
+        <text x="672" y="190" text-anchor="middle" class="d-title">Scores table</text>
+        <text x="672" y="210" text-anchor="middle" class="d-muted">DynamoDB</text>
+
+        <rect x="430" y="48" width="304" height="62" rx="8" class="d-box-accent"/>
+        <text x="582" y="72" text-anchor="middle" class="d-title">Parameter Store</text>
+        <text x="582" y="92" text-anchor="middle" class="d-mono">/courtside/api/url, scores/table…</text>
+
+        <rect x="196" y="292" width="538" height="58" rx="8" class="d-box"/>
+        <text x="465" y="317" text-anchor="middle" class="d-title">Later labs</text>
+        <text x="465" y="336" text-anchor="middle" class="d-muted">their own stacks add /api/stats, /api/plays, /api/film … to the same API</text>
+
+        <path d="M152 92 H194" class="d-line" marker-end="url(#kick-arrow)"/>
+        <text x="156" y="84" class="d-muted">1</text>
+        <path d="M120 128 L210 158" class="d-line-accent" marker-end="url(#kick-arrow-a)"/>
+        <text x="150" y="156" class="d-muted">2</text>
+        <path d="M152 258 L210 236" class="d-line-accent" marker-end="url(#kick-arrow-a)"/>
+        <text x="166" y="238" class="d-muted">PUT</text>
+        <path d="M392 200 H428" class="d-line-accent" marker-end="url(#kick-arrow-a)"/>
+        <path d="M578 200 H608" class="d-line-accent" marker-end="url(#kick-arrow-a)"/>
+        <path d="M294 290 V242" class="d-line" marker-end="url(#kick-arrow)"/>
+        <path d="M504 158 V112" class="d-line" marker-end="url(#kick-arrow)"/>
+        <text x="512" y="140" class="d-muted">publish</text>
+      </svg>
+      <figcaption>Two requests from the browser: one for the page, one for the data. Everything in the accent colour is today's work, and all of it stays deployed.</figcaption>
+    </figure>
+
+    <ul class="lab-map">
+      <li><b>Part 0 · Toolchain</b><span>15 min · sign-in, venv, npm, doctor</span></li>
+      <li><b>Part 1 · A sandbox account</b><span>45 to 60 min · Organizations, account access, CDK bootstrap, quotas, a budget</span></li>
+      <li><b>Part 2 · The scores API</b><span>35 min · CDK, CloudFormation, Lambda role, logs</span></li>
+      <li><b>Part 3 · Courtside goes public</b><span>15 min · S3 website, Parameter Store</span></li>
+      <li><b>Part 4 · Locked out by default</b><span>15 min · Block Public Access vs bucket policy</span></li>
+      <li><b>Part 5 · The wrong origin</b><span>Stretch · 15 min · CORS</span></li>
+      <li><b>Part 6 · A signed write</b><span>Stretch · 15 min · IAM authorization, SigV4</span></li>
+      <li><b>Part 7 · Wrap up</b><span>5 min · what stays and what it costs</span></li>
+    </ul>
+
+    <div class="callout cost"><span class="label">Cost</span>
+      <p><strong>Platform stacks, idle:</strong> nothing bills by the hour. The table, the function, the API and the website are paid per request and per byte stored; with a few hundred requests and well under a megabyte stored, expect cents per month at most. Point-in-time recovery on the table is billed by the table's size, which is a few kilobytes.</p>
+      <p><strong>Session stacks, per hour:</strong> none. This lab deploys no session stack.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="part-0">Part 0 · Toolchain</h2>
+    <p class="lab-part">Two AWS CLI profiles appear on every page of this course. <code>default</code> is your existing account, the organization's management account; it is used only for Organizations, account access and billing. <code>sandbox</code> is the member account you create in Part 1; every Courtside resource lives there. That is why every AWS CLI command on these pages names its profile: a command without one would quietly run against the account that pays the bills.</p>
+    <ol class="steps">
+      <li class="step" id="p0-s1">
+        <h3>Sign in and check who you are</h3>
+        <pre data-lang="bash"><code>aws login --profile default
+aws sts get-caller-identity --profile default</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>"Account": "&lt;management-id&gt;",
+"Arn": "arn:aws:sts::&lt;management-id&gt;:assumed-role/AccountFullAccessRole/&lt;session-id&gt;"</code></pre></div>
+        <div class="callout why"><span class="label">Why</span><p>That ARN is an <em>assumed-role session</em>, not a user. <code>aws login --profile default</code> opened your browser, reused your console sign-in, and handed the CLI a session of a role in the account (<code>AccountFullAccessRole</code>); the CLI holds temporary credentials that it refreshes on its own until the session ends, about 12 hours after you signed in. The sign-in is recorded on the profile (the <code>login_session</code> line of the <code>default</code> profile in <code>~/.aws/config</code>), which is why the sign-in command names its profile too.</p></div>
+      </li>
+      <li class="step" id="p0-s2">
+        <h3>Create the Python virtual environment</h3>
+        <p>From the repository root. A virtual environment is a private copy of Python with its own packages, the closest thing to a project-local Maven repository: boto3 and pytest go in <code>.venv/</code>, not into your system Python.</p>
+        <pre data-lang="bash"><code>cd ~/Developer/aws-learning
+python3 --version</code></pre>
+        <p>The course needs Python 3.10 or later. The <code>python3</code> that comes with Apple's command-line tools is 3.9, which is too old: if that is what you see, run <code>brew install python@3.13</code> and type <code>python3.13</code> instead of <code>python3</code> in the next block. Only creating the venv cares; inside it, <code>python</code> is always the right one.</p>
+        <pre data-lang="bash"><code>python3 -m venv .venv
+source .venv/bin/activate
+python --version
+pip install -r tools/requirements.txt</code></pre>
+        <p>Run <code>source .venv/bin/activate</code> again whenever you open a new terminal. Every command on these pages assumes it is active and that you are in the repository root.</p>
+      </li>
+      <li class="step" id="p0-s3">
+        <h3>Install the CDK toolkit for this repository</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npm install)
+(cd infra &amp;&amp; npx cdk --version)</code></pre>
+        <p>The parentheses run the command in a subshell, so your terminal stays in the repository root. The CDK command-line tool is a local dependency in <code>infra/package.json</code>, like a build plugin pinned in a POM: <code>npx cdk</code> always runs the version this course was written against. If npm warns about install scripts, ignore it.</p>
+      </li>
+      <li class="step" id="p0-s4">
+        <h3>Ask the doctor</h3>
+        <pre data-lang="bash"><code>python tools/courtside.py doctor</code></pre>
+        <div class="expected"><span class="label">Expected: one failure and one missing item, both fixed in Part 1</span><pre data-lang="text" data-nocopy><code>  ok    Python 3.10 or later …
+  ok    Running inside the project venv …
+  ok    boto3 …
+  ok    Node.js 20 or later …
+  ok    AWS CDK CLI (npx cdk inside infra/) …
+  ok    AWS CLI v2 …
+  FAIL  AWS CLI profile "sandbox" (sandbox)  not in ~/.aws/config
+  ok    AWS CLI profile "default" (management) …
+  opt   Session Manager plugin (optional, Lab 2) …
+  opt   infra/lab.config.json  not written yet</code></pre></div>
+        <p>Fix anything else it reports before moving on; each line prints its own fix. The doctor makes no AWS calls: it checks the tools on this machine.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-1">Part 1 · A sandbox account</h2>
+    <p class="lab-part">Your organization has one account today, and it is the management account. Courtside goes into a separate member account: service control policies (the guardrails of Module 1) never apply to the management account, and lab debris stays out of the account that pays. This part is done once for the whole course. Module 1 explains each concept in depth; here you only need the shape.</p>
+    <ol class="steps">
+      <li class="step" id="p1-s1">
+        <h3>Look at the organization you already have</h3>
+        <pre data-lang="bash"><code>aws organizations describe-organization --profile default \
+  --query 'Organization.[Id,FeatureSet,MasterAccountId]' --output text</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>o-…    ALL    &lt;management-id&gt;</code></pre></div>
+        <p><code>ALL</code> means all features are on, which guardrails need later.</p>
+      </li>
+      <li class="step" id="p1-s2">
+        <h3>Create the member account</h3>
+        <p>Every AWS account needs an email address no other account uses. Most providers deliver <code>name+anything@…</code> to <code>name@…</code>, so reuse your address with a suffix. Run this <strong>once</strong>: account names are not unique, so a second run with a different email makes a second account with the same name, and closing an account takes 90 days to complete. If you are not sure whether it already ran, run the <code>list-accounts</code> command below first.</p>
+        <pre data-lang="bash"><code>aws organizations create-account --profile default \
+  --email "YOUR_ADDRESS+courtside-sandbox@YOUR_DOMAIN" \
+  --account-name "courtside-sandbox" \
+  --query 'CreateAccountStatus.[Id,State]' --output text</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>car-&lt;request-id&gt;    IN_PROGRESS</code></pre></div>
+        <p>The call only starts the work; creation usually takes one to five minutes. While you wait, read the Why box below. Then check, and repeat every minute until the new account appears as <code>ACTIVE</code>:</p>
+        <pre data-lang="bash"><code>aws organizations list-create-account-status --profile default \
+  --query 'CreateAccountStatuses[].[AccountName,State,FailureReason]' --output table
+aws organizations list-accounts --profile default \
+  --query 'Accounts[].[Name,Id,Status]' --output table</code></pre>
+        <p>If the request shows <code>FAILED</code>, its reason says why: <code>EMAIL_ALREADY_EXISTS</code> means that address belongs to another AWS account (pick another suffix); <code>ACCOUNT_LIMIT_EXCEEDED</code> means the organization's account quota is reached.</p>
+        <div class="callout why"><span class="label">Why</span><p>An account created by Organizations starts with a role named <code>OrganizationAccountAccessRole</code> that trusts the management account: that is how the organization keeps a way in. Its root user has no password, and you do not need one, because you reach the account through your Builder ID sign-in, which you set up two steps from now.</p></div>
+      </li>
+      <li class="step" id="p1-s3">
+        <h3>Put it in an organizational unit</h3>
+        <p>This block is safe to run again: it looks for the <code>Sandbox</code> OU before creating it, and moves the account only if it is not already there.</p>
+        <pre data-lang="bash"><code>ROOT_ID=$(aws organizations list-roots --profile default --query 'Roots[0].Id' --output text)
+SANDBOX_ID=$(aws organizations list-accounts --profile default \
+  --query "Accounts[?Name=='courtside-sandbox' &amp;&amp; Status=='ACTIVE'].Id | [0]" --output text)
+OU_ID=$(aws organizations list-organizational-units-for-parent --profile default --parent-id "$ROOT_ID" \
+  --query "OrganizationalUnits[?Name=='Sandbox'].Id | [0]" --output text)
+if [ "$OU_ID" = "None" ]; then
+  OU_ID=$(aws organizations create-organizational-unit --profile default --parent-id "$ROOT_ID" \
+    --name Sandbox --query 'OrganizationalUnit.Id' --output text)
+fi
+PARENT_ID=$(aws organizations list-parents --profile default --child-id "$SANDBOX_ID" \
+  --query 'Parents[0].Id' --output text)
+if [ "$PARENT_ID" != "$OU_ID" ]; then
+  aws organizations move-account --profile default --account-id "$SANDBOX_ID" \
+    --source-parent-id "$PARENT_ID" --destination-parent-id "$OU_ID"
+fi
+echo "root=$ROOT_ID ou=$OU_ID sandbox=$SANDBOX_ID"</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>root=r-… ou=ou-… sandbox=&lt;sandbox-id&gt;</code></pre></div>
+        <p>If <code>sandbox=None</code>, the account is not <code>ACTIVE</code> yet: wait a minute and run the block again. Guardrails attach to OUs, and every account inside inherits them. Lab 1 attaches one here. Each later step in this part looks the IDs up again, so a new terminal is never a dead end.</p>
+      </li>
+      <li class="step" id="p1-s4">
+        <h3>Give yourself access to the sandbox</h3>
+        <p>You sign in with your AWS Builder ID, and you reach each account through an <em>entitlement</em> in Account Access Manager: a rule that says "this person may use this IAM role in this account". The accounts that existed when you activated advanced features got one automatically; an account you create afterwards does not, so the sandbox is missing from your sign-in picker. Two things fix that: a role in the sandbox, and an entitlement to it.</p>
+        <div class="callout rule"><span class="label">Already done?</span><p>If <code>aws sts get-caller-identity --profile sandbox</code> already shows <code>assumed-role/SandboxAdmin/…</code> in the sandbox account, skip this step and the next one.</p></div>
+        <p>First, the role. Create it from the management account through <code>OrganizationAccountAccessRole</code>, the role Organizations put in the sandbox when it created it. A temporary profile does the hop:</p>
+        <pre data-lang="bash"><code>SANDBOX_ID=$(aws organizations list-accounts --profile default \
+  --query "Accounts[?Name=='courtside-sandbox' &amp;&amp; Status=='ACTIVE'].Id | [0]" --output text)
+aws configure set role_arn "arn:aws:iam::${SANDBOX_ID}:role/OrganizationAccountAccessRole" --profile sandbox-breakglass
+aws configure set source_profile default --profile sandbox-breakglass
+aws configure set region us-west-2 --profile sandbox-breakglass
+aws sts get-caller-identity --profile sandbox-breakglass --query Arn --output text</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>arn:aws:sts::&lt;sandbox-id&gt;:assumed-role/OrganizationAccountAccessRole/botocore-session-…</code></pre></div>
+        <pre data-lang="bash"><code>cat &gt; /tmp/sandboxadmin-trust.json &lt;&lt;'EOF'
+{"Version":"2012-10-17","Statement":[{"Effect":"Allow",
+ "Principal":{"Service":"account-access.amazonaws.com"},
+ "Action":["sts:AssumeRole","sts:SetContext"]}]}
+EOF
+aws iam create-role --profile sandbox-breakglass --role-name SandboxAdmin --max-session-duration 43200 \
+  --assume-role-policy-document file:///tmp/sandboxadmin-trust.json --query 'Role.Arn' --output text
+aws iam attach-role-policy --profile sandbox-breakglass --role-name SandboxAdmin \
+  --policy-arn arn:aws:iam::aws:policy/AdministratorAccess</code></pre>
+        <p>If <code>create-role</code> says <code>EntityAlreadyExists</code>, the role is there from an earlier run; carry on. Now the entitlement. Account Access Manager lives in us-east-1, with Identity Center; your user ID is the last part of your own sign-in ARN.</p>
+        <pre data-lang="bash"><code>APP_ARN=$(aws account-access list-applications --profile default --region us-east-1 \
+  --query 'applications[0].applicationArn' --output text)
+USER_ID=$(aws sts get-caller-identity --profile default --query Arn --output text | awk -F/ '{print $NF}')
+echo "app=$APP_ARN user=$USER_ID sandbox=$SANDBOX_ID"
+aws account-access create-entitlement --profile default --region us-east-1 --application-arn "$APP_ARN" \
+  --entitlement "{\"principalRole\":{\"principal\":{\"identityCenter\":{\"userId\":\"$USER_ID\"}},\"roleArn\":\"arn:aws:iam::${SANDBOX_ID}:role/SandboxAdmin\"}}" \
+  --query 'entitlementId' --output text</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>&lt;entitlement-id&gt;</code></pre></div>
+        <p>A <code>ValidationException</code> that says it cannot verify the role usually means IAM has not finished spreading the new role: wait 20 seconds and run the last command again. Running it again after it succeeded is harmless.</p>
+        <div class="callout why"><span class="label">Why</span><p>Two different doors into the same account. <code>OrganizationAccountAccessRole</code> trusts the management account, so any administrator there can step in: that is the organization's break-glass way in, and you just used it to set things up. <code>SandboxAdmin</code> trusts only the Account Access Manager service, which hands out sessions to the people its entitlements name. That is the everyday door: you sign in straight to the sandbox, without passing through the account that pays the bills.</p></div>
+      </li>
+      <li class="step" id="p1-s5">
+        <h3>Add the <code>sandbox</code> CLI profile</h3>
+        <p>Refresh the sign-in picker at <a href="https://console.aws.amazon.com">console.aws.amazon.com</a>: <code>courtside-sandbox</code> now appears with the role <code>SandboxAdmin</code>. The CLI uses the same door. Give the profile its Region, then sign it in, and pick <strong>courtside-sandbox</strong> in the browser window that opens:</p>
+        <pre data-lang="bash"><code>aws configure set region us-west-2 --profile sandbox
+aws login --profile sandbox
+aws sts get-caller-identity --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>"Account": "&lt;sandbox-id&gt;",
+"Arn": "arn:aws:sts::&lt;sandbox-id&gt;:assumed-role/SandboxAdmin/&lt;session-id&gt;"</code></pre></div>
+        <p>From now on each working day starts with two sign-ins, <code>aws login --profile default</code> and <code>aws login --profile sandbox</code>; each lasts about 12 hours. Keep <code>sandbox-breakglass</code> for the day the normal sign-in breaks. It has no sign-in of its own: it borrows the <code>default</code> session and steps into the sandbox through <code>OrganizationAccountAccessRole</code>.</p>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p>Same person, a different account ID and a different role. You did not create a second user anywhere: one Builder ID, two entitlements.</p></div>
+      </li>
+      <li class="step" id="p1-s6">
+        <h3>Bootstrap CDK in both Regions</h3>
+        <p>Before CDK can deploy to an account and Region, that pair needs a small kit of its own: an S3 bucket and an ECR repository for <em>assets</em> (the zipped Lambda code, the website files), and IAM roles that the CDK CLI assumes to upload them and that CloudFormation uses to create your resources. <code>cdk bootstrap</code> creates that kit as a CloudFormation stack named <code>CDKToolkit</code>. Courtside uses <code>us-west-2</code> for nearly everything and <code>us-east-1</code> for a few global pieces in later labs, so bootstrap both now.</p>
+        <pre data-lang="bash"><code>SANDBOX_ID=$(aws sts get-caller-identity --profile sandbox --query Account --output text)
+(cd infra &amp;&amp; npx cdk bootstrap "aws://$SANDBOX_ID/us-west-2" "aws://$SANDBOX_ID/us-east-1" --profile sandbox)</code></pre>
+        <p>It takes two or three minutes per Region. Meanwhile, open the CloudFormation console in the sandbox account (sign in to <code>courtside-sandbox</code> from the sign-in picker at console.aws.amazon.com) and watch <code>CDKToolkit</code> appear in us-west-2, then in us-east-1. Click it and look at its <em>Resources</em> tab: that list is everything bootstrap made.</p>
+        <div class="expected"><span class="label">Expected, once per Region</span><pre data-lang="text" data-nocopy><code> ✅  Environment aws://&lt;sandbox-id&gt;/us-west-2 bootstrapped.</code></pre></div>
+        <div class="callout why"><span class="label">Why</span><p>The empty asset bucket costs nothing. It is per Region, which is why a stack in us-east-1 needs its own bootstrap. The bucket stays when you destroy your stacks, because it belongs to the toolkit, not to them.</p></div>
+      </li>
+      <li class="step" id="p1-s7">
+        <h3>Tell the course which account is which</h3>
+        <pre data-lang="bash"><code>python tools/courtside.py init
+python tools/courtside.py doctor --online</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Recording which account is which
+  management account  &lt;management-id&gt;  (profile "default")
+  sandbox account     &lt;sandbox-id&gt;  (profile "sandbox")
+  region              us-west-2
+  auditor external ID courtside-audit-…
+Wrote infra/lab.config.json
+…
+Ready.</code></pre></div>
+        <div class="callout why"><span class="label">Why</span><p>Every Courtside stack reads the sandbox account ID from <code>infra/lab.config.json</code> and pins itself to it. If you ever deploy with the wrong profile, CDK refuses before it creates anything. The lab tools make the same check before every call.</p></div>
+      </li>
+      <li class="step" id="p1-s8">
+        <h3>Ask for more capacity now, because it can take days</h3>
+        <p>A brand-new account starts with low limits on how much compute it may run at once. Three later labs need more than that: Labs 3 and 10 run a small fleet of instances, and Lab 12 runs Spot instances. Quota increases are reviewed by AWS and can take days, so request them today, while they are free to ask for and nothing waits on them. Quotas are per Region; these are for us-west-2.</p>
+        <p>Read the current values first. EC2 instance quotas are counted in vCPUs, not instances; every <code>t4g</code> size up to <code>large</code> has 2 vCPUs.</p>
+        <pre data-lang="bash"><code>aws service-quotas get-service-quota --profile sandbox --service-code ec2 \
+  --quota-code L-1216C47A --query 'Quota.[QuotaName,Value]' --output text
+aws service-quotas get-service-quota --profile sandbox --service-code ec2 \
+  --quota-code L-34B43A08 --query 'Quota.[QuotaName,Value]' --output text
+aws lambda get-account-settings --profile sandbox --query 'AccountLimit.ConcurrentExecutions'</code></pre>
+        <div class="expected"><span class="label">Expected: a new account's values may look like this</span><pre data-lang="text" data-nocopy><code>Running On-Demand Standard (A, C, D, H, I, M, R, T, Z) instances    5.0
+All Standard (A, C, D, H, I, M, R, T, Z) Spot Instance Requests    5.0
+10</code></pre></div>
+        <p>Two more limits matter in Lab 4: how many CodeBuild builds may run at once on a small ARM machine (a new account can start at 0, and <code>start-build</code> then fails), and how many vCPUs of Fargate tasks may run at once (Lab 4 runs two tasks of half a vCPU each). Their codes are looked up by name here, so a renamed code cannot silently pick the wrong quota:</p>
+        <pre data-lang="bash"><code>CB_QUOTA=$(aws service-quotas list-aws-default-service-quotas --profile sandbox --service-code codebuild \
+  --query "Quotas[?QuotaName=='Concurrently running builds for ARM/Small environment'].QuotaCode" --output text | awk 'NF{print $1; exit}')
+FG_QUOTA=$(aws service-quotas list-aws-default-service-quotas --profile sandbox --service-code fargate \
+  --query "Quotas[?QuotaName=='Fargate On-Demand vCPU resource count'].QuotaCode" --output text | awk 'NF{print $1; exit}')
+echo "codebuild=$CB_QUOTA fargate=$FG_QUOTA"
+aws service-quotas get-service-quota --profile sandbox --service-code codebuild \
+  --quota-code "$CB_QUOTA" --query 'Quota.[QuotaName,Value]' --output text
+aws service-quotas get-service-quota --profile sandbox --service-code fargate \
+  --quota-code "$FG_QUOTA" --query 'Quota.[QuotaName,Value]' --output text</code></pre>
+        <p>The list comes back in pages and the CLI applies <code>--query</code> to each page, so a bare <code>| [0]</code> would print <code>None</code> once for every page without a match; the <code>awk</code> keeps the first real code. If a code is still empty, the quota's name has changed: find it in the Service Quotas console (<em>AWS services</em>, then AWS CodeBuild or AWS Fargate) and request from there. If <code>get-service-quota</code> answers <code>NoSuchResourceException</code>, the account still has the default value, which <code>list-aws-default-service-quotas</code> shows.</p>
+        <p>Then ask for an increase of each one that is lower than the target: On-Demand standard to 32 vCPUs (the important one), Spot standard to 16 vCPUs, CodeBuild ARM small to 2 builds, Fargate On-Demand to 8 vCPUs. A request for a value at or below the current one is refused, and a second request for a quota that already has one pending is refused with <code>ResourceAlreadyExistsException</code>; skip those.</p>
+        <pre data-lang="bash"><code>aws service-quotas request-service-quota-increase --profile sandbox --service-code ec2 \
+  --quota-code L-1216C47A --desired-value 32 \
+  --query 'RequestedQuota.[QuotaName,DesiredValue,Status]' --output text
+aws service-quotas request-service-quota-increase --profile sandbox --service-code ec2 \
+  --quota-code L-34B43A08 --desired-value 16 \
+  --query 'RequestedQuota.[QuotaName,DesiredValue,Status]' --output text
+aws service-quotas request-service-quota-increase --profile sandbox --service-code codebuild \
+  --quota-code "$CB_QUOTA" --desired-value 2 \
+  --query 'RequestedQuota.[QuotaName,DesiredValue,Status]' --output text
+aws service-quotas request-service-quota-increase --profile sandbox --service-code fargate \
+  --quota-code "$FG_QUOTA" --desired-value 8 \
+  --query 'RequestedQuota.[QuotaName,DesiredValue,Status]' --output text</code></pre>
+        <p>If Lambda's concurrency printed less than 1000, ask for 1000 too. Look the quota code up by name rather than trusting a code from a web page:</p>
+        <pre data-lang="bash"><code>LAMBDA_QUOTA=$(aws service-quotas list-aws-default-service-quotas --profile sandbox --service-code lambda \
+  --query "Quotas[?QuotaName=='Concurrent executions'].QuotaCode" --output text | awk 'NF{print $1; exit}')
+aws service-quotas request-service-quota-increase --profile sandbox --service-code lambda \
+  --quota-code "$LAMBDA_QUOTA" --desired-value 1000 \
+  --query 'RequestedQuota.[QuotaName,DesiredValue,Status]' --output text</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Running On-Demand Standard (A, C, D, H, I, M, R, T, Z) instances    32.0    PENDING</code></pre></div>
+        <p>The status may also be <code>CASE_OPENED</code>: AWS opened a support case for it, which you can follow in the Support Center console. Check on all of them in a day or two (or in the Service Quotas console, in its request history):</p>
+        <pre data-lang="bash"><code>aws service-quotas list-requested-service-quota-change-history --profile sandbox \
+  --query 'RequestedQuotas[].[ServiceCode,QuotaName,DesiredValue,Status]' --output table</code></pre>
+        <div class="callout why"><span class="label">Why</span><p>Quotas protect you and AWS from a runaway script, and new accounts get a cautious profile that AWS raises as the account is used. Small increases are often approved automatically; others are reviewed by a person, and for a brand-new account some limits are raised only after AWS has reviewed the account itself, which can take several days. Nothing in Labs 0 to 2 needs them, and Labs 3, 10 and 12 still deploy within 4 vCPUs if a request is still pending. On the exam, "requests fail with a limit error after the workload grows" points at Service Quotas.</p></div>
+        <div class="callout trap"><span class="label">If a request is refused</span><p>A status of <code>DENIED</code> or <code>NOT_APPROVED</code> is about the account's age and use, not about you. Use the account for a week or two (the labs do that), then request again with a smaller value; or open a free <em>Service limit increase</em> case in the Support Center console of the sandbox account and explain that it is a personal learning account that needs a few small instances, two small builds and two small Fargate tasks at a time. Each later lab that depends on a quota checks it first and says what to do while you wait.</p></div>
+      </li>
+      <li class="step" id="p1-s9">
+        <h3>Check that CloudFront is open to the account</h3>
+        <p>Lab 8 puts Courtside behind CloudFront, and Labs 9 and 10 build on it. A new account can be refused its first CloudFront distribution until AWS Support has verified the account, and that can take days. No API reports this, so the course tool tries: it creates a distribution that is switched off (it serves nothing and costs nothing), then waits until CloudFront has finished setting it up and deletes it.</p>
+        <pre data-lang="bash"><code>python tools/courtside.py cloudfront</code></pre>
+        <div class="expected"><span class="label">Expected, if the account is open</span><pre data-lang="text" data-nocopy><code>CloudFront is open to this account. A switched-off probe distribution (E…) was created; it serves nothing and costs nothing.
+  Deleting probe distribution E…: CloudFront first finishes setting it up, usually 2 to 10 minutes. …
+  Deleted probe distribution E….</code></pre></div>
+        <p>Leave it running and read on. If you stop it, run it again later: it finds its own probe and finishes the clean-up.</p>
+        <div class="callout trap"><span class="label">If it says the account must be verified</span><p>Nothing was created. Open the support case today, while nothing waits on it: in the Support Center console of the sandbox account, create an <em>Account and billing</em> case (free on every support plan) with service <em>Account</em> and category <em>Account Activation</em>, or the closest label. Give the sandbox account ID and your organization ID, paste the error line the tool printed, and say it is a personal learning account that needs one small CloudFront distribution and that your contact and payment details are current. Learners report waits of several days, sometimes weeks, and nothing else clears it: not time, not a paid support plan, not a payment-method update. Keep one case open and reply to it if it is slow; a second case does not speed it up. When it is answered, run the command again until it reports that CloudFront is open. Labs 1 to 7 do not need CloudFront.</p></div>
+      </li>
+      <li class="step" id="p1-s10">
+        <h3>Set a budget before anything bills</h3>
+        <p>From Part 2 on, this course creates resources that cost money. A budget does not stop spending; it sends an email when the bill crosses a line you chose, and that email is how you notice a forgotten load balancer in days and not at the end of the month. The whole course is planned around $20 a month, so that is the line. The budget lives in the management account, because the account that pays sees the costs of every account in the organization.</p>
+        <p>Put your own address in the first line, then run all of it:</p>
+        <pre data-lang="bash"><code>ALERT_EMAIL="you@example.com"
+MGMT_ACCOUNT=$(aws sts get-caller-identity --profile default --query Account --output text)
+aws budgets create-budget --account-id "$MGMT_ACCOUNT" --profile default \
+  --budget "BudgetName=monthly-cost,BudgetType=COST,TimeUnit=MONTHLY,BudgetLimit={Amount=20,Unit=USD}" \
+  --notifications-with-subscribers \
+    "Notification={NotificationType=ACTUAL,ComparisonOperator=GREATER_THAN,Threshold=50,ThresholdType=PERCENTAGE},Subscribers=[{SubscriptionType=EMAIL,Address=$ALERT_EMAIL}]" \
+    "Notification={NotificationType=ACTUAL,ComparisonOperator=GREATER_THAN,Threshold=100,ThresholdType=PERCENTAGE},Subscribers=[{SubscriptionType=EMAIL,Address=$ALERT_EMAIL}]" \
+    "Notification={NotificationType=FORECASTED,ComparisonOperator=GREATER_THAN,Threshold=100,ThresholdType=PERCENTAGE},Subscribers=[{SubscriptionType=EMAIL,Address=$ALERT_EMAIL}]"</code></pre>
+        <p>The command prints nothing when it works. Check that the budget is there:</p>
+        <pre data-lang="bash"><code>aws budgets describe-budgets --account-id "$MGMT_ACCOUNT" --profile default \
+  --query 'Budgets[].[BudgetName,BudgetLimit.Amount,TimeUnit]' --output table</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>-------------------------------------
+|          DescribeBudgets          |
++---------------+-------+-----------+
+|  monthly-cost |  20.0 |  MONTHLY  |
++---------------+-------+-----------+</code></pre></div>
+        <p>Three alerts: at half the budget in real spending, at all of it, and when the month is <em>forecast</em> to go over. The forecast alert is the useful one, because it arrives while there is still time to switch something off. If the command answers <code>DuplicateRecordException</code>, a budget with this name already exists, and you can keep it.</p>
+        <div class="callout trap"><span class="label">A budget is not a brake</span><p>Billing data reaches AWS Budgets a few times a day at most, so an alert can arrive many hours after the spending. Nothing is switched off for you. The habit that protects you is the one every lab ends with: <code>python tools/courtside.py off</code>, then <code>python tools/courtside.py status</code>. Lab 12 adds a second budget that counts only the sandbox account.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-2">Part 2 · The scores API</h2>
+    <p class="lab-part">Your first CDK deploy. You read the stack, see what CloudFormation will create, deploy it, seed the season, and call the API. The first call fails, on purpose: the function was shipped without permission to read its own table, and you find that out the way you would in production, from its logs.</p>
+    <ol class="steps">
+      <li class="step" id="p2-s1">
+        <h3>Read the stack before you deploy it</h3>
+        <p>Open <code>infra/lib/lab00/scores-stack.ts</code>. CDK code is ordinary TypeScript that builds a tree of objects; <code>cdk synth</code> turns that tree into a CloudFormation template, a JSON document listing every resource. Find these four pieces:</p>
+        <ul>
+          <li>The <strong>table</strong>: partition key <code>game_id</code>, on-demand billing (pay per request, no capacity to plan), point-in-time recovery on.</li>
+          <li>The <strong>function</strong>, from <code>src/lab00/scores/handler.py</code>, and its <strong>role</strong>, whose permissions come from <code>infra/policies/lab00/scores-function.permissions.json</code>. Read that file: it lets the function write its logs, and nothing else.</li>
+          <li>The <strong>HTTP API</strong>: CORS that admits exactly one origin (the website you deploy in Part 3), and a <code>$default</code> stage with throttling of 25 requests per second, bursts of 50. Its routes all start with <code>/api/</code>; <code>PUT</code> requires IAM authorization.</li>
+          <li>Three <code>publishParam</code> calls: the API's id and address and the table's name go to Parameter Store under <code>/courtside/</code>.</li>
+        </ul>
+        <p>Then read the function: <code>src/lab00/scores/handler.py</code>. API Gateway calls <code>handler(event, context)</code> once per request with a dictionary describing it, and the dictionary the function returns becomes the HTTP response. Note which DynamoDB calls each route makes: <code>scan</code>, <code>get_item</code>, <code>update_item</code>. You will need that list in a few minutes.</p>
+        <div class="callout why"><span class="label">Why a platform parameter</span><p>Lab 5's pipeline has to write to this table and Lab 4's service has to add routes to this API. Instead of hard-coding ids, or tying stacks together with CloudFormation exports (which lock the producer: you cannot change an exported value while anything imports it), each later stack reads <code>/courtside/scores/table</code> when it is deployed. Parameter Store is a small key-value store in your account; standard parameters are free.</p></div>
+      </li>
+      <li class="step" id="p2-s2">
+        <h3>See what will change</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk diff Courtside-Scores --profile sandbox)</code></pre>
+        <p><code>cdk diff</code> synthesizes the template and compares it with what is deployed. Nothing is deployed yet, so every resource shows as <code>[+]</code>: a table, a role, a function, a log group, the API, a stage, four routes with their integrations and invoke permissions, three parameters. It also prints an IAM table of every permission the stack grants. Read the role's line: one statement, logs only.</p>
+        <div class="callout rule"><span class="label">Rule to keep</span><p>Run <code>cdk diff</code> before every deploy that is not your first. It is the review step: replacements show as <code>[-/+]</code>, and a replaced table or bucket loses its data.</p></div>
+      </li>
+      <li class="step" id="p2-s3">
+        <h3>Deploy it</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Scores --profile sandbox)</code></pre>
+        <p>CDK shows the IAM changes again and asks you to confirm; answer <code>y</code>. It uploads the function's zip to the bootstrap bucket, hands the template to CloudFormation, and prints progress. About two minutes. While it runs, open the CloudFormation console in us-west-2, click <code>Courtside-Scores</code>, and watch the <em>Events</em> tab: one line per resource as CloudFormation creates it, in dependency order (the role before the function that uses it).</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code> ✅  Courtside-Scores
+
+Outputs:
+Courtside-Scores.AllowedOrigin = http://courtside-site-v0-&lt;sandbox-id&gt;-us-west-2.s3-website-us-west-2.amazonaws.com
+Courtside-Scores.ApiId = &lt;api-id&gt;
+Courtside-Scores.ApiUrl = https://&lt;api-id&gt;.execute-api.us-west-2.amazonaws.com
+Courtside-Scores.FunctionName = courtside-scores
+Courtside-Scores.FunctionRoleName = courtside-scores-function
+Courtside-Scores.LogGroupName = /aws/lambda/courtside-scores
+Courtside-Scores.TableName = courtside-scores</code></pre></div>
+        <div class="callout why"><span class="label">Why "this stack stays"</span><p>A stack is the unit CloudFormation creates, updates and deletes together. <code>Courtside-Scores</code> is a <em>platform</em> stack: it is never destroyed at the end of a sitting, because everything in it is billed per request and later labs build on it. Labs that need something billed by the hour (a NAT gateway, instances) put it in a separate <code>Session-…</code> stack that is destroyed the same day. Look at the stack's <em>Tags</em> in the console: <code>billing=always-on</code>.</p></div>
+      </li>
+      <li class="step" id="p2-s4">
+        <h3>Find what the stack published</h3>
+        <pre data-lang="bash"><code>aws ssm get-parameters-by-path --profile sandbox --path /courtside/ --recursive \
+  --query 'Parameters[].[Name,Value]' --output table
+eval "$(python tools/lab00.py env)"
+echo "$API_URL"</code></pre>
+        <p>The <code>env</code> subcommand prints <code>export</code> lines (API address, table, function and log group names) from the stack's outputs; <code>eval</code> runs them in your shell. If you open a new terminal later, run that <code>eval</code> line again.</p>
+      </li>
+      <li class="step" id="p2-s5">
+        <h3>Load the season</h3>
+        <pre data-lang="bash"><code>python tools/lab00.py seed</code></pre>
+        <p>What the Python does: <code>tools/gamesim.py</code> generates the league's 24-game season, the same every run. The tool writes one item per game to the table with status <code>scheduled</code>, then simulates the first six games play by play and stores each one's final score. It talks to DynamoDB directly with your administrator session, not through the API.</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Seeding courtside-scores: 24 scheduled games, the first 6 played to a final score
+  g001  2026-11-03   pioneers 104  at  falcons   120  final
+  g002  2026-11-03       tide 106  at  comets     94  final
+  …
+  g006  2026-11-09   pioneers 115  at  tide      116  final
+  24 game(s) added, 6 game(s) finished</code></pre></div>
+        <p>Every write is conditional ("only if this game does not exist yet", "only if it is still scheduled"), so running it again changes nothing. Look at the items in the DynamoDB console: <em>Tables</em>, <code>courtside-scores</code>, <em>Explore table items</em>.</p>
+      </li>
+      <li class="step" id="p2-s6">
+        <h3>Call the API</h3>
+        <pre data-lang="bash"><code>curl -s -i "$API_URL/api/scores"</code></pre>
+        <div class="expected"><span class="label">Expected: a failure</span><pre data-lang="text" data-nocopy><code>HTTP/2 500
+…
+{"message":"Internal Server Error"}</code></pre></div>
+        <p>The table has 24 items, the API exists, the deploy succeeded. Before you look anything up, predict: which of the four pieces in the diagram is failing, and how would you prove it?</p>
+      </li>
+      <li class="step" id="p2-s7">
+        <h3>Read the function's log</h3>
+        <p>A 500 with that body is API Gateway saying "the function failed". Whatever a Lambda function prints, and any error it raises, goes to its CloudWatch Logs log group.</p>
+        <pre data-lang="bash"><code>aws logs filter-log-events --profile sandbox --log-group-name "$LOG_GROUP" \
+  --filter-pattern AccessDeniedException --query 'events[-1].message' --output text</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>[ERROR] ClientError: An error occurred (AccessDeniedException) when calling the Scan operation:
+User: arn:aws:sts::&lt;sandbox-id&gt;:assumed-role/courtside-scores-function/courtside-scores
+is not authorized to perform: dynamodb:Scan on resource:
+arn:aws:dynamodb:us-west-2:&lt;sandbox-id&gt;:table/courtside-scores
+because no identity-based policy allows the dynamodb:Scan action</code></pre></div>
+        <p>The same lines are in the console: Lambda, <code>courtside-scores</code>, <em>Monitor</em>, <em>View CloudWatch logs</em>. Read the message as a sentence: <em>this principal</em> (a session of the function's role) may not perform <em>this action</em> on <em>this resource</em>, and the reason is that no identity-based policy allows it.</p>
+        <div class="callout why"><span class="label">Why the deploy did not catch it</span><p>CloudFormation checks that a policy is valid JSON with valid actions, not that it is enough. Whether a role can do its job is only known when it tries. That is why the lab tools on this course make real calls instead of reading configuration.</p></div>
+      </li>
+      <li class="step" id="p2-s8">
+        <h3>Write the missing statement</h3>
+        <p>Add a statement to <code>infra/policies/lab00/scores-function.permissions.json</code> that lets the function do everything its three routes need on the scores table, and nothing more. Placeholders are filled in at synth time: <code>__REGION__</code>, <code>__ACCOUNT__</code> and <code>__SCORES_TABLE__</code>.</p>
+        <details class="reveal"><summary>Hint</summary>
+          <div class="reveal-body"><p>You listed the calls in step 1: <code>scan</code>, <code>get_item</code>, <code>update_item</code>. IAM names them <code>dynamodb:Scan</code>, <code>dynamodb:GetItem</code>, <code>dynamodb:UpdateItem</code>. The resource is the table's ARN, which has the shape shown in the error message.</p></div></details>
+        <details class="reveal"><summary>Worked answer</summary>
+          <div class="reveal-body"><pre data-lang="json"><code>{
+  "Sid": "ReadAndScoreGames",
+  "Effect": "Allow",
+  "Action": ["dynamodb:Scan", "dynamodb:GetItem", "dynamodb:UpdateItem"],
+  "Resource": "arn:aws:dynamodb:__REGION__:__ACCOUNT__:table/__SCORES_TABLE__"
+}</code></pre>
+          <p>The whole file is <code>infra/policies/lab00-solutions/scores-function.permissions.json</code>. No <code>PutItem</code> or <code>DeleteItem</code>: the API never creates or deletes a game, so it should not be able to.</p></div></details>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk diff Courtside-Scores --profile sandbox)
+(cd infra &amp;&amp; npx cdk deploy Courtside-Scores --profile sandbox)
+python tools/lab00.py check api</code></pre>
+        <p>This time the diff is small: one changed resource, the role, with your new statement in the IAM table. IAM changes can take a few seconds to reach every endpoint; if the check fails right after the deploy, run it once more.</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Lab 0 · check api
+  PASS  GET /api/scores answers 200  (HTTP 200)
+  PASS  The season is there (24 games)  (24 games)
+  PASS  Some games have a final score  (6 final)
+  PASS  GET /api/scores/g001 answers 200  (HTTP 200)
+  PASS  A route no lab has built yet answers 404  (HTTP 404)</code></pre></div>
+        <pre data-lang="bash"><code>curl -s "$API_URL/api/scores/g001"</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>{"game_id": "g001", "date": "2026-11-03", "home": "falcons", "away": "pioneers", "home_score": 120, "away_score": 104, "status": "final", "last_seq": &lt;n&gt;, "updated_at": "&lt;time of your seed&gt;"}</code></pre></div>
+        <div class="callout trap"><span class="label">Exam trap</span><p>"The Lambda function gets access denied on DynamoDB" is answered with the function's <em>execution role</em>, scoped to the actions and the table it needs. Not access keys in environment variables, not <code>AmazonDynamoDBFullAccess</code>, and not a resource policy on the table: the role is how Lambda code gets credentials.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-3">Part 3 · Courtside goes public</h2>
+    <p class="lab-part">The second platform stack is the website: a public S3 bucket with static website hosting, holding every file of <code>src/web/</code>. Open <code>infra/lib/lab00/site-v0-stack.ts</code> and <code>infra/policies/lab00/site-bucket-policy.json</code> first.</p>
+    <ol class="steps">
+      <li class="step" id="p3-s1">
+        <h3>Deploy the site</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-SiteV0 --profile sandbox)</code></pre>
+        <p>About two minutes. While it runs, read how the two stacks find each other. The site's <code>config.js</code> must contain the API's address, and the API's CORS rule must contain the site's address. If each stack referred to the other, neither could be deployed first. So the bucket has a predictable name (<code>courtside-site-v0-&lt;account&gt;-&lt;region&gt;</code>), from which <code>Courtside-Scores</code> computed the site's address on its own, and this stack reads <code>/courtside/api/url</code> from Parameter Store at deploy time. One direction only: Scores first, then the site. The app declares that order, so CDK first lists <code>Courtside-Scores</code> as a dependency and reports it has no changes, then deploys the site.</p>
+        <p>The copy itself is done by CDK's <code>BucketDeployment</code>: a small Lambda function with the AWS CLI in a layer, run by CloudFormation as a custom resource, that unzips the files into the bucket and writes <code>config.js</code> with the real address. You will see it in the stack's resources.</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Outputs:
+Courtside-SiteV0.SiteBucket = courtside-site-v0-&lt;sandbox-id&gt;-us-west-2
+Courtside-SiteV0.SiteUrl = http://courtside-site-v0-&lt;sandbox-id&gt;-us-west-2.s3-website-us-west-2.amazonaws.com</code></pre></div>
+        <details class="reveal"><summary>The deploy failed on the bucket policy with "public policies are blocked"?</summary>
+          <div class="reveal-body"><p>Then something above the bucket blocks public policies: account-level Block Public Access in the sandbox, or an S3 policy attached in AWS Organizations. A brand-new member account normally has neither, but check: <code>aws s3control get-public-access-block --profile sandbox --account-id "$(aws sts get-caller-identity --profile sandbox --query Account --output text)"</code>. If it shows <code>BlockPublicPolicy</code> true, that setting is what Part 4 is about; the site cannot be public while it is on. Tell Claude what you saw before changing an account-wide setting. CloudFormation has rolled the failed stack back, so once the cause is fixed, deploy again.</p></div></details>
+      </li>
+      <li class="step" id="p3-s2">
+        <h3>Open Courtside</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab00.py env)"
+python tools/courtside.py open
+open "$(python tools/courtside.py open)"</code></pre>
+        <p>The first line sets this part's variables again (now including <code>SITE_URL</code>), the second prints the address, the third opens it in your browser. Look at what you built.</p>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p>One panel is lit: the <strong>Scoreboard</strong>, with six results, the next games of the season, and "1/6" under <em>Panels live</em> in the header. The other five cards each say <strong>Not built yet</strong> and name the lab that adds them: team stats in Lab 4, play-by-play in Lab 5, game film in Lab 6, standings in Lab 7, the shot chart in Lab 11. That page is the map of this course. Each lab you finish lights one more card, on this same address, until Lab 8 moves Courtside behind CloudFront.</p></div>
+        <p>How a card knows: each panel asks its own route on the API. The scoreboard asks <code>/api/scores</code> and gets 200. The stats card asks <code>/api/stats</code>, and no lab has added that route yet, so it gets 404:</p>
+        <pre data-lang="bash"><code>curl -s -i "$API_URL/api/stats"</code></pre>
+        <div class="callout why"><span class="label">Why the API has a catch-all route</span><p>The browser enforces CORS: it hands a cross-origin response to the page only if the response carries an <code>Access-Control-Allow-Origin</code> header for the page's origin. API Gateway adds that header to responses that come from an integration. A route nobody has built has no integration, so <code>Courtside-Scores</code> includes <code>GET /api/{proxy+}</code>, which sends unknown paths to the scores function to answer 404 with the header. API Gateway always prefers a more specific route, so when Lab 4 adds <code>GET /api/stats</code>, that route wins.</p></div>
+        <pre data-lang="bash"><code>python tools/lab00.py check site</code></pre>
+      </li>
+      <li class="step" id="p3-s3">
+        <h3>Look at the site's address</h3>
+        <p>It starts with <code>http://</code>, not <code>https://</code>. S3 website endpoints serve plain HTTP only. That, and a public bucket, are why this is "version 0": Lab 8 puts CloudFront with HTTPS in front of a private bucket and retires this stack. Until then it is a working public site, and the next part is about the one setting that keeps buckets like it from being public by accident.</p>
+        <div class="check-yourself">
+          <h3>Check yourself</h3>
+          <details class="reveal"><summary>Why could Courtside-SiteV0 not simply read the API's address from the Courtside-Scores stack object in TypeScript?</summary>
+            <div class="reveal-body"><p>It could, but CDK would turn that into a CloudFormation export and import, and Courtside-Scores also needs the site's address for CORS. Two stacks that import from each other cannot be deployed in any order. Computing the site's address from a fixed bucket name breaks the cycle, and Parameter Store keeps the one remaining dependency loose.</p></div></details>
+          <details class="reveal"><summary>The site and the API are both public. Which parts of the API can an anonymous caller use, and what stops them using it hard?</summary>
+            <div class="reveal-body"><p>Only the read-only <code>GET</code> routes; <code>PUT</code> requires IAM authorization. Stage throttling (25 requests per second, bursts of 50) caps the rate, and anything over it gets 429 from API Gateway before the function runs.</p></div></details>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-4">Part 4 · Locked out by default</h2>
+    <p class="lab-part">A teammate reads that S3 Block Public Access should always be on, and turns it all on for the site bucket. The bucket policy that makes the site public is untouched. What happens?</p>
+    <ol class="steps">
+      <li class="step" id="p4-s1">
+        <h3>Break it</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-SiteV0 -c fault=bpa-on --profile sandbox)
+eval "$(python tools/lab00.py env)"
+curl -s -o /dev/null -w '%{http_code}\n' "$SITE_URL/"</code></pre>
+        <div class="expected"><span class="label">Expected: the symptom</span><pre data-lang="text" data-nocopy><code>403</code></pre></div>
+        <p>Reload Courtside in the browser: a bare S3 error page, <code>403 Forbidden</code>, <code>AccessDenied</code>. The API still works (<code>curl -s "$API_URL/api/scores/g001"</code>): only the bucket is refusing.</p>
+      </li>
+      <li class="step" id="p4-s2">
+        <h3>Find the cause</h3>
+        <p>The bucket policy that grants <code>s3:GetObject</code> to everyone is still there:</p>
+        <pre data-lang="bash"><code>aws s3api get-bucket-policy --profile sandbox --bucket "$SITE_BUCKET" --query Policy --output text</code></pre>
+        <p>So something overrides it. Two places can block public access: the bucket and the whole account.</p>
+        <pre data-lang="bash"><code>aws s3api get-public-access-block --profile sandbox --bucket "$SITE_BUCKET"
+SANDBOX_ID=$(aws sts get-caller-identity --profile sandbox --query Account --output text)
+aws s3control get-public-access-block --profile sandbox --account-id "$SANDBOX_ID"</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>{
+    "PublicAccessBlockConfiguration": {
+        "BlockPublicAcls": true,
+        "IgnorePublicAcls": true,
+        "BlockPublicPolicy": true,
+        "RestrictPublicBuckets": true
+    }
+}
+An error occurred (NoSuchPublicAccessBlockConfiguration) when calling the GetPublicAccessBlock operation: …</code></pre></div>
+        <p>The account has no setting of its own (that error is the normal answer for "none"), so the bucket's four switches are the cause. If the account command prints a configuration instead, read it too: whichever level blocks, wins. In the console: S3, the bucket, <em>Permissions</em> tab, <em>Block public access (bucket settings)</em>.</p>
+        <details class="reveal"><summary>Hint: which of the four switches matters here?</summary>
+          <div class="reveal-body"><p>Two are about ACLs (object and bucket access control lists), which this site does not use. <code>BlockPublicPolicy</code> refuses <em>new</em> public bucket policies; the existing one was already in place. <code>RestrictPublicBuckets</code> makes S3 ignore the public grant of a policy that is already there, which is what you are seeing.</p></div></details>
+      </li>
+      <li class="step" id="p4-s3">
+        <h3>Write the fix</h3>
+        <p>Write the S3 API command <code>put-public-access-block</code> that makes the site public again through its bucket policy only: ACLs stay blocked and ignored, policies are allowed. Use <code>--profile sandbox</code> and <code>--bucket "$SITE_BUCKET"</code>.</p>
+        <details class="reveal"><summary>Worked answer</summary>
+          <div class="reveal-body"><pre data-lang="bash"><code>aws s3api put-public-access-block --profile sandbox --bucket "$SITE_BUCKET" \
+  --public-access-block-configuration \
+  BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=false,RestrictPublicBuckets=false</code></pre></div></details>
+        <pre data-lang="bash"><code>curl -s -o /dev/null -w '%{http_code}\n' "$SITE_URL/"</code></pre>
+        <p>200 again, and the site loads. One more thing is wrong, though: you changed a resource that CloudFormation manages, behind its back. CloudFormation calls that <em>drift</em>. Put the stack's own definition back in charge by deploying it without the fault, which sets the same values you just typed:</p>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-SiteV0 --profile sandbox)
+python tools/lab00.py check bpa</code></pre>
+        <div class="callout rule"><span class="label">Rule to keep</span><p>Block Public Access overrides bucket policies and ACLs; it never grants anything. With it fully on, no policy can make a bucket public. A bucket that must serve the public directly turns off only the two policy switches and keeps ACLs blocked. Better still, keep the bucket private and put CloudFront in front of it, which is Lab 8.</p></div>
+        <div class="callout trap"><span class="label">Exam trap</span><p>"The bucket policy allows public read but users get 403" has two classic answers: Block Public Access (at the bucket or the account), or objects owned by another account. Adding more statements to the policy fixes neither.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-5">Part 5 · The wrong origin <span class="kick-stretch">Stretch</span></h2>
+    <p class="lab-part">Optional. A deploy changes the API's allowed origin to the local preview server's address. Nothing on the server side fails, and yet Courtside goes dark.</p>
+    <ol class="steps">
+      <li class="step" id="x5-s1">
+        <h3>Break it and look at the site</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Scores -c fault=cors-wrong-origin --profile sandbox)
+eval "$(python tools/lab00.py env)"
+curl -s -o /dev/null -w '%{http_code}\n' "$API_URL/api/scores"</code></pre>
+        <p>The API answers 200. Reload Courtside: every card shows an error, "Could not reach the API". Open the browser's developer tools (Console tab) and read the red line: it names CORS and the missing <code>Access-Control-Allow-Origin</code> header.</p>
+      </li>
+      <li class="step" id="x5-s2">
+        <h3>Prove it from the command line</h3>
+        <p>Write a <code>curl</code> command that asks for <code>/api/scores</code> the way the browser does, with an <code>Origin</code> header set to the site's address, and shows the response headers.</p>
+        <details class="reveal"><summary>Worked answer</summary>
+          <div class="reveal-body"><pre data-lang="bash"><code>curl -s -D - -o /dev/null -H "Origin: $SITE_URL" "$API_URL/api/scores"</code></pre>
+          <p>No <code>access-control-allow-origin</code> line. Repeat with <code>-H "Origin: http://localhost:8770"</code> and it appears.</p></div></details>
+        <p>Then see what the API is configured to admit:</p>
+        <pre data-lang="bash"><code>aws apigatewayv2 get-api --profile sandbox --api-id "$API_ID" \
+  --query 'CorsConfiguration.AllowOrigins'</code></pre>
+        <div class="callout why"><span class="label">Why</span><p>CORS is enforced by the browser, not by AWS. The server answers every request; the header only tells the browser whether the page that asked may read the answer. That is why <code>curl</code> works and the site does not, and why CORS is never a security control against a script or a server.</p></div>
+      </li>
+      <li class="step" id="x5-s3">
+        <h3>Fix it</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Scores --profile sandbox)
+python tools/lab00.py check cors</code></pre>
+        <p>Reload the site: the scoreboard is back.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-6">Part 6 · A signed write <span class="kick-stretch">Stretch</span></h2>
+    <p class="lab-part">Optional. <code>PUT /api/scores/{game_id}</code> changes a score, so it must not be open to the internet. It uses IAM authorization: the caller signs the request with AWS credentials (Signature Version 4, the same signing every AWS SDK call uses), and API Gateway asks IAM whether that identity may <code>execute-api:Invoke</code> the route.</p>
+    <ol class="steps">
+      <li class="step" id="x6-s1">
+        <h3>Try it unsigned</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab00.py env)"
+curl -s -i -X PUT "$API_URL/api/scores/g007" -H 'content-type: application/json' \
+  -d '{"home_score": 12, "away_score": 9, "status": "live"}'</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>HTTP/2 403
+…
+{"message":"Forbidden"}</code></pre></div>
+        <p>API Gateway refused it before the function ran: there is no new line in the function's log.</p>
+      </li>
+      <li class="step" id="x6-s2">
+        <h3>Sign it and watch the site</h3>
+        <p>Open Courtside in the browser next to the terminal. <code>lab00.py score</code> sends the same request, signed with your sandbox session through <code>labkit.signed_request</code>, which uses botocore's SigV4 signer.</p>
+        <pre data-lang="bash"><code>python tools/lab00.py score g007 12 9 --status live</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>HTTP 200
+{"game_id": "g007", "date": "2026-11-12", "home": "pioneers", "away": "falcons", "home_score": 12, "away_score": 9, "status": "live", …}</code></pre></div>
+        <p>Within ten seconds the scoreboard grows a <strong>Live now</strong> row: Falcons 9, Pioneers 12. In Lab 5 a pipeline does this for every basket of a simulated game. If you got 500 instead, your Part 2 statement is missing <code>dynamodb:UpdateItem</code>: the function's log says so.</p>
+        <div class="callout why"><span class="label">Why it worked for you</span><p>Your sandbox session has <code>AdministratorAccess</code>, which includes <code>execute-api:Invoke</code> on every API. A narrower caller, such as Lab 5's scorer, gets a policy that allows exactly <code>arn:aws:execute-api:us-west-2:&lt;account&gt;:&lt;api-id&gt;/*/PUT/api/scores/*</code>.</p></div>
+      </li>
+      <li class="step" id="x6-s3">
+        <h3>Put g007 back</h3>
+        <pre data-lang="bash"><code>python tools/lab00.py score g007 0 0 --status scheduled
+python tools/lab00.py check write</code></pre>
+        <p>The game is scheduled again, as Lab 5 expects to find it.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-7">Part 7 · Wrap up</h2>
+    <ol class="steps">
+      <li class="step" id="p7-s1">
+        <h3>Prove the platform is healthy</h3>
+        <pre data-lang="bash"><code>python tools/lab00.py check all</code></pre>
+        <p>It tries the API, the site, CORS from the site's origin, Block Public Access, and a signed write of g001's own score (an unsigned one must still be refused). Every line should pass. If you broke something on purpose, it is fixed now.</p>
+      </li>
+      <li class="step" id="p7-s2">
+        <h3>See what is running</h3>
+        <pre data-lang="bash"><code>python tools/courtside.py status</code></pre>
+        <p>No session stacks, nothing that bills by the hour, two platform stacks: <code>Courtside-Scores</code> and <code>Courtside-SiteV0</code>, plus <code>CDKToolkit</code> in each Region.</p>
+      </li>
+      <li class="step" id="p7-s3">
+        <h3>What stays, and what it costs</h3>
+        <p>Everything you built stays: the sandbox account, its OU and your access to it, the two CDK bootstraps, the two platform stacks and the seeded season. Courtside is now a website on the internet. Nothing in it bills by the hour. The table, the function, the API and the website cost per request and per byte stored, which at this traffic is cents per month at most; the parameters are free. The quota requests cost nothing. Lab 1 continues in the same account.</p>
+      </li>
+      <li class="step" id="p7-s4">
+        <h3>Say it back</h3>
+        <div class="check-yourself">
+          <h3>Check yourself</h3>
+          <details class="reveal"><summary>What does <code>cdk bootstrap</code> create, and why once per account and Region?</summary>
+            <div class="reveal-body"><p>A <code>CDKToolkit</code> stack with an asset bucket, an image repository and the roles the CDK CLI and CloudFormation use. Assets are uploaded to the bucket in the Region where the stack is deployed, so each account and Region pair needs its own.</p></div></details>
+          <details class="reveal"><summary>The deploy succeeded, yet the API answered 500. Where did you find out why, and what did the message name?</summary>
+            <div class="reveal-body"><p>In the function's CloudWatch Logs log group. It named the principal (the function's role session), the action (<code>dynamodb:Scan</code>), the resource (the table) and the reason (no identity-based policy allows it). CloudFormation validates a policy's syntax, not whether it is sufficient.</p></div></details>
+          <details class="reveal"><summary>A bucket policy grants public read and the site still answers 403. Name two causes.</summary>
+            <div class="reveal-body"><p>Block Public Access at the bucket or at the account (<code>RestrictPublicBuckets</code> makes S3 ignore the public grant), or objects owned by a different account. Block Public Access only ever takes access away.</p></div></details>
+          <details class="reveal"><summary>Why does <code>curl</code> get the scores while the browser shows "Could not reach the API" when CORS is wrong?</summary>
+            <div class="reveal-body"><p>CORS is a browser rule. The API answers both; the browser withholds the answer from the page because the response lacks an <code>Access-Control-Allow-Origin</code> header for the page's origin.</p></div></details>
+          <details class="reveal"><summary>How does Lab 4 find the API it attaches its routes to?</summary>
+            <div class="reveal-body"><p>It reads <code>/courtside/api/id</code> and <code>/courtside/api/url</code> from Parameter Store when its own stack is deployed. No hard-coded ids and no CloudFormation exports, so <code>Courtside-Scores</code> can keep changing.</p></div></details>
+        </div>
+      </li>
+    </ol>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

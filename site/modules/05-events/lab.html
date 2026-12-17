@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab: the play-by-play pipeline · Module 5 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  .lab-map { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin: 18px 0; padding: 0; list-style: none; }
+  .lab-map li { margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14.5px; }
+  .lab-map b { display: block; }
+  .lab-map span { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body data-root="../../" data-module="m05" data-page="lab">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 5 · Lab</p>
+    <h1>The play-by-play pipeline</h1>
+    <p class="lede">Courtside comes alive: a simulated game is published play by play to an SNS topic, fanned out to three SQS queues, and consumed by three Lambda functions, so the scoreboard on the live site moves while the play-by-play fills in. Then you break it three ways, the ways real pipelines break, and finish with a Step Functions workflow that waits for the league office to sign off the result.</p>
+    <ul class="chips">
+      <li class="chip">About 2 h, plus stretch</li>
+      <li class="chip accent">Exam tasks 1.2, 2.1, 2.2, 3.2</li>
+      <li class="chip" data-steps-counter>0 steps done</li>
+    </ul>
+  </div>
+
+  <section class="wide">
+    <div class="callout checkpoint"><span class="label">Verified</span><p>This lab has been run end to end on a real account.</p></div>
+
+    <h2 id="what-you-build">What you build</h2>
+    <p>One platform stack, <code>Courtside-PlayByPlay</code>. Your laptop is the scorer's table: <code>tools/lab05.py play</code> publishes each play of a game to one topic. Three teams inside the league each need every play, at their own pace and with their own failures, so each gets its own queue and its own consumer. That is the shape behind most "decouple these components" questions on the exam.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 400" role="img" aria-labelledby="fig-l05-title"><title id="fig-l05-title">The lab tool publishes plays to the SNS topic courtside-plays. The topic delivers each play to three SQS queues: scoreboard, plays, and notifications, the last through a filter policy for scoring plays. A Lambda consumer reads each queue. The scoreboard consumer writes Lab 0's scores table and sends a Game final event to EventBridge, whose rule starts the final-whistle Step Functions workflow, which waits for approval from lab05.py approve. The plays consumer writes the plays table, read by GET /api/plays on the shared API. All three queues send messages that fail five times to one dead-letter queue, watched by an alarm.</title>
+        <defs>
+          <marker id="l05-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead"/></marker>
+          <marker id="l05-arrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead-accent"/></marker>
+          <marker id="l05-arrow-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead-deny"/></marker>
+        </defs>
+        <rect x="10" y="150" width="120" height="56" rx="8" class="d-box"/>
+        <text x="70" y="174" text-anchor="middle" class="d-title">lab05.py play</text>
+        <text x="70" y="193" text-anchor="middle" class="d-muted">your laptop</text>
+
+        <rect x="160" y="150" width="110" height="56" rx="8" class="d-box-accent"/>
+        <text x="215" y="174" text-anchor="middle" class="d-title">SNS topic</text>
+        <text x="215" y="193" text-anchor="middle" class="d-mono">courtside-plays</text>
+
+        <rect x="310" y="40" width="130" height="44" rx="8" class="d-box-accent"/>
+        <text x="375" y="67" text-anchor="middle" class="d-title">SQS scoreboard</text>
+        <rect x="310" y="156" width="130" height="44" rx="8" class="d-box-accent"/>
+        <text x="375" y="183" text-anchor="middle" class="d-title">SQS plays</text>
+        <rect x="310" y="272" width="130" height="44" rx="8" class="d-box-accent"/>
+        <text x="375" y="299" text-anchor="middle" class="d-title">SQS notifications</text>
+        <text x="226" y="282" class="d-accent">filter: scoring</text>
+
+        <rect x="470" y="40" width="100" height="44" rx="8" class="d-box-accent"/>
+        <text x="520" y="67" text-anchor="middle" class="d-title">λ scoreboard</text>
+        <rect x="470" y="156" width="100" height="44" rx="8" class="d-box-accent"/>
+        <text x="520" y="183" text-anchor="middle" class="d-title">λ plays</text>
+        <rect x="470" y="272" width="100" height="44" rx="8" class="d-box-accent"/>
+        <text x="520" y="299" text-anchor="middle" class="d-title">λ notifications</text>
+
+        <rect x="610" y="10" width="140" height="44" rx="8" class="d-box"/>
+        <text x="680" y="30" text-anchor="middle" class="d-title">Scores table</text>
+        <text x="680" y="46" text-anchor="middle" class="d-muted">Lab 0</text>
+        <rect x="610" y="70" width="140" height="44" rx="8" class="d-box-accent"/>
+        <text x="680" y="90" text-anchor="middle" class="d-title">EventBridge rule</text>
+        <text x="680" y="106" text-anchor="middle" class="d-muted">Game final</text>
+        <rect x="610" y="130" width="140" height="44" rx="8" class="d-box-accent"/>
+        <text x="680" y="150" text-anchor="middle" class="d-title">Final whistle</text>
+        <text x="680" y="166" text-anchor="middle" class="d-muted">Step Functions</text>
+        <rect x="610" y="190" width="140" height="44" rx="8" class="d-box-accent"/>
+        <text x="680" y="217" text-anchor="middle" class="d-title">Plays table</text>
+        <rect x="610" y="250" width="140" height="44" rx="8" class="d-box"/>
+        <text x="680" y="270" text-anchor="middle" class="d-title">Shared API</text>
+        <text x="680" y="286" text-anchor="middle" class="d-mono">/api/plays/{id}</text>
+
+        <rect x="310" y="346" width="260" height="44" rx="8" class="d-box-deny"/>
+        <text x="440" y="373" text-anchor="middle" class="d-title">courtside-lab05-dlq + alarm</text>
+        <rect x="610" y="346" width="140" height="44" rx="8" class="d-box"/>
+        <text x="680" y="366" text-anchor="middle" class="d-title">lab05.py approve</text>
+        <text x="680" y="382" text-anchor="middle" class="d-muted">task token</text>
+
+        <path d="M130 178 H158" class="d-line" marker-end="url(#l05-arrow)"/>
+        <path d="M270 168 L308 66" class="d-line-accent" marker-end="url(#l05-arrow-a)"/>
+        <path d="M270 178 H308" class="d-line-accent" marker-end="url(#l05-arrow-a)"/>
+        <path d="M270 190 L308 290" class="d-line-accent" marker-end="url(#l05-arrow-a)"/>
+        <path d="M440 62 H468" class="d-line-accent" marker-end="url(#l05-arrow-a)"/>
+        <path d="M440 178 H468" class="d-line-accent" marker-end="url(#l05-arrow-a)"/>
+        <path d="M440 294 H468" class="d-line-accent" marker-end="url(#l05-arrow-a)"/>
+        <path d="M570 56 L608 36" class="d-line" marker-end="url(#l05-arrow)"/>
+        <path d="M570 68 L608 90" class="d-line-accent" marker-end="url(#l05-arrow-a)"/>
+        <path d="M680 114 V128" class="d-line-accent" marker-end="url(#l05-arrow-a)"/>
+        <path d="M570 178 L608 210" class="d-line-accent" marker-end="url(#l05-arrow-a)"/>
+        <path d="M680 250 V236" class="d-line" marker-end="url(#l05-arrow)"/>
+        <path d="M680 346 C780 300 780 200 752 160" class="d-line" marker-end="url(#l05-arrow)"/>
+        <path d="M290 62 C285 200 285 330 308 362" class="d-line-deny" marker-end="url(#l05-arrow-d)"/>
+        <text x="296" y="338" text-anchor="end" class="d-deny">5 failed receives</text>
+      </svg>
+      <figcaption>Accent boxes are this lab; plain boxes are Lab 0's scores table and shared API and your own laptop. Everything is pay-per-request and stays: there is no session stack in this lab.</figcaption>
+    </figure>
+
+    <ul class="lab-map">
+      <li><b>Part 0 · Start of every sitting</b><span>5 min · sign in, ready check</span></li>
+      <li><b>Part 1 · Read and deploy</b><span>15 min · fan-out, raw delivery, event source mappings</span></li>
+      <li><b>Part 2 · Tip-off</b><span>15 min · the live site moves; batches and idempotency</span></li>
+      <li><b>Part 3 · Break: the silent topic</b><span>15 min · you write the queue policy</span></li>
+      <li><b>Part 4 · Break: the poison play</b><span>25 min · receive count, DLQ, alarm, redrive</span></li>
+      <li><b>Part 5 · Break: the play counted twice</b><span>15 min · visibility timeout vs processing time</span></li>
+      <li><b>Part 6 · The final whistle</b><span>15 min · EventBridge rule, Step Functions, task token</span></li>
+      <li><b>Stretch X1 · FIFO</b><span>Stretch · 15 min · ordering, deduplication, throughput</span></li>
+      <li><b>Stretch X2 · Sign-in for the scorer</b><span>Stretch · 20 min · Cognito, JWT authorizer (design)</span></li>
+      <li><b>Part 7 · Wrap up</b><span>5 min · prove it healthy, what stays</span></li>
+    </ul>
+
+    <div class="callout cost"><span class="label">Cost</span>
+      <p><strong>Platform stack, idle:</strong> <code>Courtside-PlayByPlay</code> has no hourly charge, but it is not quite free while idle. SNS, Lambda, DynamoDB on-demand, EventBridge and Step Functions Standard bill only per request or per state transition, so they cost nothing between games. SQS is the exception: each of the three event source mappings keeps long-polling its queue, empty or not, and every poll is a billed SQS request. With a maximum concurrency set, Lambda keeps its default five pollers per queue, each asking about three times a minute: roughly 650,000 requests a month per queue, about 2 million for the three. The account's SQS free allowance is 1 million requests a month (shared with every other lab), so expect the remainder to show up as a few tens of cents a month. The two CloudWatch alarms count toward the account's small free allowance of alarms, which every lab shares. A whole game adds a few hundred SNS messages and a few thousand SQS requests.</p>
+      <p><strong>Session stacks, per hour:</strong> none. Nothing in this lab bills by the hour.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="part-0">Part 0 · Start of every sitting</h2>
+    <ol class="steps">
+      <li class="step" id="p0-s1">
+        <h3>Sign in and check where you are</h3>
+        <pre data-lang="bash"><code>cd ~/Developer/aws-learning
+aws login --profile default
+aws login --profile sandbox
+source .venv/bin/activate
+aws sts get-caller-identity --profile sandbox --query Account --output text
+python tools/courtside.py ready 05</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>&lt;sandbox-id&gt;
+Is the platform ready for lab 05?
+  ok    lab00  Courtside-Scores  …
+  …
+Ready.</code></pre></div>
+        <p>If <code>ready</code> lists a missing stack, run the catch-up command it prints and come back. This lab attaches to Lab 0's scores table and shared API, and needs Lab 0's season seed: games g001 to g006 final, the rest <code>scheduled</code>.</p>
+        <div class="callout why"><span class="label">Lambda concurrency in a new account</span><p>Each of the three consumers is capped at 2 concurrent invocations by its event source mapping (<code>maxConcurrency</code>), so the whole pipeline uses at most 6. That fits even a new account whose Lambda concurrency quota is still 10. The cap is a setting on the mapping, not reserved concurrency, so AWS never refuses it.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-1">Part 1 · Read and deploy</h2>
+    <p class="lab-part">Open <code>infra/lib/lab05/play-by-play-stack.ts</code>, with <code>infra/lib/lab05/names.ts</code> beside it. The diagram at the top of the stack file is the whole pipeline.</p>
+    <ol class="steps">
+      <li class="step" id="p1-s1">
+        <h3>Find five decisions in the stack</h3>
+        <ul>
+          <li><strong>One topic, three queues.</strong> SNS pushes and does not keep anything; SQS keeps each message until a consumer deletes it. Putting a queue behind each subscription gives every consumer its own buffer, its own retries and its own pace. A slow notifications consumer can never hold up the scoreboard.</li>
+          <li><strong><code>rawMessageDelivery: true</code></strong> on every subscription. Without it, SNS wraps each play in an envelope (<code>Type</code>, <code>MessageId</code>, <code>Message</code> as a string, a signature), and every consumer has to unwrap it. With it, the queue holds the play's JSON itself and the SNS message attributes arrive as SQS message attributes.</li>
+          <li><strong>A filter policy</strong> on the notifications subscription: <code>type</code> must be <code>shot</code> and <code>scoring</code> must be <code>true</code>. SNS evaluates it before delivery, so the other plays never reach that queue and never cost a receive. It matches message attributes that <code>lab05.py play</code> sets on every play (open <code>tools/lab05.py</code> and find <code>attributes</code>).</li>
+          <li><strong>Queue policies.</strong> The scoreboard and plays queues each get a statement that lets <code>sns.amazonaws.com</code> send, but only for this topic. The notifications queue's policy comes from <code>infra/policies/lab05/notifications-queue.policy.json</code>. Look at that file now and remember what is in it.</li>
+          <li><strong>The event source mappings</strong> (<code>SqsEventSource</code>): batch size 10, <code>reportBatchItemFailures: true</code>, <code>maxConcurrency: 2</code>. Lambda polls the queue for you, invokes the function with up to 10 records, and deletes them when the function returns.</li>
+        </ul>
+        <div class="callout rule"><span class="label">Rule to keep</span><p>A queue's visibility timeout must be at least the consumer function's timeout, and AWS recommends six times it. Here the functions time out after 5 seconds and the queues hide a received message for 30. Lambda checks the first rule when it creates or updates the mapping and refuses a shorter timeout; nobody checks the recommendation. You will see why it matters in Part 5.</p></div>
+      </li>
+      <li class="step" id="p1-s2">
+        <h3>Deploy Courtside-PlayByPlay</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-PlayByPlay --profile sandbox)</code></pre>
+        <p>About 3 to 4 minutes. CDK lists the IAM changes (one role per function, one for the state machine, one for the EventBridge rule to start it) and asks you to confirm. Meanwhile, predict: which of the three queues will get every play, and which only some?</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code> ✅  Courtside-PlayByPlay
+
+Outputs:
+Courtside-PlayByPlay.DlqArn = arn:aws:sqs:us-west-2:&lt;sandbox-id&gt;:courtside-lab05-dlq
+Courtside-PlayByPlay.DlqUrl = https://sqs.us-west-2.amazonaws.com/&lt;sandbox-id&gt;/courtside-lab05-dlq
+Courtside-PlayByPlay.NotificationsQueueUrl = https://sqs.us-west-2.amazonaws.com/&lt;sandbox-id&gt;/courtside-lab05-notifications
+Courtside-PlayByPlay.PlaysQueueUrl = …/courtside-lab05-plays
+Courtside-PlayByPlay.PlaysTableName = courtside-plays
+Courtside-PlayByPlay.PlaysUrl = https://&lt;api-id&gt;.execute-api.us-west-2.amazonaws.com/api/plays/g001
+Courtside-PlayByPlay.ScoreboardQueueUrl = …/courtside-lab05-scoreboard
+Courtside-PlayByPlay.StateMachineArn = arn:aws:states:us-west-2:&lt;sandbox-id&gt;:stateMachine:courtside-final-whistle
+Courtside-PlayByPlay.TopicArn = arn:aws:sns:us-west-2:&lt;sandbox-id&gt;:courtside-plays</code></pre></div>
+      </li>
+      <li class="step" id="p1-s3">
+        <h3>Check what was built</h3>
+        <pre data-lang="bash"><code>python tools/lab05.py check deploy</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Part 1 · the topic, the queues and the subscriptions
+  PASS  Platform parameters plays/topic-arn and plays/table exist
+  PASS  The topic has one SQS subscription per queue  (courtside-lab05-notifications, courtside-lab05-plays, courtside-lab05-scoreboard)
+  PASS  courtside-lab05-scoreboard: raw message delivery
+  PASS  courtside-lab05-plays: raw message delivery
+  PASS  courtside-lab05-notifications: raw message delivery
+  PASS  courtside-lab05-notifications: filter policy on scoring plays  (&lt;the filter policy JSON: type shot, scoring true&gt;)
+
+All checks pass.</code></pre></div>
+        <p>The stack also published <code>/courtside/plays/topic-arn</code> and <code>/courtside/plays/table</code>. Lab 11 subscribes a Firehose stream to this same topic, with its own filter policy, to feed shots into the data lake: a fourth consumer added without touching the publisher or the other three.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-2">Part 2 · Tip-off</h2>
+    <p class="lab-part">This is the moment the platform has been waiting for: a game played live, end to end. Open the site in your browser first, so you see it happen.</p>
+    <ol class="steps">
+      <li class="step" id="p2-s1">
+        <h3>Open Courtside, then play a game</h3>
+        <pre data-lang="bash"><code>python tools/courtside.py open</code></pre>
+        <p>Open the address it prints. The <strong>Play-by-play</strong> card, which said "Not built yet: Lab 5 adds this", is live already: its probe, <code>GET /api/plays/g001</code>, now answers 200. It says no plays are stored yet. Keep the page in view and, in the terminal:</p>
+        <pre data-lang="bash"><code>python tools/lab05.py play</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>g007: Falcons at Pioneers  368 plays, pace live
+  Q1 06:59  FAL  17 - 10  PIO  sent 39/368
+  Q1 01:25  FAL  30 - 28  PIO  sent 78/368
+  …
+  Q4 01:55  FAL 113 - 116 PIO  sent 351/368
+  Q4 00:00  FAL 117 - 127 PIO  sent 368/368
+  published 368 plays in &lt;about 120&gt; s
+  waiting: the scoreboard to show g007 final (up to 300 s) .
+Final: Falcons 117, Pioneers 127 · matches the play-by-play
+The final-whistle workflow is now waiting for the league office: python tools/lab05.py approve</code></pre></div>
+        <p>With no <code>--game</code> the tool plays the first game still <code>scheduled</code>, which is g007 after Lab 0's seed, and the next run plays g008, and so on. If you name a game that already has a final score (g001 to g006 from Lab 0's seed, or one you played), the tool says so and resets it to 0-0 first: otherwise every play would be older than the stored <code>last_seq</code>, every conditional write would be refused, and the scoreboard would not move. For two minutes, watch the site: the scoreboard's "Live now" row moves every 10 seconds (its refresh), and the play-by-play adds lines every 5. Each play you see on the page was a separate SNS message, copied into three queues, read by Lambda in batches, written to DynamoDB, and read back by the site through the API.</p>
+        <div class="callout why"><span class="label">Why the score never goes backwards</span><p>A standard queue delivers <em>at least once</em> and in <em>no particular order</em>, and with two consumers running at once a later play is often written before an earlier one. The scoreboard consumer does not add points; every play carries the score <em>after</em> it, and the write is conditional: <code>last_seq &lt; :seq</code>. A play older than the one already applied fails the condition and is skipped as <code>stale</code>. Read <code>apply</code> in <code>src/lab05/scoreboard/handler.py</code>: it is eight lines, and it is what makes the consumer safe to run twice on the same play.</p></div>
+      </li>
+      <li class="step" id="p2-s2">
+        <h3>Read one batch in the logs</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab05.py env)"
+aws logs tail /aws/lambda/courtside-lab05-scoreboard --since 10m --format short --profile sandbox | tail -12
+curl -s "$API_URL/api/plays/g007?limit=3" | python -m json.tool</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>&lt;time&gt; START RequestId: &lt;id&gt; Version: $LATEST
+&lt;time&gt; {"message_id": "&lt;id&gt;", "receive_count": 1, "game_id": "g007", "seq": 361, "event_id": "g007-0361", "result": "applied"}
+&lt;time&gt; {"message_id": "&lt;id&gt;", "receive_count": 1, "game_id": "g007", "seq": 359, "event_id": "g007-0359", "result": "stale"}
+…
+&lt;time&gt; REPORT RequestId: &lt;id&gt;	Duration: &lt;n&gt; ms	…
+{
+    "game_id": "g007",
+    "count": 3,
+    "plays": [
+        {
+            "seq": 368,
+            "period": 4,
+            "clock": "00:00",
+            "type": "game_end",
+            "text": "Final buzzer",
+            "home_score": 127,
+            "away_score": 117
+        },
+        …</code></pre></div>
+        <p>One invocation (between <code>START</code> and <code>REPORT</code>) handled several plays: that is the batch. Look for a <code>stale</code> line: a play that arrived after a newer one. It changed nothing, and it did not count as a failure.</p>
+        <div class="callout why"><span class="label">Batch size and partial batch responses</span><p>Lambda hands the function up to 10 records at a time. If the function simply raised an exception on one bad record, Lambda would treat the whole batch as failed and every record in it would come back after the visibility timeout, including the nine that were fine. With <code>reportBatchItemFailures</code> on, the function returns <code>{"batchItemFailures": [{"itemIdentifier": "&lt;messageId&gt;"}]}</code> naming only the bad ones; Lambda deletes the rest. Every consumer here catches errors per record for that reason. A bigger batch means fewer invocations (cheaper, more throughput) but more work to redo when a batch fails without partial responses, and a longer run per invocation, which must fit in the function's timeout.</p></div>
+      </li>
+      <li class="step" id="p2-s3">
+        <h3>Prove it</h3>
+        <pre data-lang="bash"><code>python tools/lab05.py check play</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Part 2 · plays reach the scoreboard and the play-by-play
+  waiting: a drill play to reach scoreboard, plays (up to 45 s) ..
+  PASS  A scoring play published to the topic reaches the scoreboard consumer  (seen)
+  PASS  A scoring play published to the topic reaches the plays consumer  (seen)
+  PASS  GET /api/plays/g001 answers 200 (the panel's probe)  (HTTP 200)
+  PASS  At least one game was played through the pipeline to a final score  (g007)
+
+All checks pass.</code></pre></div>
+        <p>The check publishes a real play for a game called <code>drill-lab05</code> and looks for it in each consumer's log group or table. The scoreboard consumer logs it as <code>no-game</code> and writes nothing (the conditional write needs the game to exist), and the stored drill play is deleted again, so the site never shows it.</p>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p>The site showed g007 live and then final, the play-by-play card lists its last plays, and <code>check play</code> passes. Leave the final whistle waiting; Part 6 deals with it.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-3">Part 3 · Break: the silent topic</h2>
+    <p class="lab-part">Nothing to inject: this one has been broken since your deploy. Every scoring play of g007 should have produced a fan notification. Did it?</p>
+    <ol class="steps">
+      <li class="step" id="p3-s1">
+        <h3>The symptom</h3>
+        <pre data-lang="bash"><code>python tools/lab05.py check notifications</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Part 3 · scoring plays reach the notifications consumer
+  waiting: a drill play to reach notifications (up to 45 s) ...........
+  FAIL  A scoring play published to the topic reaches the notifications consumer
+        not seen within 45 s
+        hint: Publishing succeeded. Did the queue ever receive it? …
+
+1 check(s) failing.</code></pre></div>
+        <p>Publishing to the topic succeeded, the other two consumers got the play, and the notifications consumer's log group has nothing from it. No error anywhere you would normally look: the publisher only learns that SNS accepted the message, not whether SNS could deliver it. (If this check passes straight away, your stack is running on the worked answers: <code>python tools/courtside.py solutions</code> shows it, and <code>python tools/courtside.py solutions 05 off</code> followed by a deploy puts your own file back.)</p>
+      </li>
+      <li class="step" id="p3-s2">
+        <h3>Where AWS shows the cause</h3>
+        <p>Start at the topic: SNS counts the deliveries it gave up on. Then the queue: did anything arrive? Then the queue's policy. One minute per data point; give the metrics a minute or two.</p>
+        <pre data-lang="bash"><code>eval "$(python tools/lab05.py env)"
+aws cloudwatch get-metric-statistics --namespace AWS/SNS --metric-name NumberOfNotificationsFailed \
+  --dimensions Name=TopicName,Value=courtside-plays --statistics Sum --period 300 \
+  --start-time "$(date -u -v-60M +%Y-%m-%dT%H:%M:%SZ)" --end-time "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  --query 'sort_by(Datapoints,&amp;Timestamp)[].[Timestamp,Sum]' --output text --profile sandbox
+aws cloudwatch describe-alarms --alarm-names courtside-lab05-delivery-failed \
+  --query 'MetricAlarms[0].[StateValue,StateReason]' --output text --profile sandbox
+aws sqs get-queue-attributes --queue-url "$NOTIFICATIONS_QUEUE_URL" --attribute-names Policy \
+  --query 'Attributes.Policy' --output text --profile sandbox | python -m json.tool</code></pre>
+        <p>You should see failed notifications during the g007 game (one per scoring play: 125 for g007, plus one for each drill play the checks sent; SNS reports topic metrics every minute, so give it two) and the alarm in <code>ALARM</code>, or back in <code>OK</code> if the failures are more than a few minutes old. In the console, SNS has no page for topic metrics: open CloudWatch, Metrics, All metrics, SNS, Topic Metrics, and tick <code>courtside-plays</code> / <code>NumberOfNotificationsFailed</code> (statistic Sum, period 1 minute), or open the alarm under CloudWatch, Alarms, <code>courtside-lab05-delivery-failed</code>, whose graph shows the same metric; SQS, <code>courtside-lab05-notifications</code>, the Access policy tab shows the policy.</p>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>SNS delivers to SQS by calling <code>sqs:SendMessage</code> as the service principal <code>sns.amazonaws.com</code>. Who decides whether that call is allowed? The queue has no IAM role to give SNS; only one kind of policy can let another service in. Compare the notifications queue's policy with the statement the stack adds to the other two queues.</p></div></details>
+        <details class="reveal"><summary>Answer</summary><div class="reveal-body"><p>The notifications queue's resource policy lets only the account's own principals in. It has no statement allowing <code>sns.amazonaws.com</code> to call <code>sqs:SendMessage</code>, so every delivery is refused. A permission refusal is a client-side error, which SNS does not retry: it counts the message in <code>NumberOfNotificationsFailed</code> and discards it (a dead-letter queue on the subscription would have kept it). The publisher never hears about it.</p></div></details>
+      </li>
+      <li class="step" id="p3-s3">
+        <h3>Write the statement yourself</h3>
+        <p>Add a second statement to <code>infra/policies/lab05/notifications-queue.policy.json</code> (the file is a JSON array of statements). It must allow the SNS service to send to this queue only, and only when the message comes from the play-by-play topic, so no other topic in any account can use it. The file understands three placeholders: <code>__QUEUE_ARN__</code>, <code>__TOPIC_ARN__</code> and <code>__ACCOUNT__</code>.</p>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>Four parts: <code>Principal</code> is <code>{"Service": "sns.amazonaws.com"}</code>; the action is the one SNS calls; the resource is the queue; and a <code>Condition</code> with <code>ArnEquals</code> on the global condition key <code>aws:SourceArn</code>.</p></div></details>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="json"><code>{
+  "Sid": "AllowPlayByPlayTopic",
+  "Effect": "Allow",
+  "Principal": { "Service": "sns.amazonaws.com" },
+  "Action": "sqs:SendMessage",
+  "Resource": "__QUEUE_ARN__",
+  "Condition": { "ArnEquals": { "aws:SourceArn": "__TOPIC_ARN__" } }
+}</code></pre><p>The whole file is in <code>infra/policies/lab05-solutions/notifications-queue.policy.json</code>. If you use it, copy the statement into your own file rather than deploying with <code>-c solutions=true</code>: Part 4 deploys this stack twice more from your own file, and a deploy without your statement would silence the queue again. Without the condition, the policy would let <em>any</em> SNS topic, including one in someone else's account, write into your queue: the confused-deputy problem.</p></div></details>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-PlayByPlay --profile sandbox)
+python tools/lab05.py check notifications
+aws logs tail /aws/lambda/courtside-lab05-notifications --since 5m --format short --profile sandbox | tail -3</code></pre>
+        <p>About a minute: only the queue policy changes. A queue policy takes effect within seconds, but not always instantly; if the check fails once, run it again after half a minute.</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>  PASS  A scoring play published to the topic reaches the notifications consumer  (seen)
+
+All checks pass.
+&lt;time&gt; {"message_id": "&lt;id&gt;", "receive_count": 1, "game_id": "drill-lab05", "seq": &lt;n&gt;, "event_id": "drill-lab05-&lt;n&gt;", "notify": "Falcons: Arlo Pennington scores two. 0-2 (away-home).", "result": "sent"}</code></pre></div>
+        <div class="callout trap"><span class="label">Exam trap</span><p>"Messages published to an SNS topic never arrive in one subscribed SQS queue" points at the queue's access policy, not at the publisher's IAM permissions (the publish succeeded) and not at the consumer. For an encrypted queue the same symptom also comes from a customer managed KMS key whose key policy does not let SNS use it.</p></div>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p><code>check notifications</code> passes. The plays of g007 that were discarded are gone for good; that is what "no retry on a client-side error" costs.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-4">Part 4 · Break: the poison play</h2>
+    <p class="lab-part">A scorer's tablet glitches and sends one malformed play: a shot whose <code>points</code> is the word <code>"three"</code>, with no <code>made</code> and no player. The plays consumer you deploy now is the careless version: it trusts every play.</p>
+    <ol class="steps">
+      <li class="step" id="p4-s1">
+        <h3>Break it</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-PlayByPlay --profile sandbox -c fault=careless-plays)
+python tools/lab05.py play --game g008 --pace fast --poison</code></pre>
+        <p>The deploy takes about a minute (one environment variable on the plays function, <code>PLAYS_MODE=careless</code>). The game then takes about 20 seconds to send. It ends normally:</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>g008: Comets at Tide  &lt;n&gt; plays, pace fast, with one poison play
+…
+Final: Comets &lt;n&gt;, Tide &lt;n&gt; · matches the play-by-play</code></pre></div>
+        <p><strong>Symptom:</strong> the scoreboard is right, and the play-by-play looks complete at a glance. One play is missing from the plays table, and something keeps failing in the background.</p>
+      </li>
+      <li class="step" id="p4-s2">
+        <h3>Watch the receive count climb</h3>
+        <pre data-lang="bash"><code>aws logs tail /aws/lambda/courtside-lab05-plays --since 10m --format short \
+  --filter-pattern '{ $.result = "failed" }' --follow --profile sandbox</code></pre>
+        <p>A new line every 30 seconds or so: the same <code>seq</code>, <code>receive_count</code> 1, 2, 3, 4, 5, and a <code>KeyError: 'made'</code>. Each failure goes back to the queue, stays invisible for the visibility timeout (30 s), and is received again. After the fifth failed receive (the redrive policy's <code>maxReceiveCount</code>), SQS moves the message to <code>courtside-lab05-dlq</code> instead of handing it out a sixth time. About 2 to 3 minutes in all. Press Ctrl-C after the fifth line.</p>
+        <div class="callout why"><span class="label">Why the other plays were not held up</span><p>The consumer reported only the poison record in <code>batchItemFailures</code>, so the nine plays that came with it were deleted as done. In a standard queue, a failing message does not block the messages behind it; in a FIFO queue it would block its message group until it was deleted or moved to the dead-letter queue.</p></div>
+      </li>
+      <li class="step" id="p4-s3">
+        <h3>Find it in the dead-letter queue</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab05.py env)"
+aws sqs get-queue-attributes --queue-url "$DLQ_URL" --attribute-names ApproximateNumberOfMessages \
+  --query 'Attributes.ApproximateNumberOfMessages' --output text --profile sandbox
+aws sqs receive-message --queue-url "$DLQ_URL" --attribute-names All --message-attribute-names All \
+  --visibility-timeout 0 --output json --profile sandbox \
+  --query 'Messages[0].{source:Attributes.DeadLetterQueueSourceArn,receives:Attributes.ApproximateReceiveCount,body:Body}'</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>1
+{
+    "source": "arn:aws:sqs:us-west-2:&lt;sandbox-id&gt;:courtside-lab05-plays",
+    "receives": "&lt;n&gt;",
+    "body": "{\"game_id\":\"g008\",\"seq\":&lt;n&gt;,…,\"team\":\"comets\",\"player\":null,\"player_id\":null,\"type\":\"shot\",…,\"points\":\"three\",…}"
+}</code></pre></div>
+        <p>The dead-letter queue is one queue shared by all three consumers; the message remembers which queue it came from. <code>--visibility-timeout 0</code> lets you look without hiding it. Then the alarm:</p>
+        <pre data-lang="bash"><code>aws cloudwatch describe-alarms --alarm-names courtside-lab05-dlq-not-empty \
+  --query 'MetricAlarms[0].[StateValue,StateReason]' --output text --profile sandbox</code></pre>
+        <p>The alarm watches the dead-letter queue's <code>ApproximateNumberOfMessagesVisible</code>, one-minute maximum, threshold 1. SQS sends metrics once a minute while a queue is active, but a queue that had no messages and no calls for six hours counts as inactive, and its metrics can take up to about 15 minutes to start again. The dead-letter queue is exactly such a queue, so this alarm may fire only several minutes from now. Do not wait for it: carry on, and look again before you leave Part 4. In the console: CloudWatch, Alarms.</p>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>Read the body: what would a function that formats "X hits a three" do with this play? Then read the function's error in the log line you watched.</p></div></details>
+        <details class="reveal"><summary>Answer</summary><div class="reveal-body"><p>The careless consumer builds the play's text straight from the fields and fails with <code>KeyError: 'made'</code> every time, so retrying can never help. The redrive policy did its job: after five receives the play was parked in the dead-letter queue, so it stopped burning invocations and the rest of the game flowed. The fix belongs in the consumer: refuse what it cannot describe, keep it visible, and move on.</p></div></details>
+      </li>
+      <li class="step" id="p4-s4">
+        <h3>Ship the fix, then redrive</h3>
+        <p>The normal plays consumer (<code>PLAYS_MODE=careful</code>) checks each play first and stores one it cannot read as <code>flagged</code>, with its raw JSON, so the league can see it. Deploy it:</p>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-PlayByPlay --profile sandbox)</code></pre>
+        <p>Now move the message back to the queue it came from. Write the one SQS command that starts a <em>message move task</em> on the dead-letter queue (its ARN is <code>$DLQ_ARN</code>). With no destination, SQS sends each message back to its own source queue.</p>
+        <pre data-lang="bash"><code>YOUR SQS COMMAND HERE
+aws sqs list-message-move-tasks --source-arn "$DLQ_ARN" \
+  --query 'Results[0].[Status,ApproximateNumberOfMessagesMoved]' --output text --profile sandbox</code></pre>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="bash"><code>aws sqs start-message-move-task --source-arn "$DLQ_ARN" --profile sandbox</code></pre><p>The console's "Start DLQ redrive" button on the dead-letter queue does the same thing. Redrive only after the fix: redriving into the careless consumer would just send the play round the same five failures again.</p></div></details>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>{
+    "TaskHandle": "&lt;handle&gt;"
+}
+COMPLETED	1</code></pre></div>
+        <p>Run the second command again if it still says <code>RUNNING</code>. Then find the play the consumer flagged, and prove the queue is clean:</p>
+        <pre data-lang="bash"><code>aws dynamodb query --table-name courtside-plays --key-condition-expression 'game_id = :g' \
+  --filter-expression '#t = :f' --expression-attribute-names '{"#t": "type"}' \
+  --expression-attribute-values '{":g": {"S": "g008"}, ":f": {"S": "flagged"}}' \
+  --query 'Items[].[seq.N,text.S]' --output text --profile sandbox
+python tools/lab05.py check dlq</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>&lt;seq&gt;	Unreadable play held for review
+Part 4 · nothing is stuck in the dead-letter queue
+  PASS  The dead-letter queue is empty  (0 message(s))
+  PASS  The plays consumer runs in careful mode  (careful)
+        alarm courtside-lab05-dlq-not-empty: &lt;ALARM or OK&gt; (alarms follow the metrics by a few minutes)
+        alarm courtside-lab05-delivery-failed: OK (alarms follow the metrics by a few minutes)
+
+All checks pass.</code></pre></div>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p>The dead-letter queue is empty, the plays consumer is careful again, and the poison play is stored as flagged. If you saw the DLQ alarm go to <code>ALARM</code>, it returns to <code>OK</code> a few minutes after the queue empties.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-5">Part 5 · Break: the play counted twice</h2>
+    <p class="lab-part">A queue's visibility timeout is a promise: "after you receive this, nobody else will get it for N seconds". If processing takes longer than N, SQS keeps its promise and then hands the same message to someone else.</p>
+    <ol class="steps">
+      <li class="step" id="p5-s1">
+        <h3>A baseline, then break it</h3>
+        <pre data-lang="bash"><code>python tools/lab05.py deliveries --game g008 --minutes 60
+python tools/lab05.py break visibility
+python tools/lab05.py play --game g009</code></pre>
+        <p>The first line counts, from the scoreboard consumer's logs, what happened to each delivery of g008 in the last hour (Part 4 took a while): expect deliveries close to the number of plays, and <code>delivered more than once 0</code>. The break is a change through the API (no deploy). The game is played at live pace on purpose, about two and a half minutes: duplicates need one of the two consumer slots to be free while the other is still working on a batch whose visibility timeout has run out, and a steady trickle of plays makes that happen far more often than one big burst. While it runs, predict what the scoreboard will show.</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Scoreboard consumer, g008, last 60 min
+  deliveries &lt;n&gt; for &lt;n&gt; distinct plays
+  applied &lt;n&gt;   stale (skipped by the condition) &lt;n&gt;   failed 0
+  delivered more than once 0, of which skipped as stale 0
+Broken: a teammate shipped a slower scoreboard consumer and, chasing faster retries, tuned its queue. …
+g009: …
+Final: … · matches the play-by-play</code></pre></div>
+      </li>
+      <li class="step" id="p5-s2">
+        <h3>The symptom: duplicates, and a correct score anyway</h3>
+        <p>Count the deliveries the scoreboard consumer received more than once in the last 15 minutes. The filter pattern reads the JSON log lines the consumer writes:</p>
+        <pre data-lang="bash"><code>aws logs filter-log-events --log-group-name /aws/lambda/courtside-lab05-scoreboard \
+  --start-time "$(( ($(date +%s) - 900) * 1000 ))" \
+  --filter-pattern '{ $.receive_count &gt; 1 }' --query 'length(events)' --output text --profile sandbox
+python tools/lab05.py deliveries --game g009</code></pre>
+        <p>Now a share of the plays was delivered two or more times (how many varies from run to run; this page has not been run, so it cannot promise a number), and almost every redelivery was skipped as <code>stale</code>. If the play tool instead said the scoreboard has not reached the final play, the <code>game_end</code> play itself was received five times and parked in the dead-letter queue: finish this part, then redrive as described at the end of step 4, and g009 goes final. The final score still matched the play-by-play. If the consumer added each shot's points to the score instead of writing "the score after this play, if this play is newer", every duplicate would have counted twice.</p>
+        <div class="callout trap"><span class="label">Watch the dead-letter queue too</span><p>A message that keeps reappearing before its consumer finishes is received again and again, and its receive count climbs exactly as the poison play's did. With an even shorter visibility timeout, perfectly good plays would pass <code>maxReceiveCount</code> and land in the dead-letter queue. That is a classic exam scenario: "messages go to the DLQ although the consumer succeeds".</p></div>
+      </li>
+      <li class="step" id="p5-s3">
+        <h3>Where AWS shows the cause</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab05.py env)"
+aws sqs get-queue-attributes --queue-url "$SCOREBOARD_QUEUE_URL" --attribute-names VisibilityTimeout \
+  --query 'Attributes.VisibilityTimeout' --output text --profile sandbox
+aws lambda get-function-configuration --function-name courtside-lab05-scoreboard \
+  --query '[Timeout,Environment.Variables.WORK_MS]' --output text --profile sandbox
+aws logs tail /aws/lambda/courtside-lab05-scoreboard --since 10m --format short \
+  --filter-pattern '"REPORT"' --profile sandbox | tail -3</code></pre>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>Compare three numbers: how long each invocation now takes (<code>Duration</code> in the <code>REPORT</code> lines), how long the queue hides a received message, and the function's timeout.</p></div></details>
+        <details class="reveal"><summary>Answer</summary><div class="reveal-body"><p>Each batch now takes about 3 seconds (a new slow step, <code>WORK_MS=3000</code>), and someone lowered the scoreboard queue's visibility timeout to 2 seconds. Two seconds after Lambda received a batch, its messages became visible again, and whenever the other consumer slot was free it received them a second time while the first invocation was still working. (With <code>maxConcurrency</code> reached, Lambda stops reading from the queue, so a duplicate needs a free slot: that is why the break uses a live-paced game.) Lambda only checks the visibility timeout against the function's timeout when the mapping is created or updated, so a change to the queue alone slipped through.</p></div></details>
+      </li>
+      <li class="step" id="p5-s4">
+        <h3>Fix it yourself</h3>
+        <p>Write the SQS command that sets the scoreboard queue's visibility timeout back to six times the function's timeout. The queue URL is in <code>$SCOREBOARD_QUEUE_URL</code>.</p>
+        <pre data-lang="bash"><code>YOUR SQS COMMAND HERE
+python tools/lab05.py restore visibility
+python tools/lab05.py check visibility</code></pre>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="bash"><code>aws sqs set-queue-attributes --queue-url "$SCOREBOARD_QUEUE_URL" \
+  --attributes VisibilityTimeout=30 --profile sandbox</code></pre><p>Thirty seconds is 6 × 5 s. <code>restore visibility</code> then removes the slow step (<code>WORK_MS</code> back to 0); it looks first and changes only what still differs, so it is harmless after your command.</p></div></details>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Restored: courtside-lab05-scoreboard and its consumer are back to the stack's settings.
+
+Part 5 · visibility timeouts fit the consumers
+  PASS  courtside-lab05-scoreboard: visibility timeout is at least 6 x the function timeout (30 s)  (30 s)
+  PASS  courtside-lab05-plays: visibility timeout is at least 6 x the function timeout (30 s)  (30 s)
+  PASS  courtside-lab05-notifications: visibility timeout is at least 6 x the function timeout (30 s)  (30 s)
+  PASS  The scoreboard consumer has no artificial slow step  (WORK_MS=0)
+
+All checks pass.</code></pre></div>
+        <p>Then run <code>python tools/lab05.py check dlq</code>. If it finds messages, the duplicates pushed some plays past five receives: redrive them with the command you wrote in Part 4. The scoreboard consumer will skip them as stale, which is exactly right.</p>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p><code>check visibility</code> and <code>check dlq</code> pass. You can say why the score stayed right: idempotency by a conditional write on a sequence number.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-6">Part 6 · The final whistle</h2>
+    <p class="lab-part">When the scoreboard consumer applies a game's <code>game_end</code> play, it puts a <code>Game final</code> event on the account's default EventBridge bus. A rule matches it and starts <code>courtside-final-whistle</code>, a Standard Step Functions workflow: read the final score, ask the league office, wait for the answer, and record it. Every game you played has one waiting.</p>
+    <ol class="steps">
+      <li class="step" id="p6-s1">
+        <h3>See what is waiting</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab05.py env)"
+aws events describe-rule --name courtside-final-whistle --query 'EventPattern' --output text --profile sandbox
+aws stepfunctions list-executions --state-machine-arn "$STATE_MACHINE_ARN" --status-filter RUNNING \
+  --query 'executions[].[name,startDate]' --output text --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>&lt;the pattern as JSON: "source" is ["courtside.scoreboard"], "detail-type" is ["Game final"]&gt;
+&lt;execution-id&gt;	&lt;time&gt;
+&lt;execution-id&gt;	&lt;time&gt;
+&lt;execution-id&gt;	&lt;time&gt;</code></pre></div>
+        <p>One per game you played (g007, g008, g009), perhaps one more if a <code>game_end</code> was delivered twice in Part 5. In the console: Step Functions, <code>courtside-final-whistle</code>, open a running execution: the graph shows "Ask the league office" in progress. The token is not in that state's input (the event and the score) and its output stays empty until someone answers: Step Functions adds the token when it builds the task's parameters. Switch the execution's event history to its Advanced view and expand the <code>TaskScheduled</code> event that follows "Ask the league office": its parameters hold <code>Entries[0].Detail.task_token</code>, a long string starting <code>AQCAAAAAKgAA</code>.</p>
+        <div class="callout why"><span class="label">Why a task token</span><p>The <code>.waitForTaskToken</code> pattern pauses the workflow on a step until someone outside calls <code>SendTaskSuccess</code> or <code>SendTaskFailure</code> with that step's token: a human approval, a call-back from another system. A Standard workflow can wait like this for up to a year and is billed per state transition, not per second of waiting, so a paused workflow costs nothing. An Express workflow cannot wait for a token and lasts at most five minutes. This step also has a one-day timeout; if nobody answers, it records "did not answer" instead of waiting forever.</p></div>
+      </li>
+      <li class="step" id="p6-s2">
+        <h3>Answer as the league office</h3>
+        <pre data-lang="bash"><code>python tools/lab05.py approve --game g007
+python tools/lab05.py approve --game g008 --reject
+python tools/lab05.py approve
+curl -s "$API_URL/api/plays/g007?limit=1" | python -m json.tool</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>  approved  g007  &lt;execution-id&gt;
+  sent for review  g008  &lt;execution-id&gt;
+  approved  g009  &lt;execution-id&gt;
+{
+    "game_id": "g007",
+    "count": 1,
+    "plays": [ … ],
+    "official": {
+        "type": "official",
+        "text": "Final confirmed by the league office",
+        "by": "league office",
+        "decided_at": "&lt;time&gt;"
+    }
+}</code></pre></div>
+        <p>The tool reads each waiting execution's history, takes the token from the "Ask the league office" step, and calls <code>SendTaskSuccess</code> with <code>{"approved": true|false, "by": "league office"}</code>; the workflow's Choice state reads <code>approved</code>. The site's play-by-play card now ends with the league's verdict for the game it shows.</p>
+        <div class="callout trap"><span class="label">If you paused the lab</span><p>"Ask the league office" times out after one day. A game played more than a day ago is no longer waiting: its workflow took the timeout branch and finished, and its play-by-play ends with "did not answer". <code>approve --game</code> for it prints <code>Nothing is waiting for</code> that game. Approve and reject the games that <code>list-executions</code> still shows as running, and read the <code>curl</code> for one of those instead.</p></div>
+      </li>
+      <li class="step" id="p6-s3">
+        <h3>Write an event pattern</h3>
+        <p>The league office wants a second rule: start a "celebration" workflow only for games the Falcons won. A sample <code>Game final</code> event is in <code>infra/policies/lab05/game-final.event.json</code>. Write the pattern in place of <code>YOUR PATTERN</code> and let EventBridge tell you whether it matches, without creating anything:</p>
+        <pre data-lang="bash"><code>aws events test-event-pattern --event-pattern 'YOUR PATTERN' \
+  --event file://infra/policies/lab05/game-final.event.json --profile sandbox</code></pre>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="bash"><code>aws events test-event-pattern \
+  --event-pattern '{"source": ["courtside.scoreboard"], "detail-type": ["Game final"], "detail": {"winner": ["falcons"]}}' \
+  --event file://infra/policies/lab05/game-final.event.json --profile sandbox</code></pre><p><code>{"Result": true}</code>. Change <code>falcons</code> to <code>tide</code> and it says <code>false</code>. Every field in a pattern must match (AND), and a list of values is an OR. The same pattern in the rule would leave the existing one untouched: rules on a bus are independent, which is how EventBridge fans out by content.</p></div></details>
+        <pre data-lang="bash"><code>python tools/lab05.py check whistle</code></pre>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p><code>check whistle</code> passes: the rule is enabled and at least one workflow was answered by the league office (one that timed out does not count). It also lists any workflow still waiting for the league office as a note, not a failure: every game played later (Lab 11 replays some) leaves one waiting until someone runs <code>approve</code>.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x1">Stretch X1 · FIFO: order and exactly-once, at a price</h2>
+    <p class="lab-part">Optional, about 15 minutes, a queue you create and delete by hand. Courtside does not need ordering, because every play carries the whole score and the conditional write discards anything older. A consumer that <em>added</em> points would need ordering and deduplication, and that is what FIFO gives you.</p>
+    <ol class="steps">
+      <li class="step" id="x1-s1">
+        <h3>Order per game, duplicates dropped</h3>
+        <pre data-lang="bash"><code>FIFO_URL=$(aws sqs create-queue --queue-name courtside-lab05-x1.fifo \
+  --attributes FifoQueue=true,ContentBasedDeduplication=false --query QueueUrl --output text --profile sandbox)
+for i in 1 2 3; do aws sqs send-message --queue-url "$FIFO_URL" --message-body "g007 play $i" \
+  --message-group-id g007 --message-deduplication-id "g007-000$i" --query MessageId --output text --profile sandbox; done
+aws sqs send-message --queue-url "$FIFO_URL" --message-body "g007 play 1 again" \
+  --message-group-id g007 --message-deduplication-id g007-0001 --query MessageId --output text --profile sandbox
+aws sqs receive-message --queue-url "$FIFO_URL" --max-number-of-messages 10 \
+  --query 'Messages[].Body' --output text --profile sandbox
+aws sqs delete-queue --queue-url "$FIFO_URL" --profile sandbox</code></pre>
+        <p>The fourth send is accepted (SQS answers with success), but the queue holds three messages, not four: the deduplication id was seen within the five-minute deduplication window. The receive returns the three in the order sent, because they share a message group (the game).</p>
+        <div class="callout why"><span class="label">What FIFO costs</span><p>Throughput: a FIFO queue handles 300 API calls per second per action (3,000 messages with batches of ten), more with high-throughput mode; a standard queue is practically unlimited. Ordering is only within a message group, and one failing message blocks its group. To fan out in order you put an SNS FIFO topic in front of FIFO queues. The exam's rule: choose FIFO when order or no-duplicates is a requirement you cannot meet in the consumer; otherwise make the consumer idempotent, as Courtside's is.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x2">Stretch X2 · Sign-in for the scorer</h2>
+    <p class="lab-part">Optional, a design exercise with no deploy. Today the scorer publishes straight to the topic with your administrator credentials. A real scorer's table would be a web page, and it would call an API.</p>
+    <ol class="steps">
+      <li class="step" id="x2-s1">
+        <h3>Design the authorized write path</h3>
+        <p>Sketch it before you open the answer: which AWS pieces sit between a signed-in scorer and the topic, where the token is checked, and why the scoreboard's reads stay public.</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <ul>
+            <li>A Cognito <strong>user pool</strong> holds the scorers (one group per league role). The scorer's page signs in and gets an ID token and an access token (JWTs).</li>
+            <li>A <code>POST /api/plays</code> route on the shared HTTP API with a <strong>JWT authorizer</strong> whose issuer is the user pool and whose audience is the page's app client. API Gateway validates the token's signature and expiry before any code runs; a bad token is a 401 that costs no Lambda invocation.</li>
+            <li>Behind it, either a small function that publishes, or an API Gateway service integration that calls SNS <code>Publish</code> directly with a role that may publish to this one topic.</li>
+            <li>Reads stay public and throttled (contract rule: anything that writes needs authorization).</li>
+            <li>Not an <strong>identity pool</strong>: that hands out AWS credentials, which you need only if the browser itself calls AWS services. Here the API does the AWS call.</li>
+          </ul>
+        </div></details>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-7">Part 7 · Wrap up</h2>
+    <ol class="steps">
+      <li class="step" id="p7-s1">
+        <h3>Prove the pipeline is healthy</h3>
+        <pre data-lang="bash"><code>python tools/lab05.py restore visibility
+python tools/lab05.py approve
+python tools/lab05.py check all</code></pre>
+        <p><code>restore visibility</code> and <code>approve</code> are harmless if you already did both. <code>check all</code> proves the subscriptions, a play reaching each of the three consumers, the plays route, an empty dead-letter queue, the careful plays consumer, the visibility timeouts, and the final whistle: what Lab 7 (finished games in the scores table) and Lab 11 (a topic that delivers) rely on.</p>
+      </li>
+      <li class="step" id="p7-s2">
+        <h3>Nothing to switch off</h3>
+        <pre data-lang="bash"><code>python tools/courtside.py status</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>…
+Nothing is billing by the hour. Only the platform is up.</code></pre></div>
+        <p>This lab deployed no session stack. If <code>status</code> lists one from an earlier lab, run <code>python tools/courtside.py off</code>. The FIFO queue from Stretch X1 was deleted in its own step; if you skipped that line, delete it now with the same <code>delete-queue</code> command.</p>
+      </li>
+      <li class="step" id="p7-s3">
+        <h3>What stays, and what it costs</h3>
+        <p><strong>Stays:</strong> <code>Courtside-PlayByPlay</code>: the topic, the three queues and the dead-letter queue, four functions, the plays table, the route <code>GET /api/plays/{game_id}</code>, the rule, the workflow and two alarms. The play-by-play card stays live and shows the last game played. <strong>Idle cost:</strong> no hourly charge; the Lambda pollers on the three queues make about 2 million SQS requests a month, about twice the 1 million free, so a few tens of cents a month; the two alarms come out of the account's free allowance (Lab 10 adds the rest of the platform's alarms). Each game you play later is a few hundred messages and requests, far inside the free tiers. Later labs will play more: <code>python tools/lab05.py catchup</code> finishes games g001 to g012 through this pipeline, so Lab 7's standings have half a season to rank.</p>
+      </li>
+      <li class="step" id="p7-s4">
+        <h3>Say it back</h3>
+        <div class="check-yourself">
+          <h3>Check yourself</h3>
+          <details class="reveal"><summary>Publishing to an SNS topic succeeds, but one subscribed SQS queue never receives anything. Where do you look, and what is the usual cause?</summary>
+            <div class="reveal-body"><p>The topic's <code>NumberOfNotificationsFailed</code> metric, then the queue's access policy. The usual cause is a queue policy with no statement allowing <code>sns.amazonaws.com</code> to <code>sqs:SendMessage</code> for that topic's ARN. SNS does not retry that client-side error; it discards the message unless the subscription has its own dead-letter queue.</p></div></details>
+          <details class="reveal"><summary>Why does the consumer return batchItemFailures instead of raising an exception?</summary>
+            <div class="reveal-body"><p>An exception fails the whole batch, so every record in it returns to the queue and is processed again. A partial batch response names only the failed records; Lambda deletes the rest.</p></div></details>
+          <details class="reveal"><summary>What relationship between a Lambda consumer's timeout and its queue's visibility timeout does AWS require, and which does it recommend?</summary>
+            <div class="reveal-body"><p>Required: visibility timeout at least the function timeout (checked when the mapping is created or updated). Recommended: six times the function timeout, plus any batching window, so a throttled batch can be retried before the messages reappear. Shorter than the processing time gives duplicates, and can push good messages into the dead-letter queue.</p></div></details>
+          <details class="reveal"><summary>A message fails every time it is processed. What stops it from being retried forever, and how do you get it back after the fix?</summary>
+            <div class="reveal-body"><p>The source queue's redrive policy: after <code>maxReceiveCount</code> receives, SQS moves it to the dead-letter queue. After fixing the consumer, a message move task (<code>start-message-move-task</code>, or "Start DLQ redrive" in the console) sends it back to its source queue.</p></div></details>
+          <details class="reveal"><summary>Why Standard and not Express for the final-whistle workflow?</summary>
+            <div class="reveal-body"><p>It waits for a person through a task token, possibly for hours. Express workflows last at most five minutes and do not support the wait-for-callback pattern; Standard workflows can wait up to a year and bill per state transition, not for time spent waiting.</p></div></details>
+        </div>
+      </li>
+    </ol>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

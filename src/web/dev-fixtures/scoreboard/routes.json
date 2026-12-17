@@ -1,0 +1,11 @@
+{
+  "$comment": "Lab 0 scoreboard. scores.json: 6 final, g007 live, the rest scheduled (made with tools/lab00.py's seed logic). Swap /api/scores to empty.json to see the empty state.",
+  "/api/scores": "scores.json",
+  "/api/scores/g001": "g001.json",
+  "/api/scores/g099": {
+    "status": 404
+  },
+  "/api/scores/g024": {
+    "status": 500
+  }
+}

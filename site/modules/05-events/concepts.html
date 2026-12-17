@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mental model: events and APIs · Module 5 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+/* Page-local styles. Everything is prefixed ev- (events). */
+figure.diagram.ev-fig { overflow-x: auto; }
+figure.diagram.ev-fig svg { min-width: 600px; }
+
+.ev-play { margin: 24px 0; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.ev-hint { margin: 0 0 12px; font-size: 14.5px; color: var(--muted); }
+.ev-step { margin: 16px 0 8px; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ev-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ev-row label { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.ev-row select { font: inherit; padding: 4px 6px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface-2); color: var(--text); }
+.ev-btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+.ev-lanes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.ev-lane { padding: 8px 10px; border: 1.5px solid var(--border-strong); border-radius: 8px; background: var(--surface-2); text-align: center; }
+.ev-lane strong { display: block; font-size: 22px; }
+.ev-lane span { font-size: 12.5px; color: var(--muted); }
+.ev-lane.ev-dlq { border-color: var(--deny); background: var(--deny-soft); }
+.ev-lane.ev-done { border-color: var(--allow); background: var(--allow-soft); }
+.ev-log { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 6px; }
+.ev-log li { display: grid; grid-template-columns: 70px 1fr; gap: 10px; margin: 0; font-size: 14px; }
+.ev-log .ev-t { font: 12.5px var(--mono); color: var(--muted); padding-top: 2px; }
+.ev-sum { margin: 14px 0 0; padding: 12px 14px; border-radius: 8px; background: var(--info-soft); border: 1px solid var(--info); font-size: 14.5px; }
+
+@media (max-width: 480px) {
+  .ev-play { padding: 14px; }
+  .ev-lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ev-log li { grid-template-columns: 1fr; gap: 0; }
+}
+</style>
+</head>
+<body data-root="../../" data-module="m05" data-page="concepts">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 5 · Mental model</p>
+    <h1>Events and APIs: queues, topics, buses and front doors</h1>
+    <p class="lede">After this page you can look at two components that need to talk and say how they should: through a queue, a topic, an event bus, a stream, a workflow or an API. You can also predict what happens to a message when the consumer fails.</p>
+    <ul class="chips"><li class="chip">About 60 min</li><li class="chip accent">Exam tasks 1.2, 2.1, 3.2</li><li class="chip">Feeds the lab</li></ul>
+  </div>
+
+  <section>
+    <p>Up to now, Courtside has been a set of separate pieces: identities, a network, compute. This module is about the glue. When the game simulator produces a play, who hears about it, how, and what happens if one listener is down?</p>
+    <p>Almost every service on this page answers one of three questions. Does the producer need an answer right now (an API)? Does exactly one worker need to do something eventually (a queue)? Do several parties need to know something happened (a topic or an event bus)? Keep those three questions in mind; the rest is detail.</p>
+  </section>
+
+  <section>
+    <h2 id="why-decouple">Why decouple</h2>
+    <p>Picture the play-by-play feed calling the scoreboard updater directly over HTTP. It works on a quiet night. Then three things go wrong, each of them a reason the exam keeps steering you toward a queue.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Problem with a direct call</th><th>What a buffer in the middle gives you</th><th>At Courtside</th></tr></thead>
+      <tbody>
+        <tr><th>Bursts</th><td><strong>Buffering.</strong> The producer writes at its own rate; the consumer reads at its own rate. Spikes become a longer queue instead of dropped requests.</td><td>A buzzer-beater produces a burst of plays, highlights and notifications in one second. The queue absorbs it.</td></tr>
+        <tr><th>Mismatched capacity</th><td><strong>Independent scaling.</strong> You size and scale each side on its own signal. The consumer fleet scales on queue depth, not on producer traffic.</td><td>The stats aggregator is slow and CPU-heavy; the simulator is light. Neither has to be sized for the other.</td></tr>
+        <tr><th>Cascading failure</th><td><strong>Failure isolation.</strong> If the consumer is down, messages wait. The producer keeps working and nothing is lost.</td><td>A bad deploy of the notifications service does not stop the game; it catches up after the rollback.</td></tr>
+      </tbody>
+    </table></div>
+
+    <figure class="diagram ev-fig">
+      <svg viewBox="0 0 720 230" role="img" aria-labelledby="fig-ev-decouple-title">
+        <title id="fig-ev-decouple-title">Tight coupling versus a queue between producer and consumer</title>
+        <defs>
+          <marker id="ev-arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ev-arr-a-deny" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead-deny" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ev-arr-a-allow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead-allow" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <text class="d-title" x="20" y="26">Tightly coupled</text>
+        <rect class="d-box" x="20" y="40" width="150" height="50" rx="8"/>
+        <text x="95" y="70" text-anchor="middle">Game simulator</text>
+        <path class="d-line-deny" d="M170 65H290" marker-end="url(#ev-arr-a-deny)"/>
+        <text class="d-deny" x="230" y="56" text-anchor="middle">sync call</text>
+        <rect class="d-box-deny" x="295" y="40" width="150" height="50" rx="8"/>
+        <text x="370" y="70" text-anchor="middle">Scoreboard (down)</text>
+        <text class="d-muted" x="470" y="60">Producer waits, retries,</text>
+        <text class="d-muted" x="470" y="78">then fails too</text>
+
+        <text class="d-title" x="20" y="136">Decoupled</text>
+        <rect class="d-box" x="20" y="150" width="150" height="50" rx="8"/>
+        <text x="95" y="180" text-anchor="middle">Game simulator</text>
+        <path class="d-line-allow" d="M170 175H250" marker-end="url(#ev-arr-a-allow)"/>
+        <rect class="d-box-accent" x="255" y="150" width="170" height="50" rx="8"/>
+        <text class="d-title" x="340" y="172" text-anchor="middle">SQS queue</text>
+        <text class="d-muted" x="340" y="190" text-anchor="middle">messages wait here</text>
+        <path class="d-line" d="M425 175H505" marker-end="url(#ev-arr-a)"/>
+        <text class="d-muted" x="465" y="166" text-anchor="middle">poll</text>
+        <rect class="d-box" x="510" y="150" width="190" height="50" rx="8"/>
+        <text x="605" y="172" text-anchor="middle">Scoreboard workers</text>
+        <text class="d-muted" x="605" y="190" text-anchor="middle">scale on queue depth</text>
+      </svg>
+      <figcaption>The queue turns "consumer is down" from an outage into a backlog. The producer never knows.</figcaption>
+    </figure>
+
+    <div class="callout why"><span class="label">Why</span><p>The exam phrase "decouple the components" almost always means "put SQS, SNS or EventBridge between them", because only an asynchronous intermediary lets each side fail and scale on its own. A load balancer spreads load but is still synchronous: if every target is down, the caller still gets an error.</p></div>
+
+    <p>Decoupling has a price. You lose the immediate answer, you gain eventual consistency, and you take on delivery semantics: a message may arrive twice, late, or out of order. The last section of this page is about living with that.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>An order service calls a payment service that sometimes takes 40 seconds and sometimes falls over. Orders must never be lost. What do you put between them, and why not just a bigger timeout?</summary>
+        <div class="reveal-body"><p>A queue. A bigger timeout still ties the order service's health to the payment service's; when payment falls over, orders fail. A queue keeps the order durable until a payment worker successfully processes it.</p></div></details>
+      <details class="reveal"><summary>Name the three benefits of a buffer between producer and consumer.</summary>
+        <div class="reveal-body"><p>Absorbing bursts, scaling each side independently, and isolating failures so one side being down does not take down the other.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="sqs">SQS: the queue</h2>
+    <p>Amazon Simple Queue Service (SQS) is a fully managed queue. Producers send messages; consumers <em>poll</em> for them, process them and delete them. That polling model is the most important thing about SQS: the queue never pushes. Each message is meant to be handled by one consumer, once it is done it is gone.</p>
+
+    <h3>The life of a message</h3>
+    <p>When a consumer receives a message, SQS does not delete it. It hides it for the <strong>visibility timeout</strong> (default 30 seconds, up to 12 hours). If the consumer finishes and calls <code>DeleteMessage</code>, the message is gone. If the consumer crashes or is too slow, the timeout expires and the message becomes visible again for another consumer.</p>
+
+    <figure class="diagram ev-fig">
+      <svg viewBox="0 0 720 250" role="img" aria-labelledby="fig-ev-vis-title">
+        <title id="fig-ev-vis-title">SQS message lifecycle: visible, in flight, deleted, or returned and eventually moved to a dead-letter queue</title>
+        <defs>
+          <marker id="ev-arr-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ev-arr-b-allow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead-allow" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ev-arr-b-deny" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead-deny" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-box-accent" x="30" y="90" width="150" height="56" rx="8"/>
+        <text class="d-title" x="105" y="114" text-anchor="middle">Visible</text>
+        <text class="d-muted" x="105" y="133" text-anchor="middle">waiting in queue</text>
+        <path class="d-line" d="M180 110H290" marker-end="url(#ev-arr-b)"/>
+        <text class="d-muted" x="235" y="100" text-anchor="middle">ReceiveMessage</text>
+        <text class="d-muted" x="235" y="128" text-anchor="middle">receive count +1</text>
+        <rect class="d-box-info" x="295" y="90" width="150" height="56" rx="8"/>
+        <text class="d-title" x="370" y="114" text-anchor="middle">In flight</text>
+        <text class="d-muted" x="370" y="133" text-anchor="middle">hidden, timer runs</text>
+        <path class="d-line-allow" d="M445 110H555" marker-end="url(#ev-arr-b-allow)"/>
+        <text class="d-allow" x="500" y="100" text-anchor="middle">DeleteMessage</text>
+        <rect class="d-box-allow" x="560" y="90" width="130" height="56" rx="8"/>
+        <text class="d-title" x="625" y="123" text-anchor="middle">Done</text>
+        <path class="d-line-deny" d="M370 146V190H105V150" marker-end="url(#ev-arr-b-deny)"/>
+        <text class="d-deny" x="237" y="182" text-anchor="middle">timeout expires, no delete: visible again</text>
+        <path class="d-line-deny" d="M105 90V40H535" marker-end="url(#ev-arr-b-deny)"/>
+        <text class="d-deny" x="320" y="32" text-anchor="middle">receive count &gt; maxReceiveCount</text>
+        <rect class="d-box-deny" x="540" y="16" width="170" height="50" rx="8"/>
+        <text class="d-title" x="625" y="46" text-anchor="middle">Dead-letter queue</text>
+        <text class="d-muted" x="370" y="232" text-anchor="middle">Nothing is lost by a crash; the message simply comes back.</text>
+      </svg>
+      <figcaption>A crash is not a failure for SQS, only a timer running out. Repeated returns are what send a message to the dead-letter queue.</figcaption>
+    </figure>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Set the visibility timeout longer than the time it takes to process one message (a common rule of thumb for Lambda consumers is six times the function timeout), because a timeout shorter than processing makes a second consumer pick up a message that is still being worked on.</p></div>
+
+    <h3>The settings that carry exam weight</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Setting</th><th>What it does</th><th>Why it exists</th></tr></thead>
+      <tbody>
+        <tr><th>Visibility timeout</th><td>Hides a received message; default 30 s, up to 12 hours. A consumer can extend it for one message with <code>ChangeMessageVisibility</code>.</td><td>Gives a consumer exclusive time to work while keeping the message safe if it dies.</td></tr>
+        <tr><th>Long polling</th><td><code>WaitTimeSeconds</code> up to 20 s: the receive call waits for a message instead of returning empty at once.</td><td>Fewer empty responses means fewer API calls, which means lower cost and less CPU. Short polling also samples only some servers, so it can return empty while messages exist.</td></tr>
+        <tr><th>Dead-letter queue (DLQ)</th><td>A redrive policy names a second queue and a <code>maxReceiveCount</code>. After that many receives without a delete, the message moves to the DLQ.</td><td>A poison message (one that always crashes the consumer) would otherwise loop forever and burn capacity. The DLQ parks it for a human. A redrive can later move messages back.</td></tr>
+        <tr><th>Delay</th><td>Delay queue (whole queue) or message timer (one message, standard queues only): new messages stay invisible for up to 15 minutes.</td><td>Lets you postpone work, for example "send the recap email five minutes after the final buzzer".</td></tr>
+        <tr><th>Retention</th><td>Default 4 days, configurable from 1 minute to 14 days.</td><td>A queue is a buffer, not a database. After retention, unprocessed messages are deleted.</td></tr>
+        <tr><th>Message size</th><td>The exam-era limit is 256 KB. For larger payloads, store the object in S3 and send a pointer (the extended client library does this).</td><td>Queues move small instructions, not files.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout new"><span class="label">Newer feature</span><p>In 2025 SQS raised its maximum message size from 256 KB to 1 MiB. The exam was written against 256 KB, so if a question says "messages up to 2 MB", the expected answer is still the S3 pointer pattern.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>Visibility timeout and delay both hide messages, but at different moments. Delay hides a message <em>before</em> anyone has received it; visibility timeout hides it <em>after</em> a consumer received it. "Messages are processed twice" points at visibility timeout; "wait before processing new messages" points at delay.</p></div>
+
+    <h3>Standard vs FIFO</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Standard queue</th><th>FIFO queue</th></tr></thead>
+      <tbody>
+        <tr><th>Ordering</th><td>Best effort. Messages can arrive out of order.</td><td>Strict order within a <em>message group ID</em>. Different groups are processed in parallel.</td></tr>
+        <tr><th>Delivery</th><td>At least once: occasionally a duplicate.</td><td>Exactly-once processing: duplicates within a 5-minute deduplication window are dropped, by deduplication ID or content hash.</td></tr>
+        <tr><th>Throughput</th><td>Nearly unlimited.</td><td>Limited per API action: 300 per second without batching, 3,000 messages per second with batches of 10. High-throughput mode raises this a lot.</td></tr>
+        <tr><th>Name</th><td>Anything.</td><td>Must end in <code>.fifo</code>.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Message groups are the idea to understand. If every play of a game uses the game ID as its group, plays of one game stay in order while different games are processed in parallel. Put everything in one group and you get global order with the throughput of a single consumer.</p>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>You cannot convert a standard queue to FIFO. The migration answer is "create a new FIFO queue and point producers at it". Also, FIFO's throughput ceiling is a real constraint: "tens of thousands of messages per second, order does not matter" means standard.</p></div>
+
+    <h3>Scaling consumers on queue depth</h3>
+    <p>The natural scaling signal for a worker fleet is how much work is waiting. For EC2 Auto Scaling, the usual pattern is target tracking on a custom metric, <em>backlog per instance</em> = <code>ApproximateNumberOfMessagesVisible</code> divided by the number of running instances. That beats raw queue depth because 1,000 messages is a crisis for two workers and nothing for two hundred. Lambda with an SQS event source does this for you: the Lambda service polls the queue and adds concurrent batches as the backlog grows.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Consumers occasionally process the same message twice, and processing takes about 90 seconds. What is the likely cause?</summary>
+        <div class="reveal-body"><p>The visibility timeout is shorter than the processing time (the default is 30 seconds), so the message reappears and a second consumer takes it. Raise the timeout above the processing time, and make processing idempotent anyway because standard queues can duplicate.</p></div></details>
+      <details class="reveal"><summary>A malformed message keeps crashing workers and is retried hundreds of times. What setting fixes this, and what does it need?</summary>
+        <div class="reveal-body"><p>A redrive policy to a dead-letter queue with a <code>maxReceiveCount</code>. The DLQ must be the same type as the source (FIFO for FIFO), and its retention should be long enough for someone to look.</p></div></details>
+      <details class="reveal"><summary>Your SQS bill is mostly empty <code>ReceiveMessage</code> calls. What do you change?</summary>
+        <div class="reveal-body"><p>Enable long polling (receive wait time up to 20 seconds). Each call then waits for messages rather than returning empty immediately.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="message-journey">Try it: the message journey</h2>
+    <p>Pick a failure and watch what SQS does. The queue has a visibility timeout of 30 seconds and a redrive policy to a dead-letter queue; change <code>maxReceiveCount</code> to see how it shifts the outcome.</p>
+    <div class="ev-play" id="ev-play">
+      <p class="ev-hint">Each scenario follows one message (or a burst) through receive, visibility timeout, retry and, if needed, the DLQ.</p>
+      <p class="ev-step">1. Choose what happens</p>
+      <div class="ev-row" role="group" aria-label="Scenario">
+        <button type="button" class="btn small ev-btn" data-ev="ok" aria-pressed="true">Everything works</button>
+        <button type="button" class="btn small ev-btn" data-ev="crash" aria-pressed="false">Consumer crashes once</button>
+        <button type="button" class="btn small ev-btn" data-ev="poison" aria-pressed="false">Poison message</button>
+        <button type="button" class="btn small ev-btn" data-ev="slow" aria-pressed="false">Processing slower than timeout</button>
+        <button type="button" class="btn small ev-btn" data-ev="burst" aria-pressed="false">Burst of traffic</button>
+      </div>
+      <p class="ev-step">2. Redrive policy</p>
+      <div class="ev-row">
+        <label for="ev-max">maxReceiveCount
+          <select id="ev-max"><option>1</option><option>2</option><option selected>3</option><option>5</option></select></label>
+      </div>
+      <div class="ev-lanes" aria-live="polite">
+        <div class="ev-lane"><strong id="ev-n-vis">0</strong><span>Visible</span></div>
+        <div class="ev-lane"><strong id="ev-n-fly">0</strong><span>In flight</span></div>
+        <div class="ev-lane ev-done"><strong id="ev-n-done">0</strong><span>Deleted (done)</span></div>
+        <div class="ev-lane ev-dlq"><strong id="ev-n-dlq">0</strong><span>In DLQ</span></div>
+      </div>
+      <ol class="ev-log" id="ev-log"></ol>
+      <p class="ev-sum" id="ev-sum"></p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="sns">SNS: the topic</h2>
+    <p>Amazon Simple Notification Service (SNS) is publish/subscribe. A publisher sends one message to a <strong>topic</strong>; SNS <em>pushes</em> a copy to every <strong>subscription</strong>. Subscribers can be SQS queues, Lambda functions, HTTP(S) endpoints, Amazon Data Firehose, email, SMS and mobile push. SNS does not store messages for later: if a subscriber cannot take delivery, SNS retries according to a delivery policy, and after that the message is dropped unless that subscription has its own dead-letter queue.</p>
+
+    <h3>Fan-out: SNS plus SQS</h3>
+    <p>The most tested pattern in this module. Publish once to a topic; subscribe one SQS queue per consumer. Each consumer gets its own durable copy, reads at its own pace, and can be down for hours without losing anything, because the queue (not SNS) holds the backlog.</p>
+
+    <figure class="diagram ev-fig">
+      <svg viewBox="0 0 720 280" role="img" aria-labelledby="fig-ev-fan-title">
+        <title id="fig-ev-fan-title">SNS fan-out to three SQS queues, one with a filter policy</title>
+        <defs>
+          <marker id="ev-arr-c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ev-arr-c-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-box" x="20" y="112" width="140" height="56" rx="8"/>
+        <text x="90" y="136" text-anchor="middle">Game simulator</text>
+        <text class="d-muted" x="90" y="154" text-anchor="middle">publishes once</text>
+        <path class="d-line-accent" d="M160 140H220" marker-end="url(#ev-arr-c-acc)"/>
+        <rect class="d-box-accent" x="225" y="112" width="130" height="56" rx="8"/>
+        <text class="d-title" x="290" y="136" text-anchor="middle">SNS topic</text>
+        <text class="d-mono" x="290" y="154" text-anchor="middle">plays</text>
+        <path class="d-line" d="M355 130L420 50" marker-end="url(#ev-arr-c)"/>
+        <path class="d-line" d="M355 140H420" marker-end="url(#ev-arr-c)"/>
+        <path class="d-line" d="M355 150L420 230" marker-end="url(#ev-arr-c)"/>
+        <rect class="d-box-info" x="425" y="24" width="130" height="50" rx="8"/>
+        <text x="490" y="54" text-anchor="middle">SQS: scoreboard</text>
+        <rect class="d-box-info" x="425" y="115" width="130" height="50" rx="8"/>
+        <text x="490" y="145" text-anchor="middle">SQS: stats</text>
+        <rect class="d-box-info" x="425" y="206" width="130" height="50" rx="8"/>
+        <text x="490" y="236" text-anchor="middle">SQS: notify</text>
+        <text class="d-mono" x="390" y="214" text-anchor="end">filter: type = score</text>
+        <path class="d-line" d="M555 49H595" marker-end="url(#ev-arr-c)"/>
+        <path class="d-line" d="M555 140H595" marker-end="url(#ev-arr-c)"/>
+        <path class="d-line" d="M555 231H595" marker-end="url(#ev-arr-c)"/>
+        <text x="600" y="54">Updater</text>
+        <text x="600" y="145">Aggregator</text>
+        <text x="600" y="236">Push sender</text>
+      </svg>
+      <figcaption>One publish, three durable copies. The filter policy means the notification queue only receives scoring plays.</figcaption>
+    </figure>
+
+    <div class="callout why"><span class="label">Why</span><p>Why not subscribe Lambda functions straight to the topic? You can, but then each consumer's buffering and retry depend on SNS's delivery policy. A queue in between gives each consumer its own retention, visibility timeout and DLQ. Remember also that the SQS queue's access policy must allow the topic to send to it.</p></div>
+
+    <h3>Filter policies</h3>
+    <p>A <strong>subscription filter policy</strong> is a JSON document on the subscription that matches message attributes (or the message body, if you choose payload-based filtering). Only matching messages are delivered. Filtering moves the "is this for me?" logic out of every consumer and into SNS, so consumers stop paying to receive and discard messages they ignore.</p>
+    <pre data-lang="json"><code>{ <span class="s">"type"</span>: [<span class="s">"score"</span>, <span class="s">"foul"</span>], <span class="s">"team"</span>: [{ <span class="s">"anything-but"</span>: <span class="s">"tide"</span> }] }</code></pre>
+
+    <h3>FIFO topics</h3>
+    <p>A FIFO topic (name ends in <code>.fifo</code>) preserves order per message group and deduplicates, like a FIFO queue. It exists to fan out ordered messages, so its subscribers are SQS queues: FIFO queues to keep the order (the only kind the 2022 exam expects). Today a standard queue can subscribe too, but it then gets best-effort order and possible duplicates. Email, SMS, HTTP(S) and mobile push cannot subscribe to a FIFO topic. Use it when the exam asks for both fan-out and strict ordering, for example "each ledger update must reach three systems in order".</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>One event must reach an analytics system, an email system and an audit system, and each may be offline for an hour. Design it.</summary>
+        <div class="reveal-body"><p>SNS topic with three SQS queues subscribed (fan-out). The queues hold messages while a consumer is offline; SNS alone would retry and eventually give up.</p></div></details>
+      <details class="reveal"><summary>A consumer receives every message and throws away 90% of them. What SNS feature removes that waste?</summary>
+        <div class="reveal-body"><p>A subscription filter policy, so SNS delivers only the matching messages to that subscription.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="eventbridge">EventBridge: the event bus</h2>
+    <p>Amazon EventBridge is a serverless event bus. Where SNS sends every message to every subscriber (subject to filters), EventBridge is built around <strong>rules</strong> that match on the content of a structured JSON event and route it to <strong>targets</strong>. Think of it as a router that understands the shape of events, with AWS services, your apps and SaaS partners all able to publish.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Piece</th><th>What it is</th><th>Why it matters</th></tr></thead>
+      <tbody>
+        <tr><th>Event bus</th><td>The default bus receives events from AWS services (an EC2 state change, an S3 object created when EventBridge notifications are on). Custom buses hold your application's events. Partner buses receive SaaS events.</td><td>One place to react to anything happening in the account, without each service needing its own integration.</td></tr>
+        <tr><th>Rule and event pattern</th><td>A pattern matches fields of the event: <code>source</code>, <code>detail-type</code>, values inside <code>detail</code>, prefixes, numeric ranges, "anything-but".</td><td>Routing on content is richer than SNS filters, and it reads the whole event.</td></tr>
+        <tr><th>Targets</th><td>Lambda, SQS, SNS, Step Functions, Kinesis, ECS tasks, API destinations (any HTTP endpoint) and another event bus. Several targets per rule.</td><td>The broadest set of native targets of any service on this page.</td></tr>
+        <tr><th>Schedules</th><td>A rule can fire on a cron or rate expression.</td><td>The serverless replacement for a cron server.</td></tr>
+        <tr><th>Cross-account</th><td>A rule targets an event bus in another account; that bus's resource policy allows the sender.</td><td>Central security or operations accounts collect events from the whole organization.</td></tr>
+        <tr><th>Archive and replay</th><td>Archive stores events matching a pattern for a retention period; replay sends them back through the bus.</td><td>Reprocess after fixing a bug, or test a new consumer against real history.</td></tr>
+        <tr><th>Schema registry</th><td>Discovers and records the shape of events on a bus.</td><td>Code bindings and documentation for consumers.</td></tr>
+      </tbody>
+    </table></div>
+
+    <figure class="diagram ev-fig">
+      <svg viewBox="0 0 720 270" role="img" aria-labelledby="fig-ev-eb-title">
+        <title id="fig-ev-eb-title">EventBridge: sources publish to a bus, rules match patterns and route to targets, an archive keeps a copy</title>
+        <defs>
+          <marker id="ev-arr-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-box" x="20" y="30" width="140" height="44" rx="8"/>
+        <text x="90" y="57" text-anchor="middle">AWS services</text>
+        <rect class="d-box" x="20" y="110" width="140" height="44" rx="8"/>
+        <text x="90" y="137" text-anchor="middle">Your apps</text>
+        <rect class="d-box" x="20" y="190" width="140" height="44" rx="8"/>
+        <text x="90" y="217" text-anchor="middle">SaaS partners</text>
+        <path class="d-line" d="M160 52L225 120" marker-end="url(#ev-arr-d)"/>
+        <path class="d-line" d="M160 132H225" marker-end="url(#ev-arr-d)"/>
+        <path class="d-line" d="M160 212L225 144" marker-end="url(#ev-arr-d)"/>
+        <rect class="d-box-accent" x="230" y="96" width="120" height="72" rx="8"/>
+        <text class="d-title" x="290" y="128" text-anchor="middle">Event bus</text>
+        <text class="d-muted" x="290" y="148" text-anchor="middle">courtside</text>
+        <path class="d-line" d="M350 112L400 62" marker-end="url(#ev-arr-d)"/>
+        <path class="d-line" d="M350 132H400" marker-end="url(#ev-arr-d)"/>
+        <path class="d-line" d="M350 152L400 202" marker-end="url(#ev-arr-d)"/>
+        <rect class="d-zone" x="405" y="30" width="150" height="64" rx="8"/>
+        <text class="d-mono" x="480" y="56" text-anchor="middle">rule: final-buzzer</text>
+        <text class="d-muted" x="480" y="76" text-anchor="middle">detail-type match</text>
+        <rect class="d-zone" x="405" y="104" width="150" height="56" rx="8"/>
+        <text class="d-mono" x="480" y="137" text-anchor="middle">rule: injury</text>
+        <rect class="d-box-new" x="405" y="176" width="150" height="56" rx="8"/>
+        <text x="480" y="209" text-anchor="middle">Archive</text>
+        <path class="d-line" d="M555 62H600" marker-end="url(#ev-arr-d)"/>
+        <path class="d-line" d="M555 132H600" marker-end="url(#ev-arr-d)"/>
+        <text x="605" y="67">Step Functions</text>
+        <text x="605" y="137">SNS, Lambda</text>
+        <text class="d-muted" x="480" y="256" text-anchor="middle">Replay sends archived events back through the bus</text>
+      </svg>
+      <figcaption>The bus does not know its consumers. Adding a consumer is adding a rule; the producer does not change.</figcaption>
+    </figure>
+
+    <div class="callout new"><span class="label">Newer feature</span><p><strong>EventBridge Pipes</strong> connects one source (SQS, Kinesis, DynamoDB Streams and others) to one target, with optional filtering and enrichment in the middle, replacing glue Lambda functions. <strong>EventBridge Scheduler</strong> is a separate scheduling service for very large numbers of one-off and recurring schedules with time zones. Both came out in late 2022; know them at recognition level.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>EventBridge versus CloudWatch alarms: an alarm watches a <em>metric</em> crossing a threshold over time ("CPU above 80% for 5 minutes"). An EventBridge rule reacts to a discrete <em>event</em> ("this instance changed to stopped", "a GuardDuty finding appeared"). If the question describes a state change or an API call, think EventBridge; if it describes a number over time, think alarm.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Every time an EC2 instance in any account of the organization is terminated, the security team's account must run an automation. What do you build?</summary>
+        <div class="reveal-body"><p>EventBridge rules in each account matching the EC2 state-change event, targeting an event bus in the security account (whose resource policy allows the organization); a rule there triggers the automation.</p></div></details>
+      <details class="reveal"><summary>A consumer had a bug for two days. How can you reprocess those two days of events without the producers resending?</summary>
+        <div class="reveal-body"><p>If an EventBridge archive was in place, replay that time window through the bus after fixing the consumer.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="choosing">Choosing SQS, SNS, EventBridge or Kinesis</h2>
+    <p>The four overlap enough to confuse, so decide on the shape of the communication first.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>SQS</th><th>SNS</th><th>EventBridge</th><th>Kinesis Data Streams</th></tr></thead>
+      <tbody>
+        <tr><th>Model</th><td>Queue: one consumer per message, pull.</td><td>Pub/sub: copy to every subscriber, push.</td><td>Event router: rules match content, push to targets.</td><td>Ordered log: many consumers read the same records, pull.</td></tr>
+        <tr><th>Keeps messages</th><td>Until deleted, up to 14 days.</td><td>No (retries, then drops or DLQ).</td><td>No, unless archived.</td><td>For the retention period (default 24 hours, extendable), whether read or not.</td></tr>
+        <tr><th>Replay</th><td>No: a deleted message is gone.</td><td>No.</td><td>Archive and replay.</td><td>Yes: any consumer can re-read from a position.</td></tr>
+        <tr><th>Ordering</th><td>FIFO queues, per group.</td><td>FIFO topics, per group.</td><td>Not guaranteed.</td><td>Per shard (partition key).</td></tr>
+        <tr><th>Scaling</th><td>Automatic.</td><td>Automatic.</td><td>Automatic.</td><td>Shards (provisioned) or on-demand mode.</td></tr>
+        <tr><th>Reach for it when</th><td>Work items, buffering, decoupling a worker fleet.</td><td>One message to many receivers, especially fan-out to queues; human notifications.</td><td>Reacting to AWS service events, content routing, SaaS events, schedules, cross-account.</td><td>High-volume streaming data, real-time analytics, several apps reading the same ordered stream.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>"Several consumers must read the same data, and be able to re-read it" is a stream (Kinesis), because a queue deletes each message once it is processed. "Each task done once by any worker" is a queue.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>SNS and EventBridge can both fan out. The exam leans EventBridge when the source is an AWS service or a SaaS app, when routing depends on fields inside the event, or when you need replay; it leans SNS for very high fan-out throughput, SMS, email and mobile push, and the classic SNS-to-SQS fan-out.</p></div>
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Clickstream data from thousands of users must be analysed in real time by two different applications. Which service?</summary>
+        <div class="reveal-body"><p>Kinesis Data Streams. Both applications read the same ordered records independently; SQS would hand each record to only one of them.</p></div></details>
+      <details class="reveal"><summary>When a partner's SaaS help-desk tool raises a ticket, a Lambda function must run. Which service?</summary>
+        <div class="reveal-body"><p>EventBridge with the partner event source, a rule matching the ticket events and Lambda as target. No polling code needed.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="step-functions">Step Functions: orchestration</h2>
+    <p>AWS Step Functions runs a <strong>state machine</strong>: a workflow of steps (tasks, choices, parallel branches, maps, waits) defined in Amazon States Language (JSON). It calls Lambda and, through SDK integrations, hundreds of AWS APIs directly. The point is to take workflow logic, state and error handling out of your code and make them visible.</p>
+
+    <h3>Choreography or orchestration</h3>
+    <p>Events give you <em>choreography</em>: each service reacts to events and nobody owns the whole flow. That is flexible but hard to follow when a multi-step process fails halfway. <em>Orchestration</em> puts one coordinator in charge of the order of steps, retries and compensation. Reach for Step Functions when the steps have an order, a step depends on a previous result, a failure needs a defined response, or a human must approve something (the "wait for task token" pattern).</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Standard workflow</th><th>Express workflow</th></tr></thead>
+      <tbody>
+        <tr><th>Maximum duration</th><td>Up to one year.</td><td>Up to five minutes.</td></tr>
+        <tr><th>Execution semantics</th><td>Exactly-once per step.</td><td>At-least-once (asynchronous) or at-most-once (synchronous).</td></tr>
+        <tr><th>Pricing</th><td>Per state transition.</td><td>Per request and duration.</td></tr>
+        <tr><th>History</th><td>Full execution history kept and visible in the console.</td><td>Sent to CloudWatch Logs if you enable it.</td></tr>
+        <tr><th>Fits</th><td>Long-running, auditable, non-idempotent steps: payments, orders, human approval.</td><td>High-volume, short event processing: IoT ingestion, streaming transforms.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Error handling</h3>
+    <p>Each Task state can declare <code>Retry</code> (which errors, how many attempts, backoff rate) and <code>Catch</code> (which errors send the execution to a fallback state). This is why orchestration beats chaining Lambdas by hand: retries and failure paths become configuration, not code in every function.</p>
+    <pre data-lang="json"><code>"UpdateStandings": {
+  "Type": "Task",
+  "Resource": "arn:aws:states:::lambda:invoke",
+  "Retry": [{ "ErrorEquals": ["States.Timeout"], "MaxAttempts": 3, "BackoffRate": 2 }],
+  "Catch": [{ "ErrorEquals": ["States.ALL"], "Next": "NotifyLeagueOffice" }],
+  "Next": "PublishRecap"
+}</code></pre>
+
+    <div class="callout new"><span class="label">Newer feature</span><p><strong>Distributed Map</strong> runs a Map state as many child executions, for example one per object in an S3 bucket, at very high concurrency. Recognise it as the Step Functions answer to "process millions of files in parallel".</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A workflow charges a card, reserves seats and emails a ticket, and must never charge twice. Standard or express?</summary>
+        <div class="reveal-body"><p>Standard: exactly-once step execution and full history. Express is at-least-once when asynchronous, so a non-idempotent charge could repeat.</p></div></details>
+      <details class="reveal"><summary>A process must pause until a league official clicks "approve", possibly days later. How?</summary>
+        <div class="reveal-body"><p>A standard workflow with a task using the wait-for-callback (task token) pattern; the approval step returns the token to resume it.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="mq-appflow">Amazon MQ and AppFlow</h2>
+    <p><strong>Amazon MQ</strong> is a managed message broker running Apache ActiveMQ or RabbitMQ. It speaks standard protocols: JMS, AMQP, MQTT, STOMP, OpenWire. It exists for one exam reason: you are <em>migrating</em> an application that already uses one of those protocols and do not want to rewrite its messaging code. SQS and SNS use AWS APIs, so moving to them means changing code. Amazon MQ runs on broker instances you size, deploys across Availability Zones for high availability (active/standby pair for ActiveMQ, three-node cluster for RabbitMQ), and does not scale like SQS.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>"Existing application uses JMS / AMQP / MQTT, migrate with minimal code changes" points to Amazon MQ. A new cloud-native design points to SQS and SNS, because they are serverless and scale without sizing.</p></div>
+    <p><strong>Amazon AppFlow</strong> moves data between SaaS applications (Salesforce, ServiceNow, Slack, Zendesk and others) and AWS services such as S3 and Redshift, on a schedule, on an event or on demand, with mapping, filtering and validation. It is the "no code integration from a SaaS app into S3" answer. It can keep traffic private with PrivateLink for supported sources.</p>
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A Java application on premises uses ActiveMQ over JMS. The team wants a managed broker in AWS with the least code change. Answer?</summary>
+        <div class="reveal-body"><p>Amazon MQ for ActiveMQ. The application keeps its JMS client code and only changes the broker endpoint.</p></div></details>
+      <details class="reveal"><summary>Sales wants Salesforce opportunities copied to S3 every night for analytics, with no custom code. Answer?</summary>
+        <div class="reveal-body"><p>Amazon AppFlow with Salesforce as source and S3 as destination on a schedule.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="api-gateway">API Gateway: the front door</h2>
+    <p>When the caller needs an answer now, you need an API. Amazon API Gateway is a managed front door for HTTP and WebSocket APIs: it terminates the request, authenticates it, throttles it, optionally caches the response, and forwards to a backend (Lambda, an HTTP endpoint, a private ALB or NLB, or an AWS service directly).</p>
+
+    <figure class="diagram ev-fig">
+      <svg viewBox="0 0 780 200" role="img" aria-labelledby="fig-ev-apigw-title">
+        <title id="fig-ev-apigw-title">A request through API Gateway: authorizer, throttling, cache, integration</title>
+        <defs>
+          <marker id="ev-arr-e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-box" x="10" y="70" width="95" height="50" rx="8"/>
+        <text x="57" y="100" text-anchor="middle">Client</text>
+        <path class="d-line" d="M105 95H125" marker-end="url(#ev-arr-e)"/>
+        <rect class="d-zone" x="130" y="30" width="470" height="130" rx="10"/>
+        <text class="d-muted" x="145" y="50">API Gateway stage: prod</text>
+        <rect class="d-box-info" x="145" y="70" width="135" height="50" rx="8"/>
+        <text x="212" y="92" text-anchor="middle">Authorizer</text>
+        <text class="d-muted" x="212" y="110" text-anchor="middle">IAM, Cognito, Lambda</text>
+        <path class="d-line" d="M280 95H300" marker-end="url(#ev-arr-e)"/>
+        <rect class="d-box-info" x="305" y="70" width="135" height="50" rx="8"/>
+        <text x="372" y="92" text-anchor="middle">Throttling</text>
+        <text class="d-muted" x="372" y="110" text-anchor="middle">429 when exceeded</text>
+        <path class="d-line" d="M440 95H460" marker-end="url(#ev-arr-e)"/>
+        <rect class="d-box-info" x="465" y="70" width="120" height="50" rx="8"/>
+        <text x="525" y="92" text-anchor="middle">Cache</text>
+        <text class="d-muted" x="525" y="110" text-anchor="middle">REST API only</text>
+        <path class="d-line" d="M585 95H620" marker-end="url(#ev-arr-e)"/>
+        <rect class="d-box-accent" x="625" y="70" width="145" height="50" rx="8"/>
+        <text x="697" y="92" text-anchor="middle">Integration</text>
+        <text class="d-muted" x="697" y="110" text-anchor="middle">Lambda, HTTP, AWS</text>
+        <text class="d-muted" x="390" y="186" text-anchor="middle">A rejected request never reaches the backend, so it costs the backend nothing.</text>
+      </svg>
+      <figcaption>Each stage of the pipeline can stop a request before your code runs; that is where the protection comes from.</figcaption>
+    </figure>
+
+    <h3>Three API types</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>REST API</th><th>HTTP API</th><th>WebSocket API</th></tr></thead>
+      <tbody>
+        <tr><th>In one line</th><td>The full-featured option.</td><td>Cheaper, lower latency, fewer features.</td><td>Persistent two-way connections.</td></tr>
+        <tr><th>Features only it has</th><td>Usage plans and API keys, response caching, request validation and transformation, AWS WAF, private endpoint type, edge-optimized endpoint.</td><td>Native JWT authorizer (works with Cognito or any OIDC provider), simpler setup, automatic deployments.</td><td>Routes on message content; the backend can push to clients through a connection callback URL.</td></tr>
+        <tr><th>Reach for it when</th><td>The question mentions API keys, per-customer quotas, caching, WAF, or a private API.</td><td>The question says "lowest cost" or "lowest latency" for a simple Lambda or HTTP proxy.</td><td>Chat, live scores, dashboards: the server must push to the client.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Stages, throttling and usage plans</h3>
+    <p>A <strong>stage</strong> is a named deployment of the API (<code>dev</code>, <code>prod</code>) with its own settings, logs and stage variables. <strong>Throttling</strong> uses a token bucket: a steady-state rate and a burst. There is an account-level limit per Region shared by all APIs, plus stage and method limits you set below it. Excess requests get HTTP 429, which protects the backend from being overrun. <strong>Usage plans</strong> (REST only) attach throttling and a daily or monthly quota to an <strong>API key</strong>, so each partner gets its own allowance.</p>
+    <div class="callout trap"><span class="label">Exam trap</span><p>API keys are for metering and quotas, not security. They are easy to share and leak, so pair them with a real authorizer when callers must be authenticated.</p></div>
+
+    <h3>Caching</h3>
+    <p>REST APIs can cache responses per stage with a time to live (TTL, default 300 seconds). A cache hit never calls the backend, which lowers latency and backend load. It is the right answer for "the same read requests repeat and the backend is struggling".</p>
+
+    <h3>Authorizers</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Authorizer</th><th>How the caller proves identity</th><th>Use when</th></tr></thead>
+      <tbody>
+        <tr><th>IAM</th><td>Requests signed with AWS credentials (Signature Version 4).</td><td>The callers are AWS principals: other services, roles in other accounts, or users with temporary credentials from an identity pool.</td></tr>
+        <tr><th>Cognito user pool</th><td>A token from a Cognito user pool sign-in (REST); a JWT authorizer does the same job on HTTP APIs.</td><td>Your own app users sign in with a username and password or a social login.</td></tr>
+        <tr><th>Lambda authorizer</th><td>Your function inspects a token or request parameters and returns an IAM policy. Results can be cached.</td><td>A third-party identity system, custom tokens, or logic none of the others can express.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Endpoint types and private APIs</h3>
+    <p>Regional endpoints serve clients in the same Region (or behind your own CloudFront). Edge-optimized endpoints sit behind an AWS-managed CloudFront distribution for global clients. A <strong>private API</strong> is reachable only from VPCs through an interface VPC endpoint for <code>execute-api</code>, with a resource policy saying which VPCs or endpoints may call it. That is the answer for "internal API that must never be reachable from the internet".</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>You sell API access to partners with tiered request quotas per month. Which API type and feature?</summary>
+        <div class="reveal-body"><p>A REST API with usage plans and API keys; HTTP APIs do not have usage plans.</p></div></details>
+      <details class="reveal"><summary>A simple Lambda-backed API needs only JWT auth and the lowest cost. Which type?</summary>
+        <div class="reveal-body"><p>HTTP API with a JWT authorizer.</p></div></details>
+      <details class="reveal"><summary>An API is overwhelmed by identical read requests. What is the cheapest fix with no code change?</summary>
+        <div class="reveal-body"><p>Enable stage caching on the REST API so repeated requests are answered from the cache.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="cognito">Cognito: user pools and identity pools</h2>
+    <p>Amazon Cognito has two parts with confusingly similar names. The way to keep them apart is to ask what each one hands back.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>User pool</th><th>Identity pool</th></tr></thead>
+      <tbody>
+        <tr><th>Question it answers</th><td>Who are you? (authentication)</td><td>What AWS resources may you touch? (authorization to AWS)</td></tr>
+        <tr><th>Hands back</th><td>JSON Web Tokens: ID, access and refresh tokens.</td><td>Temporary AWS credentials, via an IAM role.</td></tr>
+        <tr><th>Features</th><td>Sign-up and sign-in, hosted login pages, MFA, password policies, social and SAML/OIDC federation, Lambda triggers.</td><td>Maps authenticated (and optionally guest) users to IAM roles; accepts tokens from a user pool, social providers or SAML.</td></tr>
+        <tr><th>Typical use</th><td>Sign users into your app and protect API Gateway or an ALB.</td><td>Let a mobile app upload directly to S3 or write to DynamoDB, scoped per user.</td></tr>
+      </tbody>
+    </table></div>
+
+    <figure class="diagram ev-fig">
+      <svg viewBox="0 0 720 220" role="img" aria-labelledby="fig-ev-cog-title">
+        <title id="fig-ev-cog-title">User pool issues tokens; identity pool exchanges tokens for AWS credentials</title>
+        <defs>
+          <marker id="ev-arr-f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-box" x="20" y="85" width="120" height="50" rx="8"/>
+        <text x="80" y="115" text-anchor="middle">Mobile app</text>
+        <path class="d-line" d="M140 100L230 52" marker-end="url(#ev-arr-f)"/>
+        <text class="d-muted" x="150" y="62">1 sign in</text>
+        <rect class="d-box-accent" x="235" y="24" width="150" height="50" rx="8"/>
+        <text x="310" y="54" text-anchor="middle">User pool</text>
+        <path class="d-line" d="M385 49H475" marker-end="url(#ev-arr-f)"/>
+        <text class="d-muted" x="430" y="40" text-anchor="middle">2 JWT</text>
+        <rect class="d-box-info" x="480" y="24" width="160" height="50" rx="8"/>
+        <text x="560" y="54" text-anchor="middle">API Gateway</text>
+        <path class="d-line" d="M140 120L230 168" marker-end="url(#ev-arr-f)"/>
+        <text class="d-muted" x="182" y="172" text-anchor="end">3 exchange JWT</text>
+        <rect class="d-box-accent" x="235" y="146" width="150" height="50" rx="8"/>
+        <text x="310" y="176" text-anchor="middle">Identity pool</text>
+        <path class="d-line" d="M385 171H475" marker-end="url(#ev-arr-f)"/>
+        <text class="d-muted" x="430" y="162" text-anchor="middle">4 AWS creds</text>
+        <rect class="d-box-info" x="480" y="146" width="160" height="50" rx="8"/>
+        <text x="560" y="176" text-anchor="middle">S3, DynamoDB</text>
+      </svg>
+      <figcaption>The user pool proves who you are; the identity pool turns that proof into an IAM role session.</figcaption>
+    </figure>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>"Users sign in" is a user pool. "Users access AWS services directly from the device" is an identity pool, usually fed by a user pool. Never put long-lived access keys in a mobile app, because anyone can extract them; the identity pool exists so you do not have to.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Each fan must upload a profile photo straight to S3 into a prefix only they can write. Which Cognito parts?</summary>
+        <div class="reveal-body"><p>A user pool for sign-in, and an identity pool that exchanges the token for temporary credentials whose role policy scopes S3 access to the user's own prefix using the identity ID policy variable.</p></div></details>
+      <details class="reveal"><summary>What does a user pool return after sign-in, and what does an identity pool return?</summary>
+        <div class="reveal-body"><p>The user pool returns JWTs (ID, access, refresh). The identity pool returns temporary AWS credentials for an IAM role.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="delivery">At-least-once delivery and idempotency</h2>
+    <p>Most of this module's services promise <em>at least once</em>: SQS standard, SNS, EventBridge, Lambda asynchronous invocation, express workflows when asynchronous. Duplicates are rare but possible, because guaranteeing exactly once across a distributed system costs throughput and availability, and AWS chose to give you the throughput.</p>
+    <p>So the consumer must be <strong>idempotent</strong>: processing the same message twice has the same effect as processing it once. Ways to get there:</p>
+    <ul>
+      <li><strong>Natural idempotency.</strong> "Set the score to 54" is safe to repeat; "add 2 to the score" is not. Prefer absolute writes.</li>
+      <li><strong>Deduplication record.</strong> Store each processed message ID (or a business key such as <code>gameId#playNumber</code>) with a DynamoDB conditional write; if the write fails because the key exists, skip.</li>
+      <li><strong>FIFO deduplication.</strong> FIFO queues and topics drop duplicates within a five-minute window, but only on the send side; a consumer that crashes after the side effect and before the delete still repeats the work.</li>
+    </ul>
+    <div class="callout why"><span class="label">Why</span><p>Even "exactly-once processing" in SQS FIFO cannot protect a side effect your code performed before it deleted the message. Idempotent consumers are the only end-to-end defence, which is why the exam's answer to "duplicate processing" is often "make processing idempotent" alongside the infrastructure change.</p></div>
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A Lambda consumer of a standard queue increments a counter in DynamoDB, and counts are occasionally too high. Fix?</summary>
+        <div class="reveal-body"><p>Make the write idempotent: record the message or business key with a conditional write and skip duplicates, or switch to an absolute write. Also check that the visibility timeout exceeds the function's run time.</p></div></details>
+      <details class="reveal"><summary>Why does AWS not just make every service exactly-once?</summary>
+        <div class="reveal-body"><p>Exactly-once delivery across distributed nodes requires coordination that limits throughput and availability. At-least-once with idempotent consumers scales better.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="in-the-lab">In the lab</h2>
+    <p>The lab turns this page into running pieces. The Python game simulator publishes play-by-play events to an SNS topic, which fans out to three SQS queues: the scoreboard updater, the stats aggregator and notifications (with a filter policy so only scoring plays arrive). You will send a deliberately malformed play and watch it go through visibility timeouts until the redrive policy moves it to the dead-letter queue, exactly as in the widget above. When the final buzzer event arrives, a Step Functions standard workflow runs post-game processing with retries and a catch path. Finally, a stretch design exercise adds sign-in for the scorer: a Cognito user pool, and a JWT authorizer on the shared API's write route. This is the step Module 1's badge skipped: there, the app sent a bare ID string; here, the caller proves who they are with a signed token.</p>
+    <div class="callout checkpoint"><span class="label">Checkpoint</span><p>Before the lab you should be able to draw the fan-out from memory, say what <code>maxReceiveCount</code> does, and explain why the scoreboard updater must be idempotent.</p></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+/* Message journey widget. Plain ES5, no dependencies. */
+(function () {
+  "use strict";
+  var root = document.getElementById("ev-play");
+  if (!root) { return; }
+  var btns = root.querySelectorAll(".ev-btn");
+  var maxSel = document.getElementById("ev-max");
+  var logEl = document.getElementById("ev-log");
+  var sumEl = document.getElementById("ev-sum");
+  var current = "ok";
+
+  function setCounts(v, f, d, q) {
+    document.getElementById("ev-n-vis").textContent = v;
+    document.getElementById("ev-n-fly").textContent = f;
+    document.getElementById("ev-n-done").textContent = d;
+    document.getElementById("ev-n-dlq").textContent = q;
+  }
+
+  function build(kind, max) {
+    var log = [];
+    var counts = [0, 0, 0, 0];
+    var sum = "";
+    var i, t;
+    if (kind === "ok") {
+      log.push(["0 s", "Producer sends the message. It is visible."]);
+      log.push(["1 s", "Consumer receives it. It is hidden for the 30 s visibility timeout. Receive count 1."]);
+      log.push(["4 s", "Consumer finishes and calls DeleteMessage. The message is gone for good."]);
+      counts = [0, 0, 1, 0];
+      sum = "The normal path: receive, process, delete. Deleting is the consumer's job; SQS never deletes on receive.";
+    } else if (kind === "crash") {
+      log.push(["0 s", "Producer sends the message."]);
+      log.push(["1 s", "Consumer A receives it (receive count 1) and crashes mid-work. No delete."]);
+      log.push(["31 s", "Visibility timeout expires. The message is visible again."]);
+      if (max < 2) {
+        log.push(["31 s", "Receive count 1 already equals maxReceiveCount 1, so the next receive attempt moves it to the DLQ."]);
+        counts = [0, 0, 0, 1];
+        sum = "With maxReceiveCount 1, a single crash sends a healthy message to the DLQ. Too low a value treats ordinary transient failures as poison.";
+      } else {
+        log.push(["32 s", "Consumer B receives it (receive count 2), processes it and deletes it."]);
+        counts = [0, 0, 1, 0];
+        sum = "Nothing was lost: the crash only cost one visibility timeout of delay. This is why a queue isolates failures.";
+      }
+    } else if (kind === "poison") {
+      log.push(["0 s", "Producer sends a malformed play."]);
+      t = 1;
+      for (i = 1; i <= max; i++) {
+        log.push([t + " s", "A consumer receives it (receive count " + i + ") and throws an error. No delete."]);
+        t += 30;
+        log.push([t + " s", "Visibility timeout expires; the message is visible again."]);
+      }
+      log.push([t + " s", "Receive count " + max + " has reached maxReceiveCount " + max + ". SQS moves the message to the dead-letter queue."]);
+      counts = [0, 0, 0, 1];
+      sum = "The poison message cost " + max + " failed attempts, then was parked in the DLQ for a human. Without a redrive policy it would loop until retention expires. Set a CloudWatch alarm on the DLQ's visible messages.";
+    } else if (kind === "slow") {
+      log.push(["0 s", "Producer sends the message."]);
+      log.push(["1 s", "Consumer A receives it (receive count 1). Processing takes 45 s, longer than the 30 s timeout."]);
+      log.push(["31 s", "Timeout expires while A is still working. The message is visible again."]);
+      if (max < 2) {
+        log.push(["32 s", "The next receive would make the count 2, above maxReceiveCount 1, so SQS moves the message to the DLQ while A is still working."]);
+        log.push(["46 s", "A finishes, but its delete no longer finds the message in the source queue. The work was done, yet the message sits in the DLQ."]);
+        counts = [0, 0, 0, 1];
+        sum = "With maxReceiveCount 1, a slow but healthy message lands in the DLQ after one timeout. Raise the visibility timeout above processing time, or extend it with ChangeMessageVisibility.";
+        return { log: log, counts: counts, sum: sum };
+      }
+      log.push(["32 s", "Consumer B receives it (receive count 2) and starts the same work."]);
+      log.push(["46 s", "A finishes and deletes with its old receipt handle, which may not remove the message; B is still working."]);
+      log.push(["77 s", "B finishes. The work was done twice."]);
+      counts = [0, 0, 1, 0];
+      if (max <= 2) {
+        sum = "Duplicate processing, and with maxReceiveCount " + max + " a slow but healthy message is close to being sent to the DLQ. Raise the visibility timeout above processing time, or extend it with ChangeMessageVisibility.";
+      } else {
+        sum = "Duplicate processing caused by a timeout shorter than the work. Raise the visibility timeout above processing time (or extend it per message), and make the consumer idempotent.";
+      }
+    } else {
+      log.push(["0 s", "A buzzer-beater: 5,000 messages arrive in a few seconds."]);
+      log.push(["5 s", "Two consumers take 10 messages per receive each. Most messages wait, visible, in the queue."]);
+      log.push(["60 s", "Backlog per instance crosses the target. Auto Scaling adds consumers (Lambda would add concurrent pollers on its own)."]);
+      log.push(["4 min", "The backlog drains. Nothing was dropped; the producer never slowed down."]);
+      counts = [0, 0, 5000, 0];
+      sum = "A burst becomes a longer queue, not errors. Scale consumers on backlog per instance, and remember retention (default 4 days) is the limit on how long the backlog can wait.";
+    }
+    return { log: log, counts: counts, sum: sum };
+  }
+
+  function render() {
+    var max = parseInt(maxSel.value, 10);
+    var r = build(current, max);
+    var i, li, ts, tx;
+    while (logEl.firstChild) { logEl.removeChild(logEl.firstChild); }
+    for (i = 0; i < r.log.length; i++) {
+      li = document.createElement("li");
+      ts = document.createElement("span");
+      ts.className = "ev-t";
+      ts.textContent = r.log[i][0];
+      tx = document.createElement("span");
+      tx.textContent = r.log[i][1];
+      li.appendChild(ts);
+      li.appendChild(tx);
+      logEl.appendChild(li);
+    }
+    setCounts(r.counts[0], r.counts[1], r.counts[2], r.counts[3]);
+    sumEl.textContent = r.sum;
+    for (i = 0; i < btns.length; i++) {
+      btns[i].setAttribute("aria-pressed", btns[i].getAttribute("data-ev") === current ? "true" : "false");
+    }
+    try { if (window.SAA && SAA.store) { SAA.store.set("m05:journey", current); } } catch (e) {}
+  }
+
+  for (var k = 0; k < btns.length; k++) {
+    btns[k].addEventListener("click", function () {
+      current = this.getAttribute("data-ev");
+      render();
+    });
+  }
+  maxSel.addEventListener("change", render);
+  try {
+    if (window.SAA && SAA.store) {
+      var saved = SAA.store.get("m05:journey", "ok");
+      if (/^(ok|crash|poison|slow|burst)$/.test(saved)) { current = saved; }
+    }
+  } catch (e) {}
+  render();
+})();
+</script>
+</body>
+</html>

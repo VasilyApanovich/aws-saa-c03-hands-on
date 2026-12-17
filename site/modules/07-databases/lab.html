@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab: league database and standings · Module 7 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  .lab-map { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin: 18px 0; padding: 0; list-style: none; }
+  .lab-map li { margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14.5px; }
+  .lab-map b { display: block; }
+  .lab-map span { color: var(--muted); font-size: 13px; }
+  .l07-table input { width: 100%; min-width: 80px; box-sizing: border-box; padding: 4px 6px; font: inherit; font-size: 13.5px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 4px; }
+  .l07-table td, .l07-table th { vertical-align: top; }
+</style>
+</head>
+<body data-root="../../" data-module="m07" data-page="lab">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 7 · Lab</p>
+    <h1>League database and standings</h1>
+    <p class="lede">Give Courtside a relational database that costs almost nothing while nobody uses it: Aurora PostgreSQL Serverless v2 that pauses itself, with a snapshot in front so the public site can never wake it. Index a DynamoDB table the way the exam expects, then fail the database over under load, once through RDS Proxy and once without it, and compare.</p>
+    <ul class="chips">
+      <li class="chip">About 2 h 30 to 2 h 45, plus stretch</li>
+      <li class="chip accent">Exam tasks 2.2, 3.3, 4.3</li>
+      <li class="chip" data-steps-counter>0 steps done</li>
+    </ul>
+  </div>
+
+  <section class="wide">
+    <div class="callout checkpoint"><span class="label">Verified</span><p>This lab has been run end to end on a real account.</p></div>
+
+    <h2 id="what-you-build">What you build</h2>
+    <p>The question this lab answers comes up again and again on the exam: <em>how do you keep a relational database in a project that is idle almost all the time?</em> Courtside's answer has two halves. The database is an Aurora cluster whose only instance scales to zero capacity and pauses after five quiet minutes; while paused it bills for storage and its secret, nothing else. And no public request ever reaches it: a sync step you run computes the standings in SQL and publishes them as a snapshot in DynamoDB, which is all the site's routes read. A browser tab, a crawler or a script hammering <code>/api/standings</code> costs a few DynamoDB reads and leaves the database asleep.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 400" role="img" aria-labelledby="fig-l07-title"><title id="fig-l07-title">The Courtside site calls the shared HTTP API, whose standings routes go to a function that reads only a DynamoDB snapshot table. The lab07 sync tool reads the scoreboard, writes the league into Aurora through the RDS Data API, computes the standings in SQL and writes the snapshot. The Aurora cluster sits in the arena VPC's private subnets. Instance a stays; instance b, RDS Proxy, the probe function and a Secrets Manager endpoint are a session stack. A DynamoDB games table with a by-date index sits beside it.</title>
+        <defs>
+          <marker id="l07-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead"/></marker>
+          <marker id="l07-arrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead-accent"/></marker>
+        </defs>
+        <rect x="12" y="20" width="140" height="52" rx="8" class="d-box"/>
+        <text x="82" y="42" text-anchor="middle" class="d-title">Courtside site</text>
+        <text x="82" y="60" text-anchor="middle" class="d-muted">standings panel</text>
+        <rect x="12" y="110" width="140" height="52" rx="8" class="d-box"/>
+        <text x="82" y="132" text-anchor="middle" class="d-title">lab07.py sync</text>
+        <text x="82" y="150" text-anchor="middle" class="d-muted">your credentials</text>
+
+        <rect x="196" y="20" width="150" height="52" rx="8" class="d-box"/>
+        <text x="271" y="42" text-anchor="middle" class="d-title">Shared HTTP API</text>
+        <text x="271" y="60" text-anchor="middle" class="d-muted">Lab 0 · scores</text>
+
+        <rect x="390" y="20" width="170" height="52" rx="8" class="d-box-accent"/>
+        <text x="475" y="42" text-anchor="middle" class="d-title">Standings function</text>
+        <text x="475" y="60" text-anchor="middle" class="d-muted">reads the snapshot only</text>
+
+        <rect x="600" y="20" width="148" height="52" rx="8" class="d-box-accent"/>
+        <text x="674" y="42" text-anchor="middle" class="d-title">Snapshot table</text>
+        <text x="674" y="60" text-anchor="middle" class="d-muted">DynamoDB · as_of</text>
+
+        <rect x="196" y="110" width="150" height="52" rx="8" class="d-box-accent"/>
+        <text x="271" y="132" text-anchor="middle" class="d-title">RDS Data API</text>
+        <text x="271" y="150" text-anchor="middle" class="d-muted">HTTPS + IAM</text>
+
+        <rect x="600" y="110" width="148" height="52" rx="8" class="d-box-accent"/>
+        <text x="674" y="132" text-anchor="middle" class="d-title">Games table</text>
+        <text x="674" y="150" text-anchor="middle" class="d-muted">by-date GSI</text>
+
+        <rect x="180" y="190" width="568" height="198" rx="12" class="d-zone"/>
+        <text x="194" y="210" class="d-muted">Arena VPC (Lab 2) · private subnets, no NAT</text>
+
+        <rect x="470" y="222" width="262" height="96" rx="10" class="d-box-accent"/>
+        <text x="601" y="242" text-anchor="middle" class="d-title">Aurora PostgreSQL cluster</text>
+        <rect x="484" y="252" width="110" height="54" rx="6" class="d-box"/>
+        <text x="539" y="274" text-anchor="middle" class="d-mono">league-a</text>
+        <text x="539" y="292" text-anchor="middle" class="d-muted">AZ a · stays</text>
+        <rect x="608" y="252" width="110" height="54" rx="6" class="d-box-new"/>
+        <text x="663" y="274" text-anchor="middle" class="d-mono">league-b</text>
+        <text x="663" y="292" text-anchor="middle" class="d-muted">AZ b · session</text>
+
+        <rect x="300" y="238" width="130" height="50" rx="8" class="d-box-new"/>
+        <text x="365" y="260" text-anchor="middle" class="d-title">RDS Proxy</text>
+        <text x="365" y="278" text-anchor="middle" class="d-muted">session</text>
+
+        <rect x="196" y="320" width="130" height="50" rx="8" class="d-box-new"/>
+        <text x="261" y="342" text-anchor="middle" class="d-title">Probe function</text>
+        <text x="261" y="360" text-anchor="middle" class="d-muted">pg8000 · session</text>
+        <rect x="380" y="330" width="150" height="40" rx="8" class="d-box-new"/>
+        <text x="455" y="355" text-anchor="middle" class="d-muted">Secrets Manager endpoint</text>
+
+        <path d="M152 46 H194" class="d-line" marker-end="url(#l07-arrow)"/>
+        <path d="M346 46 H388" class="d-line-accent" marker-end="url(#l07-arrow-a)"/>
+        <text x="367" y="38" text-anchor="middle" class="d-muted">/api/standings</text>
+        <path d="M560 46 H598" class="d-line-accent" marker-end="url(#l07-arrow-a)"/>
+        <path d="M152 136 H194" class="d-line" marker-end="url(#l07-arrow)"/>
+        <path d="M346 136 C 420 136, 520 180, 560 220" class="d-line-accent" marker-end="url(#l07-arrow-a)"/>
+        <text x="420" y="128" class="d-muted">SQL</text>
+        <path d="M82 110 C 82 92, 560 100, 640 74" class="d-line" marker-end="url(#l07-arrow)"/>
+        <text x="300" y="96" class="d-muted">snapshot, with as_of</text>
+        <path d="M261 320 L300 280" class="d-line" marker-end="url(#l07-arrow)"/>
+        <path d="M430 262 H482" class="d-line" marker-end="url(#l07-arrow)"/>
+        <path d="M326 345 H378" class="d-line" marker-end="url(#l07-arrow)"/>
+      </svg>
+      <figcaption>Accent boxes are this lab's platform pieces and stay. The green-tinted boxes are <code>Session-Proxy</code>, on only for Parts 3 and 4. Nothing on the public path (site, API, standings function, snapshot) can reach the database; only you, through the Data API, can wake it.</figcaption>
+    </figure>
+
+    <ul class="lab-map">
+      <li><b>Part 0 · Start of every sitting</b><span>5 min · sign in, ready check</span></li>
+      <li><b>Part 1 · Start the league, index the games</b><span>35 to 40 min · Aurora deploy; Scan vs Query, GSI vs LSI</span></li>
+      <li><b>Part 2 · Standings, and a database that sleeps</b><span>30 to 45 min · Data API, snapshot, scaling to zero, waking it</span></li>
+      <li><b>Part 3 · Proxy on</b><span>30 min · RDS Proxy, cluster vs reader endpoint</span></li>
+      <li><b>Part 4 · Failover under load</b><span>20 min · proxy vs direct, recovery time</span></li>
+      <li><b>Stretch X1 · Leaderboard in Valkey</b><span>Stretch · 30 min · ElastiCache Serverless, sorted sets</span></li>
+      <li><b>Stretch X2 · DAX in front of the games table</b><span>Stretch · 30 min · item cache, consistency</span></li>
+      <li><b>Stretch X3 · Connection storm</b><span>Stretch · 10 min · max connections, pooling</span></li>
+      <li><b>Stretch X4 · Point-in-time recovery</b><span>Stretch · 20 min · restore makes a new cluster</span></li>
+      <li><b>Part 5 · Wrap up</b><span>25 to 30 min · fail back, proxy off, can it pause again?</span></li>
+    </ul>
+
+    <div class="callout cost"><span class="label">Cost</span>
+      <p><strong>Platform stack, idle:</strong> <code>Courtside-League</code> costs storage (well under a gigabyte, at a list price of $0.10 per GB-month in US East, N. Virginia) plus one Secrets Manager secret ($0.40 a month): well under a dollar a month. The instance bills nothing while paused. The function, the routes and the two on-demand DynamoDB tables bill per request, a fraction of a cent for normal traffic.</p>
+      <p><strong>What can wake the database, and what cannot:</strong> visitors, crawlers and scripts calling <code>/api/standings</code> or <code>/api/teams/…</code> <em>cannot</em>; the function behind them has no permission on the cluster. What can: your own <code>sync</code> (and <code>catchup</code>, which runs it) and your own Data API calls from the CLI; <code>Session-Proxy</code> while it exists; any connection attempt from inside the VPC, even with a wrong password; Aurora's own maintenance (on this LTS release, a yearly patch and any critical security fix); changing the cluster (its capacity range, its parameter group, its version); and <em>describing or downloading the instance's log files</em>, so read logs only in CloudWatch. RDS also rotates the master password every seven days by default, which is a change to the cluster and very probably wakes it for a short while each week. Each wake keeps the instance up for at least five minutes at 0.5 to 2 Aurora capacity units (ACUs); at $0.12 per ACU-hour (US East list price) that is one or two cents.</p>
+      <p><strong>Session stack, per hour:</strong> <code>Session-Proxy</code> keeps two instances awake the whole time (0.5 to 2 ACUs each, so $0.12 to $0.48 an hour at that list price), plus RDS Proxy, which bills per ACU-hour of the database behind it with a minimum of 8 ACUs whatever the traffic, plus a Secrets Manager interface endpoint in two AZs. Expect well under a dollar an hour in total; the proxy's own rate for us-west-2 is on the RDS Proxy pricing page. Deploy it in Part 3, destroy it in Part 5. <code>Session-Cache</code> (stretch) bills by the hour too and is destroyed in its own part.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="part-0">Part 0 · Start of every sitting</h2>
+    <ol class="steps">
+      <li class="step" id="p0-s1">
+        <h3>Sign in and check where you are</h3>
+        <pre data-lang="bash"><code>cd ~/Developer/aws-learning
+aws login --profile default
+aws login --profile sandbox
+source .venv/bin/activate
+aws sts get-caller-identity --profile sandbox --query Account --output text
+python tools/courtside.py ready 07</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>&lt;sandbox-id&gt;
+Is the platform ready for lab 07?
+  ok    lab00  Courtside-Scores  …
+  …
+Ready.</code></pre></div>
+        <p>If <code>ready</code> lists a missing stack, run the catch-up command it prints and come back. This lab needs the shared API and the seeded scores table (Lab 0) and the arena VPC with its private subnets (Lab 2). It does not need a NAT gateway: nothing in this lab goes to the internet from inside the VPC.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-1">Part 1 · Start the league, index the games</h2>
+    <p class="lab-part">Creating an Aurora cluster takes long enough to do something else meanwhile, so you start it first and spend the wait on DynamoDB. Open <code>infra/lib/lab07/league-stack.ts</code>.</p>
+    <ol class="steps">
+      <li class="step" id="p1-s1">
+        <h3>Read the cluster definition, then deploy it</h3>
+        <p>Find these lines; each is an exam idea:</p>
+        <ul>
+          <li><code>serverlessV2MinCapacity: 0</code> and <code>serverlessV2AutoPauseDuration</code>: in CloudFormation this becomes <code>ServerlessV2ScalingConfiguration</code> with <code>MinCapacity: 0</code> and <code>SecondsUntilAutoPause: 300</code>. Zero is only allowed on engine versions that support automatic pause (Aurora PostgreSQL 16.3, 15.7, 14.12, 13.15 or later). This cluster runs 16.8, Aurora's long-term-support release of PostgreSQL 16 (standard support until February 2029). An ordinary minor version retires about 18 months after release, and then AWS refuses to create a cluster on it.</li>
+          <li><code>autoMinorVersionUpgrade: false</code>: staying on an LTS release takes this setting. With automatic minor version upgrades on (the default), Aurora schedules an upgrade to its current target version in the next maintenance window, LTS or not; on the first real deploy it picked 16.13 within an hour. With it off, an LTS cluster still gets a yearly patch within 16.8 and any critical security fix.</li>
+          <li><code>ClusterInstance.serverlessV2(…)</code>: the instance class is <code>db.serverless</code>. Only that class can pause; a provisioned class bills every hour.</li>
+          <li><code>enableDataApi: true</code>: the cluster's HTTP endpoint for SQL over HTTPS, authorised by IAM.</li>
+          <li><code>manageMasterUserPassword: true</code>: RDS generates the master password and keeps it in Secrets Manager. You never see it, the template never contains it, and RDS rotates it.</li>
+          <li>The security group has <em>no</em> inbound rules. Nothing in the VPC talks to this database while the platform idles.</li>
+        </ul>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-League --profile sandbox)</code></pre>
+        <p>Confirm the IAM changes. The deploy takes about 15 to 20 minutes, almost all of it the cluster and its instance. Leave this terminal running, open a second one, and carry on with the next step there.</p>
+        <div class="callout why"><span class="label">Why the database is on the platform at all</span><p>The contract for platform stacks is "costs nothing or cents while idle". A normal database instance breaks that rule: it bills every hour it exists. A Serverless v2 instance with a minimum of zero keeps the rule, because Aurora separates compute from storage: the data lives in the cluster volume, replicated six ways across three AZs, whether or not any instance is running.</p></div>
+      </li>
+      <li class="step" id="p1-s2">
+        <h3>Load the games archive while you wait</h3>
+        <p>The games table (also in <code>Courtside-League</code>) is created in the first minute of the deploy. Wait until the deploy output shows <code>AWS::DynamoDB::Table</code> as <code>CREATE_COMPLETE</code>, then in the second terminal:</p>
+        <pre data-lang="bash"><code>cd ~/Developer/aws-learning
+source .venv/bin/activate
+python tools/lab07.py games</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Loading the games archive into courtside-lab07-games
+  wrote 240 games (10 seasons) to courtside-lab07-games</code></pre></div>
+        <p>Ten seasons of schedule, 24 games each, partition key <code>game_id</code> (<code>2026-g001</code> and so on). If it says the table does not exist, wait a minute and run it again.</p>
+      </li>
+      <li class="step" id="p1-s3">
+        <h3>Break (a): "games on a date" without an index</h3>
+        <p>The league office asks: which games are on 6 November 2026? The table's key is <code>game_id</code>, so DynamoDB has no way to find a date except reading everything:</p>
+        <pre data-lang="bash"><code>aws dynamodb scan --table-name courtside-lab07-games \
+  --filter-expression '#d = :d' \
+  --expression-attribute-names '{"#d":"date"}' \
+  --expression-attribute-values '{":d":{"S":"2026-11-06"}}' \
+  --return-consumed-capacity TOTAL \
+  --query '{Count:Count,Scanned:ScannedCount,Units:ConsumedCapacity.CapacityUnits}' \
+  --output json --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>{
+    "Count": 2,
+    "Scanned": 240,
+    "Units": &lt;a few units, roughly 4&gt;
+}</code></pre></div>
+        <p><strong>Symptom:</strong> two games returned, 240 read and paid for. The filter runs <em>after</em> the read, so it saves network, not capacity. Ten times the archive means ten times the units for the same two answers. (<code>#d</code> stands in for <code>date</code>, which is a DynamoDB reserved word.)</p>
+        <p><strong>Where AWS shows the cause:</strong> <code>ScannedCount</code> against <code>Count</code>, and <code>ConsumedCapacity</code>, in every response; and the table's indexes, of which there are none:</p>
+        <pre data-lang="bash"><code>aws dynamodb describe-table --table-name courtside-lab07-games \
+  --query '{Keys:Table.KeySchema,GSIs:Table.GlobalSecondaryIndexes,LSIs:Table.LocalSecondaryIndexes}' \
+  --output json --profile sandbox</code></pre>
+      </li>
+      <li class="step" id="p1-s4">
+        <h3>Fix it: write the global secondary index yourself</h3>
+        <p>Write one DynamoDB <code>update-table</code> command (AWS CLI) that adds a global secondary index (GSI) named <code>by-date</code>, partition key <code>date</code> (String), sort key <code>game_id</code> (String), projecting all attributes. The table is on-demand, so you give no throughput. Put it in place of the placeholder:</p>
+        <pre data-lang="bash"><code>YOUR UPDATE-TABLE COMMAND --profile sandbox</code></pre>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>You need <code>--attribute-definitions</code> for every attribute the new index uses as a key (both are strings), and <code>--global-secondary-index-updates</code> with a JSON list holding one <code>{"Create": {…}}</code> object: <code>IndexName</code>, <code>KeySchema</code> (HASH then RANGE), <code>Projection</code>. Single-quote the JSON for zsh.</p></div></details>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="bash"><code>aws dynamodb update-table --table-name courtside-lab07-games \
+  --attribute-definitions AttributeName=date,AttributeType=S AttributeName=game_id,AttributeType=S \
+  --global-secondary-index-updates '[{"Create":{"IndexName":"by-date","KeySchema":[{"AttributeName":"date","KeyType":"HASH"},{"AttributeName":"game_id","KeyType":"RANGE"}],"Projection":{"ProjectionType":"ALL"}}}]' \
+  --query 'TableDescription.GlobalSecondaryIndexes[].[IndexName,IndexStatus]' --output text --profile sandbox</code></pre></div></details>
+        <p>The index starts in <code>CREATING</code> while DynamoDB copies (backfills) the existing items into it. With 240 small items that usually takes a few minutes. Watch it:</p>
+        <pre data-lang="bash"><code>aws dynamodb describe-table --table-name courtside-lab07-games \
+  --query 'Table.GlobalSecondaryIndexes[].[IndexName,IndexStatus]' --output text --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>by-date	ACTIVE</code></pre></div>
+        <p>When it is <code>ACTIVE</code>, ask the same question with a Query on the index:</p>
+        <pre data-lang="bash"><code>aws dynamodb query --table-name courtside-lab07-games --index-name by-date \
+  --key-condition-expression '#d = :d' \
+  --expression-attribute-names '{"#d":"date"}' \
+  --expression-attribute-values '{":d":{"S":"2026-11-06"}}' \
+  --return-consumed-capacity TOTAL \
+  --query '{Count:Count,Scanned:ScannedCount,Units:ConsumedCapacity.CapacityUnits}' \
+  --output json --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>{
+    "Count": 2,
+    "Scanned": 2,
+    "Units": 0.5
+}</code></pre></div>
+        <div class="callout why"><span class="label">Why a GSI, and why the template never mentions it</span><p>A GSI is a second copy of the items, keyed differently, kept in sync asynchronously, so a Query can go straight to one partition (<code>date = 2026-11-06</code>). It can be added to an existing table at any time. The CDK stack deliberately does not declare it: CloudFormation compares the new template with the old template, not with the live table, so a template that never mentions <code>by-date</code> never tries to create or delete it. If the stack declared it later, a deploy would fail on a table that already has it, and if it were declared and then dropped, a deploy would delete it.</p></div>
+      </li>
+      <li class="step" id="p1-s5">
+        <h3>Why not a local secondary index?</h3>
+        <p>First, look at what <code>update-table</code> can change at all. The CLI prints the request's shape without calling AWS:</p>
+        <pre data-lang="bash"><code>aws dynamodb update-table --table-name courtside-lab07-games --generate-cli-skeleton input --profile sandbox \
+  | python -c 'import json,sys; print([k for k in json.load(sys.stdin) if "Index" in k])'</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>['GlobalSecondaryIndexUpdates', …]</code></pre></div>
+        <p>There is no field for local secondary indexes (LSIs): they exist only from <code>CreateTable</code>. So try the only place one can go, a new table with the same key as the games table and an LSI on <code>date</code>:</p>
+        <pre data-lang="bash"><code>aws dynamodb create-table --table-name courtside-lab07-lsi-try --billing-mode PAY_PER_REQUEST \
+  --attribute-definitions AttributeName=game_id,AttributeType=S AttributeName=date,AttributeType=S \
+  --key-schema AttributeName=game_id,KeyType=HASH \
+  --local-secondary-indexes '[{"IndexName":"by-date","KeySchema":[{"AttributeName":"date","KeyType":"HASH"}],"Projection":{"ProjectionType":"ALL"}}]' \
+  --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>An error occurred (ValidationException) when calling the CreateTable operation: One or more parameter values were invalid: …</code></pre></div>
+        <p>Read the rest of the message. DynamoDB refuses because an LSI must keep the table's partition key and add a different <em>sort</em> key, and this table has no sort key to vary. An LSI on <code>date</code> would have to be "same <code>game_id</code>, sorted by date", which answers nothing, because each <code>game_id</code> holds one item. Nothing was created; if DynamoDB ever accepted it, <code>python tools/lab07.py cleanup</code> removes that table.</p>
+        <div class="callout rule"><span class="label">Rule to keep</span><p>New question with a different partition key, or added after the table exists: GSI. Same partition key, another sort order, strongly consistent reads, decided when the table is created: LSI.</p></div>
+        <pre data-lang="bash"><code>python tools/lab07.py check dynamo</code></pre>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p><code>check dynamo</code> passes: the index is active and a Query reads two items. Look at the first terminal: <code>Courtside-League</code> should be finished, or nearly.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-2">Part 2 · Standings, and a database that sleeps</h2>
+    <p class="lab-part">The standings are a join and an aggregate over teams and games, which is what a relational database is for. But the site is public for months, and a database that answers public requests is a database that anyone can keep awake. So the SQL runs when <em>you</em> sync, and the site reads the result. Read <code>src/lab07/standings/handler.py</code> (one DynamoDB <code>GetItem</code>, no database at all) and <code>sync</code> in <code>tools/lab07.py</code>.</p>
+    <ol class="steps">
+      <li class="step" id="p2-s1">
+        <h3>Check the deploy</h3>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code> ✅  Courtside-League
+
+Outputs:
+Courtside-League.ClusterArn = arn:aws:rds:us-west-2:&lt;sandbox-id&gt;:cluster:courtside-league
+Courtside-League.ClusterEndpoint = courtside-league.cluster-&lt;id&gt;.us-west-2.rds.amazonaws.com
+Courtside-League.ClusterId = courtside-league
+Courtside-League.GamesTable = courtside-lab07-games
+Courtside-League.ReaderEndpoint = courtside-league.cluster-ro-&lt;id&gt;.us-west-2.rds.amazonaws.com
+Courtside-League.SecretArn = arn:aws:secretsmanager:us-west-2:&lt;sandbox-id&gt;:secret:rds!cluster-&lt;id&gt;
+Courtside-League.SnapshotTable = courtside-lab07-standings
+Courtside-League.StandingsFunction = courtside-lab07-standings
+Courtside-League.StandingsUrl = https://&lt;api-id&gt;.execute-api.us-west-2.amazonaws.com/api/standings</code></pre></div>
+        <pre data-lang="bash"><code>python tools/lab07.py check league</code></pre>
+        <p>The secret's name starts with <code>rds!</code>: that marks a secret RDS owns. You can read it (with permission), but RDS rotates it, and Lab 9 rotates it on demand.</p>
+      </li>
+      <li class="step" id="p2-s2">
+        <h3>Sync: load the league, compute the standings, publish the snapshot</h3>
+        <pre data-lang="bash"><code>python tools/lab07.py sync</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Syncing the league database from the scoreboard (through the Data API)
+  schema: teams, players, games, heartbeat
+  4 teams, 32 players
+  24 games from the scoreboard, &lt;n&gt; of them final
+  snapshot: standings and 4 team pages written to courtside-lab07-standings, as of &lt;time&gt;Z
+Done.  Run it again whenever games finish; it only ever upserts.</code></pre></div>
+        <p>Three things happen. <code>sync</code> reads every game from <code>GET /api/scores</code>, the data the scoreboard shows, and upserts teams, players and games into Aurora (<code>INSERT … ON CONFLICT DO UPDATE</code>, so a second run changes nothing). It then runs the standings query and the team queries in SQL. Finally it writes the answers, exactly as the API will return them, to the snapshot table with the time they were taken. If the database was paused, the first call fails with <code>DatabaseResumingException</code>; <code>sync</code> prints <code>waking the database</code>, retries every five seconds, and carries on once it is up.</p>
+        <div class="callout why"><span class="label">Why the Data API for sync</span><p>Your laptop is not in the VPC and the database has no public address. The Data API is an AWS endpoint, called with your IAM credentials, that runs the SQL on the cluster's writer using the credentials in the secret. No driver, no connection to hold open, no security group rule, no network path into the VPC.</p></div>
+      </li>
+      <li class="step" id="p2-s3">
+        <h3>Look at the live site</h3>
+        <pre data-lang="bash"><code>python tools/lab07.py standings
+python tools/lab07.py check standings
+python tools/courtside.py open</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>GET https://&lt;api-id&gt;.execute-api.us-west-2.amazonaws.com/api/standings
+  HTTP 200  state=ready  as_of=&lt;time&gt;Z  (&lt;n&gt; ms)
+     1  &lt;team&gt;     …</code></pre></div>
+        <p>Open the address. The <strong>Standings</strong> panel, which said "Not built yet: Lab 7 adds this", is live: wins, losses and games behind, a team view with the roster and recent results, and a footer that says <em>as of</em> when the snapshot was taken. You deployed no web files: the panel probed <code>/api/standings</code> and the route now exists. <code>check standings</code> recomputes the table from the scoreboard's final scores, compares, and confirms the public function has no setting that names the cluster or the secret.</p>
+      </li>
+      <li class="step" id="p2-s4">
+        <h3>Write a query through the Data API</h3>
+        <p>Answer this with your own SQL: <em>the highest home score so far, with the home team, the visitor and the date.</em> The tables are <code>teams(team_id, name, short, arena)</code>, <code>players(player_id, team_id, name, number, position)</code> and <code>games(game_id, game_date, home_id, away_id, home_score, away_score, status, updated_at)</code>; only rows with <code>status = 'final'</code> count.</p>
+        <p>The tables live in the database <code>league</code> inside the cluster (that is what <code>$DB_NAME</code> holds), not in the default <code>postgres</code> database, where the same query fails with <code>relation "teams" does not exist</code>. To try SQL in the console first: <strong>Aurora and RDS → Query editor</strong>, connect with the cluster's Secrets Manager ARN and database name <code>league</code> (the console shows it as <strong>DB name</strong> on the instance's Configuration tab, not the cluster's). Each query is a Data API call, so close the editor before you wait for the pause.</p>
+        <pre data-lang="bash"><code>eval "$(python tools/lab07.py env)"
+aws rds-data execute-statement --resource-arn "$CLUSTER_ARN" --secret-arn "$SECRET_ARN" \
+  --database "$DB_NAME" --format-records-as JSON \
+  --sql 'YOUR SQL' \
+  --query formattedRecords --output text --profile sandbox</code></pre>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="text"><code>SELECT home_id, away_id, home_score, away_score, game_date
+  FROM games WHERE status = 'final'
+ ORDER BY home_score DESC LIMIT 1</code></pre><p>The answer is one JSON array with one object.</p></div></details>
+      </li>
+      <li class="step" id="p2-s5">
+        <h3>Let it pause, and prepare Part 3 meanwhile</h3>
+        <p>The instance pauses after five minutes with no user connection. Two things can hold it longer: Aurora waits at least 20 minutes after an administrative operation such as maintenance (whether creating the instance counts is not documented, so allow for it), and any connection or Data API call restarts the clock. So stop calling it, and use the wait for the one preparation Part 3 needs: the PostgreSQL driver for the probe function, vendored into its code folder.</p>
+        <pre data-lang="bash"><code>python -m pip install --target src/lab07/db_probe/vendor pg8000 "python-dateutil&lt;3"
+ls src/lab07/db_probe/vendor</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>…  pg8000  …  scramp  …</code></pre></div>
+        <div class="callout why"><span class="label">Why vendoring</span><p><code>pg8000</code> is a PostgreSQL driver written in pure Python, so the files pip downloads on your Mac run unchanged on Lambda's ARM64 Linux. A driver with compiled parts (such as psycopg) would need building for Lambda's platform, which is what Docker bundling usually does. CDK zips the whole folder, <code>vendor/</code> included, when it deploys <code>Session-Proxy</code>. The installed files are build output, so git ignores them. The pin keeps <code>python-dateutil</code> on 2.x: the handler puts <code>vendor/</code> first on the import path, so the boto3 that Lambda provides would load the vendored copy, and botocore requires a version below 3.</p></div>
+        <p>Reload the site as often as you like while you wait: it reads the snapshot and does not delay the pause. Check each instance every few minutes:</p>
+        <pre data-lang="bash"><code>python tools/lab07.py paused</code></pre>
+        <div class="expected"><span class="label">Expected (once paused)</span><pre data-lang="text" data-nocopy><code>Capacity of each instance in courtside-league, last 30 minutes (ACUs, max per minute; 0 = paused)
+  courtside-league-a   paused now   2 2 1 … 0.5 0 0</code></pre></div>
+        <p>The numbers come from the CloudWatch metric <code>ServerlessDatabaseCapacity</code>, which reports 0 while an instance is paused (its status still says <code>available</code>, so the console's status column will not tell you).</p>
+      </li>
+      <li class="step" id="p2-s6">
+        <h3>Meet the paused database yourself</h3>
+        <p>When <code>paused</code> says <code>paused now</code> (if it still says <code>awake</code> after 25 minutes, carry on with Part 3 and do this step at the start of your next sitting, before deploying anything), first prove the public site does not care:</p>
+        <pre data-lang="bash"><code>eval "$(python tools/lab07.py env)"
+curl -s -o /dev/null -w 'HTTP %{http_code} in %{time_total} s\n' "$API_URL/api/standings"
+python tools/lab07.py paused --minutes 5</code></pre>
+        <p>An instant 200, and the instance is still at 0. Now ask the database directly:</p>
+        <pre data-lang="bash"><code>aws rds-data execute-statement --resource-arn "$CLUSTER_ARN" --secret-arn "$SECRET_ARN" \
+  --database "$DB_NAME" --sql 'SELECT count(*) FROM games' --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>An error occurred (DatabaseResumingException) when calling the ExecuteStatement operation: &lt;message&gt;</code></pre></div>
+        <p>Read the message: the request was cancelled because the instance was paused, and the request itself has started the resume. Predict how long before the same command works, then run it again every few seconds until it does (typically about 15 seconds; 30 or more after a day asleep). Then look at the capacity again, a minute or two later:</p>
+        <pre data-lang="bash"><code>python tools/lab07.py paused --minutes 10</code></pre>
+        <p>The last values have climbed from 0 to the minimum it resumes at, and they will fall back to 0 five idle minutes from now. That 15-second wait is what every visitor would have paid if the site queried Aurora directly, and every one of their requests would have restarted the five-minute clock.</p>
+        <div class="callout why"><span class="label">The pattern you just built</span><p>A cache in front of a database that sleeps. The expensive, slow-to-wake store is queried rarely and on purpose (by <code>sync</code>); its answers are copied to a store that is cheap and instant per request (a DynamoDB item read); every public read hits the copy. On the exam this is "cache reads to protect the database": ElastiCache in front of RDS with lazy loading, DAX in front of DynamoDB, CloudFront caching API responses. The trade is freshness: the standings are as fresh as the last sync, and the footer says so. It is the wrong choice when readers need the latest write (a live score, stock levels, a user's own data just saved), when the data changes so often that keeping the copy current would wake the database constantly anyway, or when the database is busy all day and never sleeps, where the reason to cache is load and latency rather than letting it sleep.</p></div>
+        <div class="callout cost"><span class="label">The trade, in numbers</span><p>Awake at its 0.5 ACU floor all month, this instance would cost about $44 (0.5 × $0.12 × 730 hours, US East list price). With the snapshot, it is awake only when you sync or query, a few hours a month, so it costs cents. If the public route queried it, one browser tab refreshing every few minutes would be enough to keep it at that floor around the clock.</p></div>
+        <div class="callout trap"><span class="label">Exam trap</span><p>"Serverless" on the exam does not always mean "free when idle". Aurora Serverless v2 bills a minimum capacity every hour unless that minimum is zero, on a version that supports it, with nothing holding a connection open or calling it every few minutes. An RDS Proxy, a connection pool in an always-on app, or a health check that queries the database all keep it awake.</p></div>
+      </li>
+      <li class="step" id="p2-s7">
+        <h3>Refreshing the standings</h3>
+        <p>The snapshot changes only when you sync. After more games finish (Lab 5 plays some through the play-by-play pipeline), run <code>python tools/lab07.py sync</code> again: it wakes the database if needed, upserts the new results, recomputes every page and replaces the snapshot with a new <em>as of</em> time. <code>python tools/lab07.py catchup</code> runs the same sync, so a catch-up always leaves the standings matching the scoreboard. <code>check standings</code> fails with a hint to sync when they drift apart.</p>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p>The standings panel is live with an <em>as of</em> time, <code>check standings</code> passes, and you have seen <code>DatabaseResumingException</code> with your own eyes and can say why no visitor ever will.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-3">Part 3 · Proxy on</h2>
+    <p class="lab-part">Read <code>infra/lib/lab07/proxy-stack.ts</code>. It adds a second instance to the platform's cluster, an RDS Proxy, a probe function inside the VPC, and a Secrets Manager endpoint. It is a session stack: you destroy it in Part 5.</p>
+    <ol class="steps">
+      <li class="step" id="p3-s1">
+        <h3>Deploy Session-Proxy</h3>
+        <pre data-lang="bash"><code>ls src/lab07/db_probe/vendor
+(cd infra &amp;&amp; npx cdk deploy Session-Proxy --profile sandbox)</code></pre>
+        <p>If <code>ls</code> shows no <code>pg8000</code> folder, run the <code>pip install</code> from the previous part first. The deploy takes about 15 to 25 minutes: the new instance and the proxy each take several. <strong>This stack bills by the hour from now until you destroy it in Part 5.</strong> While it runs, find in the stack file:</p>
+        <ul>
+          <li><code>promotionTier: 1</code> on <code>courtside-league-b</code>: the failover target, and a reader whose capacity follows the writer's. Readers in tiers 2 to 15 can pause on their own; tiers 0 and 1 pause and wake with the writer.</li>
+          <li>The proxy's <code>auth</code> block: it logs in to the database with the RDS-managed secret, which it reads through its own IAM role (<code>secretsmanager:GetSecretValue</code>). Clients log in to the proxy with the same user name and password, and must use TLS.</li>
+          <li>The security group rules on the platform's database security group are created by <em>this</em> stack, so they disappear when it does.</li>
+          <li>The Secrets Manager interface endpoint: the arena VPC has no NAT, and the probe function reads its password from Secrets Manager when it starts, from inside the VPC. (Whether the proxy itself needs a network path to Secrets Manager, the RDS Proxy documentation does not say; the endpoint would cover it either way.)</li>
+        </ul>
+        <div class="callout why"><span class="label">What a proxy is for</span><p>Lambda opens a database connection per execution environment, and a spike can create hundreds of environments in seconds, each opening its own connection. PostgreSQL gives every connection a process and has a hard limit. RDS Proxy keeps a small pool of real connections to the database and lends them to many client connections, so the database sees a steady number however many functions arrive. It also tracks which instance is the writer itself, without waiting for DNS, which is what Part 4 measures.</p></div>
+      </li>
+      <li class="step" id="p3-s2">
+        <h3>Prove both paths work</h3>
+        <pre data-lang="bash"><code>python tools/lab07.py check proxy</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Lab 7 · proxy
+  PASS  Session-Proxy is deployed
+  PASS  The cluster has two instances  (courtside-league-a, courtside-league-b)
+  PASS  The probe writes through the proxy  (courtside-league-a)
+  PASS  The probe writes through the cluster  (courtside-league-a)
+  PASS  The probe reads through the reader endpoint  (courtside-league-b)
+
+All checks pass.</code></pre></div>
+        <p>If a probe check fails with <code>pg8000 is not vendored</code>, run the <code>pip install</code> step and deploy again. A timeout usually means a security group rule is missing; read the probe's log group, <code>/aws/lambda/courtside-lab07-db-probe</code>.</p>
+      </li>
+      <li class="step" id="p3-s3">
+        <h3>Cluster endpoint versus reader endpoint</h3>
+        <p>Predict first: which instance answers a read through the reader endpoint, and what happens to a <em>write</em> sent there?</p>
+        <pre data-lang="bash"><code>python tools/lab07.py load --target reader --op read --duration 10
+python tools/lab07.py load --target cluster --op read --duration 10
+python tools/lab07.py load --target reader --op write --duration 10</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>…
+  answered by: courtside-league-b at the start, courtside-league-b at the end
+…
+  answered by: courtside-league-a at the start, courtside-league-a at the end
+…
+  errors: DatabaseError x&lt;n&gt;</code></pre></div>
+        <p>The reader endpoint leads to a reader (with one reader, always <code>b</code>); the cluster endpoint always leads to the writer. The writes through the reader fail, and the error text (shown on the per-second lines) says PostgreSQL cannot run an <code>INSERT</code> in a read-only transaction: a replica is read-only, and an endpoint name cannot change that.</p>
+        <div class="callout rule"><span class="label">Rule to keep</span><p>Cluster endpoint: the current writer, for writes and reads that must see the latest write. Reader endpoint: load-balanced across replicas, for reads that can be slightly behind. In Aurora a replica is both the read scaler and the failover standby.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-4">Part 4 · Break (b): failover under load</h2>
+    <p class="lab-part">Two runs of the same load, four writes a second for two minutes, with a forced failover in the middle. The first goes through the proxy and the tool starts the failover for you. The second goes straight to the cluster endpoint and you start the failover yourself. Fill in the table as you go.</p>
+    <ol class="steps">
+      <li class="step" id="p4-s1">
+        <h3>Run 1: through the proxy</h3>
+        <pre data-lang="bash"><code>python tools/lab07.py load --target proxy --duration 120 --failover-after 20</code></pre>
+        <div class="expected"><span class="label">Expected (shape, not numbers)</span><pre data-lang="text" data-nocopy><code>write through proxy at 4/s for 120 s  (failover after 20 s)
+     0 s  4 ok  ok          courtside-league-a
+  …
+  &gt;&gt;&gt; failover started at 20 s: courtside-league-a -&gt; courtside-league-b
+  …   &lt;a few seconds of slow or failed calls&gt;
+  …   4 ok  ok          courtside-league-b
+
+Summary  480 calls, &lt;n&gt; failed (&lt;n&gt;%)
+  …
+  slowest successful call: &lt;n&gt; s (sent at &lt;n&gt; s)
+  answered by: courtside-league-a at the start, courtside-league-b at the end</code></pre></div>
+        <p>A proxy holds calls during the switch rather than failing them, so the per-second lines can skip a second or two (those calls finish late and count only in the summary), and <code>slowest successful call</code> shows how long a client waited. Aurora's documentation says a failover to a replica is typically finished in under 60 seconds, often under 30, and that a proxy can cut that by up to two thirds because it does not depend on DNS. Expect a short stall and few failed calls; the exact numbers vary from run to run.</p>
+      </li>
+      <li class="step" id="p4-s2">
+        <h3>Run 2: direct to the cluster endpoint, and you start the failover</h3>
+        <p>Find which instance is the writer now:</p>
+        <pre data-lang="bash"><code>aws rds describe-db-clusters --db-cluster-identifier courtside-league \
+  --query 'DBClusters[0].DBClusterMembers[].[DBInstanceIdentifier,IsClusterWriter]' --output text --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>courtside-league-a	False
+courtside-league-b	True</code></pre></div>
+        <p>Start the load in this terminal:</p>
+        <pre data-lang="bash"><code>python tools/lab07.py load --target cluster --duration 150</code></pre>
+        <p>About 20 seconds later, in your second terminal, write the one command that fails the cluster over to the instance that is <em>not</em> the writer, and run it:</p>
+        <pre data-lang="bash"><code>YOUR FAILOVER COMMAND --profile sandbox</code></pre>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>The RDS operation is <code>FailoverDBCluster</code>; it takes the cluster identifier and, optionally, the instance to promote.</p></div></details>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="bash"><code>aws rds failover-db-cluster --db-cluster-identifier courtside-league \
+  --target-db-instance-identifier courtside-league-a \
+  --query 'DBCluster.Status' --output text --profile sandbox</code></pre></div></details>
+        <p><strong>What to look for:</strong> the error text on the per-second lines, and the summary's failures and slowest call. A direct client can see two kinds of error in sequence. First, connections cut while the old writer restarts. Then, possibly, writes refused as read-only: the client reconnected to the cluster endpoint's name before DNS pointed it at the new writer, and reached the old one, now a reader. Whether you see either, and how much worse than the proxy run, depends on how many connections were open and how quickly the client resolves the name again.</p>
+        <div class="callout why"><span class="label">If the direct path does as well as the proxy</span><p>It can. A failover takes roughly 15 to 30 seconds by the RDS events, and either run may lose a call or two cut mid-statement (<code>InterfaceError</code>). Through the proxy, expect a gap of a few seconds between successful writes while it holds calls. Direct, the gap can be shorter and no write may be refused as read-only: at this load the probe holds only one or two connections, and Lambda resolves the new address quickly, so the direct path has little to lose. That is not a mistake on your part; the reveal below says when the difference becomes large.</p></div>
+        <p><strong>Where AWS shows the cause:</strong> the cluster's event list has the failover's start and finish times:</p>
+        <pre data-lang="bash"><code>aws rds describe-events --source-type db-cluster --source-identifier courtside-league --duration 30 \
+  --query 'Events[].[Date,Message]' --output text --profile sandbox</code></pre>
+        <details class="reveal"><summary>When the direct path suffers more, and why a proxy helps</summary><div class="reveal-body"><p>The cluster endpoint is a DNS name whose answer changes on failover. A client that held a connection loses it; a client that reconnects may still resolve the old address for a while (DNS caching, in the client and in between). The proxy holds the client connections itself, watches the cluster for the new writer, and points its pooled database connections there, so clients see a pause rather than a broken connection and never act on stale DNS.</p><p>The difference grows with what this probe does not have: many open connections that all break at once and reconnect together, clients or pools that cache DNS answers (a Java application with default settings, for example), and application code without retries. That is the setting in which AWS quotes a proxy cutting failover time by up to two thirds, and the one the exam describes.</p></div></details>
+        <div class="table-wrap"><table class="compare l07-table" id="l07-compare">
+          <thead><tr><th></th><th>Through the proxy</th><th>Direct (cluster endpoint)</th></tr></thead>
+          <tbody>
+            <tr><th>Failed calls</th><td><input data-k="p-failed" aria-label="Proxy failed calls"></td><td><input data-k="d-failed" aria-label="Direct failed calls"></td></tr>
+            <tr><th>Seconds of trouble</th><td><input data-k="p-secs" aria-label="Proxy seconds of trouble"></td><td><input data-k="d-secs" aria-label="Direct seconds of trouble"></td></tr>
+            <tr><th>Slowest successful call</th><td><input data-k="p-slow" aria-label="Proxy slowest successful call"></td><td><input data-k="d-slow" aria-label="Direct slowest successful call"></td></tr>
+            <tr><th>Kinds of error</th><td><input data-k="p-kinds" aria-label="Proxy error kinds"></td><td><input data-k="d-kinds" aria-label="Direct error kinds"></td></tr>
+          </tbody>
+        </table></div>
+        <p>Your entries are saved in this browser only.</p>
+        <pre data-lang="bash"><code>python tools/lab07.py check proxy</code></pre>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p>Both runs recovered by themselves and <code>check proxy</code> passes again. You can say what a proxy changes during a failover, when that difference is large and when it is small, and you have your two runs' numbers to compare.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x1">Stretch X1 · Leaderboard in Valkey</h2>
+    <p class="lab-part">Optional. <code>Session-Cache</code> is ElastiCache Serverless for Valkey and a function in the VPC that keeps the scoring leaderboard in a sorted set. It bills by the hour; this part destroys it at its end.</p>
+    <ol class="steps">
+      <li class="step" id="x1-s1">
+        <h3>Deploy, load the board, read the top five</h3>
+        <p>The function's client library is redis-py, which works unchanged with Valkey. Like the probe's driver in Part 2, it is pure Python and goes into the function's code folder first:</p>
+        <pre data-lang="bash"><code>python -m pip install --target src/lab07/leaderboard/vendor redis
+ls src/lab07/leaderboard/vendor</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>redis  redis-&lt;version&gt;.dist-info</code></pre></div>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Session-Cache --profile sandbox)
+python tools/lab07.py leaderboard load
+python tools/lab07.py leaderboard top
+python tools/lab07.py leaderboard bump --player "Malik Ostrander" --by 3
+python tools/lab07.py leaderboard top</code></pre>
+        <p>The deploy takes several minutes. <code>load</code> replays the first six games with <code>gamesim</code> and stores each player's points with one <code>ZADD</code>; <code>top</code> is one <code>ZREVRANGE … WITHSCORES</code>; <code>bump</code> is <code>ZINCRBY</code>, and the order updates itself. Read <code>src/lab07/leaderboard/handler.py</code>: the client is created once, outside the handler, so warm invocations reuse its connections, and each operation is one call (<code>r.zincrby(…)</code>, <code>r.zrevrange(…)</code>). This is how a real application talks to ElastiCache.</p>
+        <details class="reveal"><summary>What the library sends underneath</summary><div class="reveal-body"><p>Not an AWS API call: Valkey's own protocol (RESP), over TLS, to port 6379 on the cache's private endpoint. A command is an array of length-prefixed strings; <code>bump</code> becomes</p><pre data-lang="text" data-nocopy><code>*4\r\n$7\r\nZINCRBY\r\n$25\r\ncourtside:leaders:2026-27\r\n$1\r\n3\r\n$15\r\nMalik Ostrander\r\n</code></pre><p>and the reply is the new score as a string. Managing the cache (create, describe, delete) is the ElastiCache API, signed with IAM; reading and writing its data is only this protocol, from inside the VPC, allowed by the security group.</p></div></details>
+        <div class="callout why"><span class="label">Why a cache for this</span><p>"Top N by score, updated constantly, read by everyone" is a sorted set's whole job, in memory, in logarithmic time. The same query in SQL is a sort over every player on every read.</p><p>ElastiCache has two roles, and this stretch shows the second. <strong>A cache in front of a database</strong> keeps copies of frequent answers so repeated reads skip the database (lazy loading, write-through, TTLs); Part 2's standings snapshot is that pattern, with DynamoDB as the copy. <strong>An in-memory data store</strong> keeps a live structure the database is bad at, here a ranking that each score updates directly. In a real system the database would hold every player's scoring history and the sorted set would be its fast live view, rebuildable from it at any time. This lab's league database stores no player points, so the board is loaded straight from the simulated box scores.</p></div>
+      </li>
+      <li class="step" id="x1-s2">
+        <h3>Destroy it</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk destroy Session-Cache --profile sandbox)</code></pre>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x2">Stretch X2 · DAX in front of the games table</h2>
+    <p class="lab-part">Optional. <code>Session-Dax</code> is a one-node DAX (DynamoDB Accelerator) cluster in the arena VPC's private subnets, in front of Part 1's games table, and a function in the VPC that makes the same <code>GetItem</code> calls straight to DynamoDB and through DAX, and times each one. It bills by the hour ($0.04 per node-hour for <code>dax.t3.small</code>); this part destroys it at its end.</p>
+    <ol class="steps">
+      <li class="step" id="x2-s1">
+        <h3>Deploy, then time the same reads with and without DAX</h3>
+        <p>DAX is a cache built only for DynamoDB. It speaks DynamoDB's API (<code>GetItem</code>, <code>Query</code>, …), so the application swaps its client for DAX's and keeps its calls. It is not tied to a table: each request names its table as usual, and DAX reads DynamoDB with <em>its own</em> IAM role, which here allows only the games table. Its Python client is pure Python, so it goes into the function's code folder like the drivers before it; <code>--no-deps</code> because the Lambda runtime already has botocore:</p>
+        <pre data-lang="bash"><code>python -m pip install --target src/lab07/dax_bench/vendor --no-deps amazon-dax-client six antlr4-python3-runtime==4.13.2
+ls src/lab07/dax_bench/vendor</code></pre>
+        <div class="expected"><span class="label">Expected (shape)</span><pre data-lang="text" data-nocopy><code>amazondax  antlr4  six.py  (and a .dist-info folder for each)</code></pre></div>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Session-Dax --profile sandbox)
+python tools/lab07.py dax-bench</code></pre>
+        <p>The deploy takes several minutes, most of it the DAX node. The benchmark reads 50 games: five rounds straight to DynamoDB, then one pass through DAX, then five more rounds through DAX. Predict before you run: which of the three lines is fastest, and is any of them slower than going straight to DynamoDB?</p>
+        <div class="expected"><span class="label">Expected (an example; your numbers will differ, their order should not)</span><pre data-lang="text" data-nocopy><code>GetItem on 50 games, 5 rounds, eventually consistent reads
+                         p50      p90      p99     calls
+  direct to DynamoDB    4.63 ms  5.56 ms  7.49 ms    250
+  DAX, first pass       7.22 ms 10.70 ms 20.75 ms     50
+  DAX, repeat           2.04 ms  2.40 ms  4.46 ms    250
+  first call: direct 6.2 ms, DAX 1541.3 ms (a new DAX client discovers the nodes and opens TLS connections)</code></pre></div>
+        <p>The <strong>first pass</strong> is all misses: the function asks DAX, DAX asks DynamoDB, keeps the item and answers, so it is <em>slower</em> than going direct. The <strong>repeat</strong> rounds are hits, answered from DAX's memory, and clearly faster than going direct (about twice as fast from Python). AWS quotes microseconds for DAX; that is the time inside the node. These 2 ms are end to end from Python: encoding, TLS, the network hop and decoding, which a Java or Go client does faster. The comparison that matters is with the direct line, which pays the same costs plus DynamoDB's own read. A one-off rerun within five minutes shows a fast first pass too: the items are still in DAX's item cache, whose time to live is five minutes by default.</p>
+        <p>The first call through DAX takes a second or more: creating the client finds the cluster's nodes and opens TLS connections to them. That is why <code>src/lab07/dax_bench/handler.py</code> creates it once per execution environment, like the probe's TLS context and the leaderboard's redis client. Created on every invocation, DAX would make each request slower, not faster.</p>
+        <details class="reveal"><summary>Where is the difference in the code?</summary><div class="reveal-body"><p>Only in the client. The direct path is <code>boto3.client("dynamodb")</code>; the DAX path is <code>AmazonDaxClient(endpoint_url=...)</code> with the cluster's <code>daxs://</code> discovery endpoint. Both then make the identical call, <code>get_item(TableName=..., Key=..., ConsistentRead=...)</code>. Underneath, DAX's client does not send HTTPS to DynamoDB: it speaks DAX's own protocol over TLS to port 9111 on the nodes in the VPC, which the security group allows only from this function.</p></div></details>
+      </li>
+      <li class="step" id="x2-s2">
+        <h3>Ask for strongly consistent reads</h3>
+        <pre data-lang="bash"><code>python tools/lab07.py dax-bench --consistent</code></pre>
+        <p>Predict first: with <code>ConsistentRead=true</code>, what happens to the DAX repeat line?</p>
+        <details class="reveal"><summary>What you should see, and why</summary><div class="reveal-body"><p>All three lines land close together, near the direct line: the repeat rounds through DAX are no faster than the first pass. A strongly consistent read must reflect every write that succeeded before it, and DAX's copy may be older, so DAX passes these reads straight to DynamoDB and caches nothing. Passing through adds little, but it buys nothing either.</p></div></details>
+        <div class="callout trap"><span class="label">Exam trap</span><p>"Needs strongly consistent reads at lower latency" is <strong>not</strong> a DAX scenario. DAX helps eventually consistent reads of items read again and again: a read-heavy table, the same items, "microsecond latency", "minimal application changes". It does nothing for strongly consistent reads, and it makes one-off reads slower.</p></div>
+        <div class="callout why"><span class="label">DAX or ElastiCache?</span><p><strong>DAX</strong> caches DynamoDB only, with no caching code: read-through (a miss fills the cache) and write-through (writes sent through DAX go to the table and update its item cache). Query results have their own cache, which writes do not update, and anything that writes to the table without going through DAX leaves stale copies until their TTL runs out. <strong>ElastiCache</strong> (X1) caches anything, but your code decides what to store and when (cache-aside, TTLs), and it doubles as a data store with structures like sorted sets. On the exam, "DynamoDB" plus "microseconds" or "no rewrite" points to DAX; "cache query results from RDS" or "session store" or "leaderboard" points to ElastiCache. See <a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.consistency.html">DAX and DynamoDB consistency models</a>.</p></div>
+      </li>
+      <li class="step" id="x2-s3">
+        <h3>Destroy it</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk destroy Session-Dax --profile sandbox)</code></pre>
+        <p>Like the other stacks with a function in the VPC, the destroy can wait several minutes for Lambda to release its network interfaces.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x3">Stretch X3 · Connection storm</h2>
+    <p class="lab-part">Optional, and only while <code>Session-Proxy</code> is still deployed. One probe invocation opens many connections at once and holds them for three seconds.</p>
+    <ol class="steps">
+      <li class="step" id="x3-s1">
+        <h3>Many connections, direct and through the proxy</h3>
+        <pre data-lang="bash"><code>python tools/lab07.py storm --target cluster --connections 300
+python tools/lab07.py storm --target proxy --connections 300</code></pre>
+        <div class="expected"><span class="label">Expected (shape)</span><pre data-lang="text" data-nocopy><code>Opening 300 connections at once through the cluster
+  opened 300 of 300 in &lt;n&gt; ms
+  while they were open, the database had &lt;about 300&gt; sessions for this user (pg_stat_activity)
+Opening 300 connections at once through the proxy
+  opened 300 of 300 in &lt;n&gt; ms
+  while they were open, the database had &lt;a handful&gt; sessions for this user (pg_stat_activity)</code></pre></div>
+        <p>Predict before you run: how many sessions will the database itself have in each case? The probe counts them from inside one of its own connections while all of them are open. Direct, every client connection is a PostgreSQL session (a server process with its own memory). Through the proxy, client connections are not database connections: the proxy lends a few pooled database connections to whichever client is running a statement, and limits its pool to a share of the database's limit (50% here, <code>maxConnectionsPercent</code>).</p>
+        <p>Both runs open all 300. PostgreSQL's <code>max_connections</code> on Serverless v2 is derived from the cluster's <em>maximum</em> capacity, not its current one; at this lab's maximum of 2 ACUs it is 411, so 300 fit even direct. With hundreds of Lambda environments each holding connections, or a lower maximum capacity, the direct path is the one that runs out, and the error is the database refusing a new connection. Check the limit yourself with <code>SHOW max_connections</code> through the Data API.</p>
+        <p>The CloudWatch metric <code>DatabaseConnections</code> is sampled once a minute, so a three-second storm can fall between samples; that is why the probe counts the sessions itself.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x4">Stretch X4 · Point-in-time recovery</h2>
+    <p class="lab-part">Optional. Aurora keeps continuous backups for the retention period (one day here) and restores to any second inside it, always into a <em>new</em> cluster.</p>
+    <ol class="steps">
+      <li class="step" id="x4-s1">
+        <h3>Restore ten minutes ago into a new cluster, then delete it</h3>
+        <pre data-lang="bash"><code>python tools/lab07.py pitr --minutes-ago 10
+aws rds describe-db-clusters --db-cluster-identifier courtside-league-pitr \
+  --query 'DBClusters[0].[Status,DBClusterMembers]' --output json --profile sandbox</code></pre>
+        <p>The tool prints the restorable window, then starts the restore. The window has two ends. The earliest is the start of the retention period, or the cluster's creation if that is later. The latest is usually a few minutes behind now, but only while an instance runs: Aurora moves it forward as the running instance sends its log to the backup. If the database has paused, overnight for example, the latest restorable time stays at the moment of the pause, possibly hours behind. When the time you ask for is past it, the tool restores to the latest restorable time instead and says so. Nothing is lost that way, because nothing can change while the database is paused.</p>
+        <div class="callout why"><span class="label">Why it matters</span><p><code>LatestRestorableTime</code> on the cluster answers "how far forward can I restore?". Read it before you pick a time; RDS refuses a time outside the window with <code>InvalidParameterValue</code>.</p></div>
+        <p>The new cluster has storage and no instance, so it bills only storage, and you cannot query it until you add an instance. That is the lesson: recovery gives you a second database to compare with and copy from, never an in-place rewind (Aurora MySQL's Backtrack is the exception). When its status is <code>available</code>, delete it:</p>
+        <pre data-lang="bash"><code>python tools/lab07.py cleanup</code></pre>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-5">Part 5 · Wrap up</h2>
+    <ol class="steps">
+      <li class="step" id="p5-s1">
+        <h3>Fail back, then switch off the session stack</h3>
+        <pre data-lang="bash"><code>python tools/lab07.py failback
+(cd infra &amp;&amp; npx cdk destroy Session-Proxy --profile sandbox)</code></pre>
+        <p><code>failback</code> makes <code>courtside-league-a</code> the writer again, or says there is nothing to do. Do it first because destroying <code>Session-Proxy</code> deletes <code>courtside-league-b</code>; if that were the writer, Aurora would have to fail over again in the middle of the destroy. Expect the destroy to take 10 to 20 minutes: the proxy, the instance, and the probe function's network interfaces in the VPC, which Lambda releases slowly.</p>
+      </li>
+      <li class="step" id="p5-s2">
+        <h3>Prove the platform is back to its always-on shape</h3>
+        <pre data-lang="bash"><code>python tools/lab07.py check all
+python tools/courtside.py status</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Lab 7 · all
+  PASS  Table courtside-lab07-games exists
+  …
+  PASS  Minimum capacity is 0 ACUs (it may pause)  (MinCapacity 0.0, SecondsUntilAutoPause 300)
+  …
+  PASS  Standings agree with the scoreboard's final scores  (…)
+  …
+  PASS  Session-Proxy is gone
+  PASS  No RDS Proxy exists (a proxy keeps every instance awake)
+  PASS  Only courtside-league-a is in the cluster
+  PASS  courtside-league-a is the writer
+  NOTE  Whether it has paused shows only after 5 idle minutes (20 after an administrative change): python tools/lab07.py paused
+
+All checks pass.</code></pre></div>
+        <p><code>status</code> must show no session stack and nothing billing by the hour; the cluster's instance is listed as Serverless v2 with automatic pause. If it lists a session stack (for example <code>Session-Cache</code>), run <code>python tools/courtside.py off</code> and check again.</p>
+      </li>
+      <li class="step" id="p5-s3">
+        <h3>Confirm it can pause again</h3>
+        <p>Removing an instance and a proxy are administrative changes, so give it about half an hour, then:</p>
+        <pre data-lang="bash"><code>python tools/lab07.py paused --minutes 60</code></pre>
+        <p>You want the last values to be <code>0</code>. Aurora also records each pause and resume as an event (RDS-EVENT-0370 to 0374), and reading events does not wake the instance:</p>
+        <pre data-lang="bash"><code>aws rds describe-events --source-type db-instance --source-identifier courtside-league-a --duration 120 \
+  --query 'Events[].[Date,Message]' --output text --profile sandbox</code></pre>
+        <p>If the capacity never reaches zero, something is holding a connection: a forgotten SQL client, a proxy, or a script calling the Data API every few minutes. Aurora writes the reason it did not pause into the instance's own log, but do not open that log from the console or with <code>describe-db-log-files</code>: describing or downloading a paused instance's log files wakes it.</p>
+      </li>
+      <li class="step" id="p5-s4">
+        <h3>What stays</h3>
+        <p><code>Courtside-League</code>: the cluster with one Serverless v2 instance that pauses itself, the Data API, the RDS-managed secret, the snapshot table, the standings function and its two routes, and the games table with its <code>by-date</code> index. Idle, it costs storage and $0.40 a month for the secret. The standings panel stays live from the snapshot and never wakes the database; only your <code>sync</code> does. After more games finish (Lab 5 plays some), run <code>python tools/lab07.py sync</code> to bring the standings up to date. Lab 9 rotates the secret; Lab 10's stretch measures a failover with <code>Session-Proxy</code> again.</p>
+      </li>
+      <li class="step" id="p5-s5">
+        <h3>Say it back</h3>
+        <div class="check-yourself">
+          <h3>Check yourself</h3>
+          <details class="reveal"><summary>What does an Aurora Serverless v2 instance with minimum capacity 0 cost while paused, and what wakes it?</summary>
+            <div class="reveal-body"><p>Nothing for the instance; the cluster still pays for storage (and here, the secret). Any connection attempt, even one with a wrong password, a Data API call (whose first attempt fails with DatabaseResumingException), and some administrative operations wake it, in about 15 seconds.</p></div></details>
+          <details class="reveal"><summary>Why does no public request ever reach the database, and what does that cost you?</summary>
+            <div class="reveal-body"><p>The public routes read a snapshot in DynamoDB that sync computed in SQL; the function has no permission on the cluster. Visitors therefore cannot wake it or keep it awake. The cost is freshness: standings are as of the last sync.</p></div></details>
+          <details class="reveal"><summary>How can sync reach the database from your laptop when it has no public address?</summary>
+            <div class="reveal-body"><p>Through the RDS Data API: an AWS HTTPS endpoint authorised by IAM that runs the SQL on the writer with credentials from Secrets Manager. The network path into the VPC is AWS's, not yours.</p></div></details>
+          <details class="reveal"><summary>A table keyed on game_id needs "games on a date" answered cheaply. GSI or LSI, and why?</summary>
+            <div class="reveal-body"><p>GSI: it can use a different partition key (date) and can be added to an existing table. An LSI keeps the table's partition key, only changes the sort key, and exists only from table creation.</p></div></details>
+          <details class="reveal"><summary>What does a proxy change during a failover, and when does it matter most?</summary>
+            <div class="reveal-body"><p>The proxy keeps client connections open, detects the new writer itself and moves its pooled database connections, so it does not wait for the cluster endpoint's DNS to change. Direct clients lose their connection and may reconnect to the old writer through stale DNS. It matters most with many connections, clients that cache DNS, and code without retries; with one client that reconnects at once, as in this lab, the two paths can look alike.</p></div></details>
+          <details class="reveal"><summary>Why must Session-Proxy be gone for the database to pause?</summary>
+            <div class="reveal-body"><p>An RDS Proxy keeps a connection open to every instance in its target cluster, and an instance with an open user connection never pauses. That is also why a proxy and scale-to-zero do not go together on a platform stack.</p></div></details>
+        </div>
+      </li>
+    </ol>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  var table = document.getElementById("l07-compare");
+  if (!table || !window.SAA || !SAA.store) { return; }
+  var saved = SAA.store.get("lab07-compare", {}) || {};
+  Array.prototype.forEach.call(table.querySelectorAll("input[data-k]"), function (input) {
+    var key = input.getAttribute("data-k");
+    if (typeof saved[key] === "string") { input.value = saved[key]; }
+    input.addEventListener("input", function () {
+      saved[key] = input.value;
+      SAA.store.set("lab07-compare", saved);
+    });
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1023 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab: capstone review · Module 13 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  .lab-map { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin: 18px 0; padding: 0; list-style: none; }
+  .lab-map li { margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14.5px; }
+  .lab-map b { display: block; }
+  .lab-map span { color: var(--muted); font-size: 13px; }
+  figure.diagram.l13-scroll { overflow-x: auto; }
+  figure.diagram.l13-scroll svg { min-width: 660px; }
+  svg .l13-dash { stroke-dasharray: 5 4; }
+  .l13-index { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 18px; padding: 0; list-style: none; font-size: 14.5px; }
+  .l13-round { margin: 0 0 26px; padding: 4px 18px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+  .l13-round > h3 { margin-top: 14px; }
+  .l13-prompt { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 12px; }
+  .l13-kind { display: block; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  .l13-rate, .l13-pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 4px; }
+  .l13-rate > span:first-child, .l13-pick > span:first-child { font-size: 13.5px; color: var(--muted); }
+  .l13-rate button[aria-pressed="true"], .l13-pick button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+  .l13-rate button[aria-pressed="true"]::before, .l13-pick button[aria-pressed="true"]::before { content: "✓ "; }
+  .l13-rated { font-size: 13px; color: var(--muted); }
+  .l13-scn { margin: 0 0 18px; }
+  .l13-verdict { font-weight: 700; margin: 0 0 8px; }
+  .l13-az { margin: 0 0 12px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+  .l13-az > p { margin-bottom: 6px; }
+  .l13-az-a { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border-strong); }
+  .l13-note { display: block; width: 100%; min-height: 70px; margin: 6px 0 10px; padding: 8px 10px; font: inherit; font-size: 14.5px; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+  .l13-weak li { margin: 8px 0; }
+</style>
+</head>
+<body data-root="../../" data-module="m13" data-page="lab">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 13 · Lab</p>
+    <h1>Capstone review: explain Courtside back to yourself</h1>
+    <p class="lede">No build and no deploy. You walk the platform you built in Labs 0 to 12, component by component, and answer the three questions exam scenarios keep asking: why this and not the alternative, how it fails, and what it costs or how it scales. Then you change one requirement at a time, take away an Availability Zone, halve the budget, and decide what to do with Courtside after the exam.</p>
+    <ul class="chips">
+      <li class="chip">About 1 h 35</li>
+      <li class="chip accent">All four exam domains</li>
+      <li class="chip" data-steps-counter>0 steps done</li>
+      <li class="chip" id="l13-rated-chip">0 of 39 prompts rated</li>
+    </ul>
+  </div>
+
+  <section class="wide">
+    <div class="callout why"><span class="label">How this page was checked</span><p>This lab deploys nothing, so it has no stacks to synthesize. Every statement about Courtside comes from the reviewed build and check notes of Labs 0 to 12 and their pages, and every price is marked with how far it was verified. Labs 0 to 12 were checked offline and then run end to end in a real account; where a behaviour is still the design's prediction rather than something seen, the answer says so. If your own runs showed something different, trust what you saw and open an issue in the repository.</p></div>
+
+    <h2 id="what-you-build">What you do</h2>
+    <p>A worksheet in seven parts. Nothing on it needs the platform to be running: it helps to have the Courtside site open if it is still up, and the worksheet works either way. Your self-ratings are saved in this browser, so you can stop and come back.</p>
+    <ul class="lab-map">
+      <li><b>Part 1 · Orientation</b><span>5 min · the whole platform on one diagram</span></li>
+      <li><b>Part 2 · Component rounds</b><span>50 min · 13 components, 39 prompts, rate each one</span></li>
+      <li><b>Part 3 · Change one constraint</b><span>12 min · 8 exam-style design changes</span></li>
+      <li><b>Part 4 · Lose an Availability Zone</b><span>8 min · predict, then check, 12 pieces</span></li>
+      <li><b>Part 5 · Halve the budget</b><span>10 min · the real cost table, what to cut</span></li>
+      <li><b>Part 6 · Scorecard</b><span>5 min · your weakest components and where to review</span></li>
+      <li><b>Part 7 · Wrap up</b><span>5 min · keep it, switch sessions off, or remove it all</span></li>
+    </ul>
+    <div class="callout cost"><span class="label">Cost</span>
+      <p><strong>Platform stacks, idle:</strong> this lab adds none. Courtside as a whole costs about $2 a month while idle (Part 5 has the line-by-line table).</p>
+      <p><strong>Session stacks, per hour:</strong> none. Nothing on this page deploys anything; only the optional commands in Parts 1 and 7 call AWS, and they only read, switch off or delete.</p>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="part-1">Part 1 · Orientation</h2>
+    <p class="lab-part">Courtside is one platform that grew lab by lab. Green, solid boxes are platform stacks (<code>Courtside-…</code>, tag <code>billing=always-on</code>): deployed once, left running, costing nothing or cents while idle. Blue, dashed boxes are session stacks (<code>Session-…</code>, tag <code>billing=session</code>): switched on for a sitting because they bill by the hour, and destroyed at its end. A session stack may read from the platform; the platform never depends on a session stack.</p>
+    <figure class="diagram l13-scroll">
+      <svg viewBox="0 0 800 560" role="img" aria-labelledby="fig-l13-title">
+        <title id="fig-l13-title">Courtside as built after Lab 12. Left, always on: fans reach CloudFront (Lab 8), which serves a private site bucket and forwards /api/* to the shared HTTP API (Lab 0). The API invokes Lambda functions outside the VPC for scores (Lab 0), stats (Lab 4), plays (Lab 5), film (Lab 6), standings (Lab 7) and shot zones (Lab 11). They read the scores table, the plays table fed by the SNS to SQS pipeline (Lab 5), the film archive (Lab 6) and the standings snapshot (Lab 7). The pipeline also feeds the shot-chart lake through Firehose (Lab 11). The arena VPC (Lab 2) holds the Aurora Serverless v2 cluster with one instance in AZ a (Lab 7). Also always on: the playbook vault (Lab 1), the scouting vault with its KMS key (Lab 9), the container image repository (Lab 4), the ops alarms and dashboard (Lab 10) and the film replica in us-east-1 (Lab 6). Right, only during a sitting, attached to the arena VPC: Session-Nat and Session-Probes (Lab 2), Session-Fleet (Lab 3), Session-Fargate (Lab 4), Session-Proxy (Lab 7), Session-Dns (Lab 8), Session-Waf and Session-Detectors (Lab 9), Session-GameDay (Lab 10), Session-Waste and Session-Spot (Lab 12), plus three stretch-only session stacks.</title>
+        <defs>
+          <marker id="l13-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead"/></marker>
+        </defs>
+        <rect x="10" y="10" width="555" height="540" rx="12" class="d-zone"/>
+        <text x="24" y="30" class="d-allow">Always on: platform stacks (Courtside-…)</text>
+        <rect x="575" y="10" width="215" height="540" rx="12" class="d-zone"/>
+        <text x="585" y="30" class="d-muted">Only during a sitting (Session-…)</text>
+
+        <rect x="20" y="42" width="110" height="44" rx="8" class="d-box"/>
+        <text x="75" y="61" text-anchor="middle" class="d-title">Fans</text>
+        <text x="75" y="78" text-anchor="middle" class="d-muted">browser</text>
+        <rect x="160" y="42" width="170" height="44" rx="8" class="d-box-allow"/>
+        <text x="245" y="61" text-anchor="middle" class="d-title">CloudFront</text>
+        <text x="245" y="78" text-anchor="middle" class="d-muted">OAC, 5 s API cache · L8</text>
+        <rect x="360" y="42" width="180" height="44" rx="8" class="d-box-allow"/>
+        <text x="450" y="61" text-anchor="middle" class="d-title">Site bucket</text>
+        <text x="450" y="78" text-anchor="middle" class="d-muted">private · L8</text>
+
+        <rect x="160" y="112" width="170" height="44" rx="8" class="d-box-allow"/>
+        <text x="245" y="131" text-anchor="middle" class="d-title">Shared HTTP API</text>
+        <text x="245" y="148" text-anchor="middle" class="d-muted">read-only, throttled · L0</text>
+        <rect x="360" y="112" width="180" height="44" rx="8" class="d-box-allow"/>
+        <text x="450" y="131" text-anchor="middle" class="d-title">Playbook vault</text>
+        <text x="450" y="148" text-anchor="middle" class="d-muted">roles, tags, SCP · L1</text>
+
+        <rect x="20" y="182" width="520" height="50" rx="8" class="d-box-allow"/>
+        <text x="280" y="203" text-anchor="middle" class="d-title">Lambda functions, outside the VPC</text>
+        <text x="280" y="221" text-anchor="middle" class="d-muted">scores L0 · stats L4 · plays L5 · film L6 · standings L7 · shot zones L11</text>
+
+        <rect x="20" y="262" width="125" height="50" rx="8" class="d-box-allow"/>
+        <text x="82" y="283" text-anchor="middle" class="d-title">Scores table</text>
+        <text x="82" y="301" text-anchor="middle" class="d-muted">DynamoDB · L0</text>
+        <rect x="155" y="262" width="125" height="50" rx="8" class="d-box-allow"/>
+        <text x="217" y="283" text-anchor="middle" class="d-title">SNS → SQS ×3</text>
+        <text x="217" y="301" text-anchor="middle" class="d-muted">+ plays table · L5</text>
+        <rect x="290" y="262" width="120" height="50" rx="8" class="d-box-allow"/>
+        <text x="350" y="283" text-anchor="middle" class="d-title">Film archive</text>
+        <text x="350" y="301" text-anchor="middle" class="d-muted">S3 versioned · L6</text>
+        <rect x="420" y="262" width="120" height="50" rx="8" class="d-box-allow"/>
+        <text x="480" y="283" text-anchor="middle" class="d-title">Standings</text>
+        <text x="480" y="301" text-anchor="middle" class="d-muted">snapshot · L7</text>
+
+        <rect x="20" y="332" width="180" height="56" rx="8" class="d-box-allow"/>
+        <text x="110" y="355" text-anchor="middle" class="d-title">Shot-chart lake</text>
+        <text x="110" y="374" text-anchor="middle" class="d-muted">Firehose → Parquet · L11</text>
+        <rect x="210" y="326" width="330" height="80" rx="10" class="d-zone"/>
+        <text x="222" y="344" class="d-muted">Arena VPC · L2: two AZs, gateway endpoints</text>
+        <rect x="225" y="352" width="300" height="44" rx="8" class="d-box-allow"/>
+        <text x="375" y="371" text-anchor="middle" class="d-title">Aurora Serverless v2 · L7</text>
+        <text x="375" y="388" text-anchor="middle" class="d-muted">one instance in AZ a, pauses when idle</text>
+
+        <rect x="20" y="425" width="160" height="50" rx="8" class="d-box-allow"/>
+        <text x="100" y="446" text-anchor="middle" class="d-title">Scouting vault</text>
+        <text x="100" y="464" text-anchor="middle" class="d-muted">KMS key · L9</text>
+        <rect x="190" y="425" width="160" height="50" rx="8" class="d-box-allow"/>
+        <text x="270" y="446" text-anchor="middle" class="d-title">Container image</text>
+        <text x="270" y="464" text-anchor="middle" class="d-muted">ECR, CodeBuild · L4</text>
+        <rect x="360" y="425" width="180" height="50" rx="8" class="d-box-allow"/>
+        <text x="450" y="446" text-anchor="middle" class="d-title">Ops alarms</text>
+        <text x="450" y="464" text-anchor="middle" class="d-muted">dashboard · L10</text>
+        <rect x="20" y="492" width="250" height="46" rx="8" class="d-box-allow"/>
+        <text x="145" y="511" text-anchor="middle" class="d-title">Film replica, us-east-1</text>
+        <text x="145" y="528" text-anchor="middle" class="d-muted">Cross-Region Replication · L6</text>
+
+        <path d="M130 64 H158" class="d-line" marker-end="url(#l13-arrow)"/>
+        <path d="M330 64 H358" class="d-line" marker-end="url(#l13-arrow)"/>
+        <path d="M245 86 V110" class="d-line" marker-end="url(#l13-arrow)"/>
+        <text x="252" y="102" class="d-muted">/api/*</text>
+        <path d="M245 156 V180" class="d-line" marker-end="url(#l13-arrow)"/>
+        <path d="M82 232 V260" class="d-line" marker-end="url(#l13-arrow)"/>
+        <path d="M350 232 V260" class="d-line" marker-end="url(#l13-arrow)"/>
+        <path d="M480 232 V260" class="d-line" marker-end="url(#l13-arrow)"/>
+        <path d="M190 312 L160 330" class="d-line" marker-end="url(#l13-arrow)"/>
+
+        <rect x="585" y="40" width="195" height="34" rx="8" class="d-box-info l13-dash"/>
+        <text x="682" y="62" text-anchor="middle">Session-Nat · L2</text>
+        <rect x="585" y="82" width="195" height="34" rx="8" class="d-box-info l13-dash"/>
+        <text x="682" y="104" text-anchor="middle">Session-Probes · L2</text>
+        <rect x="585" y="124" width="195" height="34" rx="8" class="d-box-info l13-dash"/>
+        <text x="682" y="146" text-anchor="middle">Session-Fleet · L3</text>
+        <rect x="585" y="166" width="195" height="34" rx="8" class="d-box-info l13-dash"/>
+        <text x="682" y="188" text-anchor="middle">Session-Fargate · L4</text>
+        <rect x="585" y="208" width="195" height="34" rx="8" class="d-box-info l13-dash"/>
+        <text x="682" y="230" text-anchor="middle">Session-Proxy · L7</text>
+        <rect x="585" y="250" width="195" height="34" rx="8" class="d-box-info l13-dash"/>
+        <text x="682" y="272" text-anchor="middle">Session-Dns · L8</text>
+        <rect x="585" y="292" width="195" height="34" rx="8" class="d-box-info l13-dash"/>
+        <text x="682" y="314" text-anchor="middle">Session-Waf, -Detectors · L9</text>
+        <rect x="585" y="334" width="195" height="34" rx="8" class="d-box-info l13-dash"/>
+        <text x="682" y="356" text-anchor="middle">Session-GameDay · L10</text>
+        <rect x="585" y="384" width="195" height="34" rx="8" class="d-box-info l13-dash"/>
+        <text x="682" y="406" text-anchor="middle">Session-Waste, -Spot · L12</text>
+        <path d="M583 375 H542" class="d-line" marker-end="url(#l13-arrow)"/>
+        <text x="585" y="448" class="d-muted">Stretch only:</text>
+        <text x="585" y="468" class="d-muted">Session-NoWayOut · L4</text>
+        <text x="585" y="486" class="d-muted">Session-Cache · L7</text>
+        <text x="585" y="504" class="d-muted">Session-Stream · L11</text>
+        <text x="585" y="522" class="d-muted">Read the platform; never</text>
+        <text x="585" y="538" class="d-muted">the other way round.</text>
+      </svg>
+      <figcaption>Green solid boxes: always on. Blue dashed boxes: only during a sitting, then destroyed. Lab 3 and Lab 12 add no platform stack at all; Lab 13 adds nothing. The arrow from the session stacks is the one-way rule: they attach to the arena VPC and read platform parameters.</figcaption>
+    </figure>
+
+    <div class="callout rule"><span class="label">How to use this page</span>
+      <p>Answer from memory first, out loud or on paper, before you open a model answer. Then reveal it and rate yourself honestly: <strong>Got it</strong> if you named the deciding reason, <strong>Shaky</strong> if you had the right idea but not the reason, <strong>Missed</strong> if you did not have it. A shaky answer you call "got it" is a question you will miss in December. Part 6 turns the ratings into a review list.</p>
+    </div>
+
+    <ol class="steps">
+      <li class="step" id="p1-s1">
+        <h3>Optional: look at what still runs</h3>
+        <p>If Courtside is still deployed, open it beside this page. These commands only read. If you tore it down, or never had it up, skip this step: nothing below depends on it.</p>
+        <pre data-lang="bash"><code>cd ~/Developer/aws-learning
+aws login --profile default
+aws login --profile sandbox
+source .venv/bin/activate
+python tools/courtside.py ready 13
+python tools/courtside.py open</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Is the platform ready for lab 13?
+  ok    lab00  Courtside-Scores  …
+  …
+https://&lt;distribution&gt;.cloudfront.net</code></pre></div>
+        <p><code>ready 13</code> lists every platform stack Labs 0 to 12 leave behind and warns if a session stack is still switched on. <code>open</code> prints the site's address.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="wide">
+    <h2 id="part-2">Part 2 · Component rounds</h2>
+    <p class="lab-part">Thirteen rounds, one per lab, three prompts each. Each prompt is one of three kinds: <strong>why this and not that</strong> (the choice against the alternative an exam option would offer), <strong>how it fails</strong> (a break from that lab, and what protects against it), and <strong>what it costs, or how it scales or secures</strong>. About a minute and a quarter per prompt if you answer aloud; writing every answer down adds 15 to 20 minutes to the page.</p>
+    <ul class="l13-index">
+      <li><a href="#r00">Scoreboard API</a></li><li><a href="#r01">Identity</a></li><li><a href="#r02">Network</a></li><li><a href="#r03">EC2 fleet</a></li><li><a href="#r04">Stats three ways</a></li><li><a href="#r05">Play-by-play</a></li><li><a href="#r06">Film archive</a></li><li><a href="#r07">League database</a></li><li><a href="#r08">Edge and DNS</a></li><li><a href="#r09">Data protection</a></li><li><a href="#r10">Game day</a></li><li><a href="#r11">Data lake</a></li><li><a href="#r12">Cost</a></li>
+    </ul>
+
+    <div class="l13-round" data-round="r00" data-slug="00-kickoff" data-title="Scoreboard API and table">
+      <h3 id="r00">Round 1 · Scoreboard API and table <small>(<a href="../00-kickoff/lab.html">Lab 0</a>)</small></h3>
+      <div class="l13-prompt">
+        <span class="l13-kind">Why this and not that</span>
+        <p>The scores are served by an HTTP API and a Lambda function reading a DynamoDB on-demand table. One exam option offers a REST API instead; another, an EC2 instance with an RDS database. What decides it for Courtside?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>The requirement is a public, read-mostly API that stays up for months at almost no idle cost and finds a game by one key. HTTP API, Lambda and DynamoDB on-demand all bill per request, so a quiet month costs cents, while an instance and a database instance bill every hour whether anyone calls. HTTP API beats REST API because it is cheaper and Courtside needs none of REST's extras (usage plans, API caching, request validation, WAF); when one of those is required the answer flips, which is why Lab 9 built a small REST API for WAF.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 1, why this and not that" data-key="r00-1"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">How it fails</span>
+        <p>In Lab 0 the first call to <code>/api/scores</code> failed. What was wrong, where did the cause show, and what fixed it?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>The function's execution role, built from <code>infra/policies/lab00/scores-function.permissions.json</code>, allowed only logging and nothing on the table. The API answered with a 500, and the cause was in the function's own log: an AccessDenied for <code>dynamodb:Scan</code>. You fixed it with an identity-policy statement allowing Scan, GetItem and UpdateItem on the table's ARN: a function can do only what its execution role allows, and the reason shows in its log, not in the API's response.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 1, how it fails" data-key="r00-2"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">How it secures, and what it costs</span>
+        <p>Anyone on the internet can call this API, for months. What keeps it from becoming an open write endpoint or a stranger's way to run up your bill?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>Public routes are read-only, and the one write route, <code>PUT /api/scores/{game_id}</code>, uses IAM authorization: the caller must sign with SigV4, so an anonymous PUT gets a 403. Public routes read only stores that bill per request and never wake a database or start a query, a fixed design rule of the platform. The stage throttle (25 requests per second, burst 50) bounds the worst case rather than removing it: a stranger sustaining 25 a second for a month would still make tens of millions of billed requests, which is what the budget alerts are for. At personal traffic the cost is cents a month (not priced in Lab 0).</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 1, secures and costs" data-key="r00-3"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+    </div>
+
+    <div class="l13-round" data-round="r01" data-slug="01-iam" data-title="Identity and the playbook vault">
+      <h3 id="r01">Round 2 · Identity and the playbook vault <small>(<a href="../01-iam/lab.html">Lab 1</a>)</small></h3>
+      <div class="l13-prompt">
+        <span class="l13-kind">Why this and not that</span>
+        <p>Every team reads only its own playbooks through one role, <code>team-access</code>, whose policy allows <code>teams/${aws:PrincipalTag/team}/*</code>. The alternative is one role per team. Why one role?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>This is attribute-based access control: one policy whose resource path comes from the caller's <code>team</code> tag. A fifth team is a new tag value, not another role and policy to write and keep consistent, so the deciding requirement is "the same rule for many teams, growing without policy edits". The price is care over who may set the tag: the trust policy lets only the locker-room door assume the role and allows only the <code>team</code> tag key, because whoever can tag the session can claim any team.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 2, why this and not that" data-key="r01-1"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">How it fails</span>
+        <p>At the start of Lab 1 Part 2 the door could not get team credentials, although its own identity policy allowed both <code>sts:AssumeRole</code> and <code>sts:TagSession</code>. Why?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>The trust policy of <code>team-access</code> allowed <code>sts:AssumeRole</code> but not <code>sts:TagSession</code>. Passing session tags is a separate action that the trust policy must also allow; no statement allowed it, so the request fell to the implicit deny. A role's trust policy must always say yes, and the caller usually needs an identity-policy allow as well (always across accounts): here the identity side already allowed both actions, so the gap was on the role's side. The worked answer allows both actions, with conditions on <code>aws:RequestTag/team</code> and <code>aws:TagKeys</code>.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 2, how it fails" data-key="r01-2"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">How it secures, and what it costs</span>
+        <p>The Region guardrail is a service control policy (SCP) on the Sandbox OU. What can it do that an IAM policy inside the sandbox cannot, and what can it never do?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>An SCP is set from outside the account, so even the sandbox's own administrator cannot remove or override it: that is why "even administrators of member accounts must not…" points at SCPs. It can only limit: an SCP never grants anything, so every request still needs an IAM allow, and it does not apply to the management account at all, which is why Courtside lives in a member account. IAM roles, policies and SCPs are free; the guardrail is also a cost control, because nothing started by mistake in a third Region can run.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 2, secures and costs" data-key="r01-3"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+    </div>
+
+    <div class="l13-round" data-round="r02" data-slug="02-vpc" data-title="The arena network">
+      <h3 id="r02">Round 3 · The arena network <small>(<a href="../02-vpc/lab.html">Lab 2</a>)</small></h3>
+      <div class="l13-prompt">
+        <span class="l13-kind">Why this and not that</span>
+        <p>Private subnets reach S3 and DynamoDB through gateway endpoints, and <code>Courtside-Network</code> has no NAT gateway. Many exam options offer a NAT gateway. Why not here?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>The requirement is private access to S3 and DynamoDB with nothing that bills while idle. A gateway endpoint is a route to the service's prefix list in the route tables: no hourly charge, no per-GB processing charge, and the traffic never needs the internet. A NAT gateway bills per hour and per GB processed ($0.045 each in AWS's US East example; us-west-2 not checked) and opens the whole internet, which nothing always-on needs. Gateway endpoints exist only for S3 and DynamoDB; anything else (Systems Manager, Secrets Manager) needs interface endpoints or NAT, both hourly, so those live in session stacks.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 3, why this and not that" data-key="r02-1"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">How it fails</span>
+        <p>After a network ACL change, the private probe's calls to the feed and to S3 timed out, yet Session Manager kept working. What was removed, and why did it matter?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>The break deleted inbound rule 120, which allowed TCP 1024–65535 back into the subnet. A network ACL is stateless: a reply is a new packet that must be allowed on its own, and replies return to the client's ephemeral port, so every answer was dropped and the calls timed out. Security groups are stateful and never needed a return rule. Session Manager survived because the private probe's traffic to its endpoints stayed inside its own subnet, which an ACL never filters.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 3, how it fails" data-key="r02-2"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">How it secures, and what it costs</span>
+        <p>You wrote the S3 endpoint policy. What does it control, and what breaks if you make it too tight?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>It limits what any request through that endpoint may do, whoever sends it. The worked answer allows buckets the account owns (<code>aws:ResourceAccount</code>) plus reads of a few AWS-owned buckets, so nobody inside can copy data to someone else's bucket through it. Too tight breaks things that look unrelated: instances install packages from the Amazon Linux repository bucket, and ECR keeps image layers in S3, so blocking those breaks Lab 3's fleet at boot and Lab 4's image pulls. The endpoint and the whole <code>Courtside-Network</code> stack have no hourly charge; <code>Session-Nat</code> ran at about 10 cents an hour.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 3, secures and costs" data-key="r02-3"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+    </div>
+
+    <div class="l13-round" data-round="r03" data-slug="03-ec2" data-title="The EC2 fleet">
+      <h3 id="r03">Round 4 · The EC2 fleet <small>(<a href="../03-ec2/lab.html">Lab 3</a>)</small></h3>
+      <div class="l13-prompt">
+        <span class="l13-kind">Why this and not that</span>
+        <p><code>Session-Fleet</code> runs the stats service on an Auto Scaling group of <code>t4g.micro</code> instances across two AZs, minimum 2, behind an Application Load Balancer. Why not one larger instance?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>The requirement is availability and elasticity: survive the loss of an instance or a whole AZ, and add capacity under load. One instance is a single point of failure in one AZ and can grow only by stopping to resize. With two AZs, ELB health checks and target tracking, the group replaces failures by itself and adds instances up to 4. The price is at least two instances and a load balancer every hour, which is why the fleet is a session stack and Courtside keeps the Lambda version.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 4, why this and not that" data-key="r03-1"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">How it fails</span>
+        <p>The zombie instance: the application on one instance stopped answering, but the group never replaced it. Why, and what fixed it?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>The group started on EC2 health checks, which only see whether the instance is running and passes EC2's status checks; a dead application on a healthy machine looks fine. The load balancer's own check (HTTP <code>/health</code>) did mark the target unhealthy and stopped sending it traffic, but nothing told the group. Switching the group's health check type to ELB, with a grace period (180 s here) for booting instances, makes the group act on the load balancer's verdict and replace the instance.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 4, how it fails" data-key="r03-2"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">How it scales, and what it costs</span>
+        <p>How does the fleet scale, why is scale-in slower than scale-out, and what can stop it scaling in a new account?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>Target tracking on average CPU (target 20%) creates its own CloudWatch alarms: it adds instances after CPU stays above target for several minutes, and removes them more cautiously and gradually, so a brief dip does not cut capacity the next minute needs (the target is low because the service is one Python process, so a two-vCPU instance tops out near 50%). A new account's On-Demand vCPU quota can be 5, and every <code>t4g</code> size up to <code>large</code> has 2 vCPUs, so a third instance may be refused; per hour it costs a load balancer, 2 to 4 instances and three interface endpoints (prices not checked).</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 4, scales and costs" data-key="r03-3"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+    </div>
+
+    <div class="l13-round" data-round="r04" data-slug="04-containers-lambda" data-title="The stats service three ways">
+      <h3 id="r04">Round 5 · The stats service three ways <small>(<a href="../04-containers-lambda/lab.html">Lab 4</a>)</small></h3>
+      <div class="l13-prompt">
+        <span class="l13-kind">Why this and not that</span>
+        <p>The stats service ran on EC2, on Fargate and on Lambda, and Courtside keeps Lambda. When would the exam's answer be Fargate instead?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>Courtside's traffic is low and bursty and the service must cost nothing between requests; only Lambda bills per request and scales to zero, while Fargate and EC2 bill for a minimum of tasks or instances and a load balancer all night. Fargate wins when one run can exceed 15 minutes (a hard Lambda ceiling), when the work is a long-running process with steady traffic, or when the requirement says "containers, least overhead, no servers to patch". EC2 wins when you need control of the host, or the lowest price per vCPU for steady, well-packed load.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 5, why this and not that" data-key="r04-1"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">How it fails</span>
+        <p>Fargate tasks kept stopping before they started, with a stopped reason about pulling the image. Which role was wrong, and why that one?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>The execution role, not the task role. ECS uses the execution role to pull the image from ECR and to send logs before your code starts; the task role is what your code uses afterwards (here, GetItem on the scores table). The break detached the AWS managed execution policy, so the pull was refused and each task stopped with a <code>ResourceInitializationError</code> or <code>CannotPullContainerError</code>. Reattaching the policy and forcing a new deployment fixed it; exam shorthand: "cannot pull the image or write logs" is the execution role; "the app gets AccessDenied" is the task role.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 5, how it fails" data-key="r04-2"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">How it scales, and what it costs</span>
+        <p>What caps how far the Lambda version scales, and what did the throttle break show?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>Concurrency: the account's Lambda concurrency quota, shared by every function, and a new account's may be as low as 10. Reserved concurrency sets aside a share for one function and caps it at that share; reserving 0 throttles every call, which was the break, proven by the <code>Throttles</code> metric. You can reserve at most the unreserved amount minus 100, so a low-quota account can reserve nothing above 0. Provisioned concurrency removes cold starts but bills while it is configured, which is why it stayed a stretch; <code>Courtside-Stats</code> itself costs nothing idle.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 5, scales and costs" data-key="r04-3"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+    </div>
+
+    <div class="l13-round" data-round="r05" data-slug="05-events" data-title="The play-by-play pipeline">
+      <h3 id="r05">Round 6 · The play-by-play pipeline <small>(<a href="../05-events/lab.html">Lab 5</a>)</small></h3>
+      <div class="l13-prompt">
+        <span class="l13-kind">Why this and not that</span>
+        <p>Every play goes to one SNS topic that fans out to three SQS queues, each with its own consumer. An exam option offers Kinesis Data Streams. What tips it to SNS and SQS here?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>Three independent consumers each need every play, at their own pace, with their own failures and retries, and each play is processed once and then done. That is fan-out (SNS) into buffers (SQS), with a dead-letter queue for what fails. Kinesis Data Streams fits when consumers must replay the stream or read records in order from a shared log; Courtside needs neither, because the scoreboard's conditional write makes order and duplicates harmless. And a data stream bills by the hour in either capacity mode, so it could never be always on.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 6, why this and not that" data-key="r05-1"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">How it fails</span>
+        <p>The poison play failed every time it was processed. What stopped it looping forever, and how did it get back after the fix?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>The source queue's redrive policy: after 5 receives (<code>maxReceiveCount</code>) SQS moved the message to the dead-letter queue, and the DLQ alarm fired. The consumer reported per-record failures (<code>batchItemFailures</code>), so only the poison play went back to the queue, not its whole batch. After fixing the consumer, a message move task (<code>start-message-move-task</code>, or DLQ redrive in the console) sent it back to its source queue.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 6, how it fails" data-key="r05-2"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">How it scales, and what it costs</span>
+        <p>Why are duplicate deliveries harmless to the scoreboard, and what does the pipeline cost while nobody plays?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>Standard queues deliver at least once, and Lab 5 produced duplicates by setting the visibility timeout shorter than the processing time. The scoreboard consumer writes only when the play's <code>seq</code> is greater than the stored <code>last_seq</code> (a conditional write), so a repeated or older play changes nothing. Idle, nothing bills by the hour, but each queue's event source mapping keeps long-polling: about 2 million SQS requests a month for three queues against 1 million free, so a few tens of cents a month (the request count is an estimate, and the price above the free allowance was not confirmed).</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 6, scales and costs" data-key="r05-3"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+    </div>
+
+    <div class="l13-round" data-round="r06" data-slug="06-storage" data-title="The film archive">
+      <h3 id="r06">Round 7 · The film archive <small>(<a href="../06-storage/lab.html">Lab 6</a>)</small></h3>
+      <div class="l13-prompt">
+        <span class="l13-kind">Why this and not that</span>
+        <p>Film moves to Standard-IA after 30 days and to Glacier Flexible Retrieval after 180, by a lifecycle rule you wrote. Why a lifecycle rule and not S3 Intelligent-Tiering?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>The access pattern is known: a game's film is watched in the days after it, then rarely. When the pattern is predictable, a lifecycle rule moves objects at fixed ages with no monitoring charge; Intelligent-Tiering is for unknown or changing patterns, charging a small monthly monitoring fee per object (objects under 128 KB are not monitored) and moving objects by observed access, with no retrieval fees. Know the lifecycle limits too: objects under 128 KB are not transitioned by default, Standard-IA is allowed only after 30 days, and each class has a minimum storage duration (IA 30 days, Glacier Flexible Retrieval 90, Deep Archive 180).</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 7, why this and not that" data-key="r06-1"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">How it fails</span>
+        <p>Replication to us-east-1 was configured from Part 1, yet the replica stayed empty. Why, and why did fixing the role not repair the earlier uploads?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>The replication role's starter policy had no statement for the destination bucket, so S3 could read each new version but not write it to the replica, and marked it FAILED. FAILED is final: S3 does not retry it. Once the role was fixed, only versions written afterwards replicated, so the lab rewrote the films; the other way to repair existing objects is S3 Batch Replication. Exam point: replication copies objects written after it is configured and working, never the backlog by itself.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 7, how it fails" data-key="r06-2"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">How it secures, and what it costs</span>
+        <p>The contracts bucket uses Object Lock in governance mode. Who can still delete a locked version, and when would you choose compliance mode?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>In governance mode normal permissions cannot delete or overwrite a locked version (even your administrator got AccessDenied); a principal with <code>s3:BypassGovernanceRetention</code> can, if the request carries the bypass header (the console sends it by default); a legal hold is separate and blocks deletion until it is removed. Compliance mode allows no bypass for anyone, root included, until the retention date passes: choose it when a regulator says nobody may delete; Courtside uses governance so that teardown can empty the bucket. The whole archive is about 3 MB per set of versions in two Regions: well under a cent a month.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 7, secures and costs" data-key="r06-3"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+    </div>
+
+    <div class="l13-round" data-round="r07" data-slug="07-databases" data-title="The league database">
+      <h3 id="r07">Round 8 · The league database <small>(<a href="../07-databases/lab.html">Lab 7</a>)</small></h3>
+      <div class="l13-prompt">
+        <span class="l13-kind">Why this and not that</span>
+        <p>Standings are computed in Aurora PostgreSQL Serverless v2, not in DynamoDB like the scores. Why, and why does <code>GET /api/standings</code> still read DynamoDB?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>Standings are a query across all finished games: wins, losses, percentage and games behind for each team. That is aggregation and joins, which SQL does well and key lookups do not. But a paused Aurora takes seconds to resume and bills while awake, so the public route reads a snapshot: <code>lab07.py sync</code> computes the standings in SQL with your credentials and stores the result in a DynamoDB table, which the route reads. Visitors can never wake the database; the trade is freshness, since the standings are as new as the last sync.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 8, why this and not that" data-key="r07-1"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">How it fails</span>
+        <p>You forced a failover under load, once through RDS Proxy and once connecting directly. What happened to each client, and what did the proxy change?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>Aurora promoted the reader in AZ b, and the cluster endpoint, a DNS name, moved to it. Direct clients lost their connections, and one that reconnected too soon could still resolve the old address and be refused writes by what was now a reader. Through the proxy, clients kept their connections to the proxy, which tracks the writer itself and does not wait for DNS, so they saw a pause instead of errors. AWS documents failover as usually under 60 seconds, often under 30, and up to two thirds faster through a proxy.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 8, how it fails" data-key="r07-2"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">What it costs</span>
+        <p>What does the league database cost while nobody uses it, and what can wake it?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>With minimum capacity 0 it pauses after 300 s without connections, and a paused instance has no compute charge; storage still bills ($0.10 per GB-month in AWS's US East example, for well under a gigabyte) and the RDS-managed secret costs $0.40 a month. Anything that connects wakes it: <code>sync</code>, any Data API call, even a connection attempt with a wrong password, describing or downloading its logs, cluster changes, and probably the weekly rotation of the managed secret; an RDS Proxy keeps it awake for good because it holds connections. A wake bills at least five minutes at 0.5 to 2 ACU, at $0.12 per ACU-hour (US East example, unverified for us-west-2): from under a cent to a few cents, more if it stays awake.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 8, costs" data-key="r07-3"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+    </div>
+
+    <div class="l13-round" data-round="r08" data-slug="08-edge" data-title="Edge and DNS">
+      <h3 id="r08">Round 9 · Edge and DNS <small>(<a href="../08-edge/lab.html">Lab 8</a>)</small></h3>
+      <div class="l13-prompt">
+        <span class="l13-kind">Why this and not that</span>
+        <p>Version 0 served the site from a public S3 website endpoint. Lab 8 replaced it with a private bucket behind CloudFront and origin access control (OAC). What requirement decides it?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>HTTPS with a private bucket. An S3 website endpoint serves plain HTTP only and must be public; CloudFront gives Courtside an HTTPS address, and OAC lets only this distribution read the bucket (the bucket policy names <code>cloudfront.amazonaws.com</code> with the distribution's ARN in <code>AWS:SourceArn</code>), so the bucket blocks all public access. Putting the API behind the same distribution, on <code>/api/*</code>, makes the browser's calls same-origin, so CORS stops mattering, and the cache absorbs repeated reads.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 9, why this and not that" data-key="r08-1"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">How it fails</span>
+        <p>Stale scores: after a score changed, the site kept the old one for minutes. What caused it, and why was a short TTL the fix rather than invalidations?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>The fault set the <code>/api/*</code> cache policy to 600 s, so each edge kept answering from its cache. An invalidation empties the cache once, but the next change is stale again: it treats the symptom, and only the first 1,000 paths a month are free. The fix is a TTL that matches how fresh the data must be, 5 s; because the scores function sends <code>no-store</code>, the minimum TTL must be above 0, or CloudFront caches nothing at all.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 9, how it fails" data-key="r08-2"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">How it scales, and what it costs</span>
+        <p>What does the edge cost while idle, how does the cache protect the API, and why was <code>Session-Dns</code> a session stack?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>CloudFront on pay-as-you-go has no fixed fee, and fetches from AWS origins are not charged. With a 5 s TTL, each edge cache that has fans asks the API for a given cache key at most once every 5 s, so the API's load grows with the number of edge locations in use, not with the crowd. A Route 53 hosted zone costs $0.50 a month (not charged if deleted within 12 hours) and a health check $0.50 to $0.75 a month, prorated, fees with nothing always-on to justify them, so they lived only in the session. Exam trap from that part: Route 53 health checkers run outside your VPC, so they cannot check a private endpoint directly; use a CloudWatch alarm-based check.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 9, scales and costs" data-key="r08-3"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+    </div>
+
+    <div class="l13-round" data-round="r09" data-slug="09-data-protection" data-title="Data protection and detection">
+      <h3 id="r09">Round 10 · Data protection and detection <small>(<a href="../09-data-protection/lab.html">Lab 9</a>)</small></h3>
+      <div class="l13-prompt">
+        <span class="l13-kind">Why this and not that</span>
+        <p>The scouting bucket uses SSE-KMS with a customer managed key, while the film archive uses SSE-S3. What does the customer managed key give you that SSE-S3 does not?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>A key policy you control: who may decrypt is decided separately from who may read the bucket, every use of the key is a KMS call recorded in CloudTrail (SSE-S3 leaves no such trail), and disabling or deleting the key makes the data unreadable. That policy is what lets you allow or block a cross-account reader, and nobody can edit the policy of an AWS managed key such as <code>aws/s3</code>. Choose it when the requirement mentions controlling the key, auditing its use or sharing encrypted data across accounts; SSE-S3 is free and enough when it only says "encrypted at rest". The key costs $1 a month plus requests, and the bucket key cuts those requests.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 10, why this and not that" data-key="r09-1"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">How it fails</span>
+        <p>The management account's read of a scouting report was denied although the bucket policy allowed it. Why, and what statement fixed it?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>Reading an SSE-KMS object takes two permissions: <code>s3:GetObject</code>, which the bucket policy granted, and <code>kms:Decrypt</code> on the key, which another account can use only if the key policy (or a KMS grant) allows it; the key policy trusted only the sandbox account, so the error was about <code>kms:Decrypt</code>. The fix was a key policy statement allowing the management account <code>kms:Decrypt</code> with <code>kms:ViaService</code> set to <code>s3.us-west-2.amazonaws.com</code>, so the key can be used only through S3. Cross-account access to encrypted data needs a yes from the resource policy and the key policy (and the caller's own policy).</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 10, how it fails" data-key="r09-2"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">How it secures, and what it costs</span>
+        <p><code>Session-Waf</code> stopped the noisy client. Why did that lab need a REST API, how did the rule work, and what does WAF cost?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>AWS WAF attaches to a REST API stage, an Application Load Balancer, a CloudFront distribution and a few others, but not to an HTTP API, so the exercise put a small REST API in front. The rate-based rule you wrote (100 requests per 60 s per IP, block) is designed to stop the burst within tens of seconds and let go about a minute after it ends (WAF re-evaluates rates about every 10 s). WAF costs $5 per web ACL plus $1 per rule per month, prorated by the hour, plus $0.60 per million requests: about a cent an hour for the session, which is why it was not left on.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 10, secures and costs" data-key="r09-3"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+    </div>
+
+    <div class="l13-round" data-round="r10" data-slug="10-resilience" data-title="Operations and the game-day drill">
+      <h3 id="r10">Round 11 · Operations and the game-day drill <small>(<a href="../10-resilience/lab.html">Lab 10</a>)</small></h3>
+      <div class="l13-prompt">
+        <span class="l13-kind">Why this and not that</span>
+        <p>Lab 10's plan for losing us-west-2 is pilot light in us-east-1. Why not warm standby or active-active, which recover faster?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>Choose the cheapest strategy that meets the recovery time objective (RTO) and recovery point objective (RPO). AWS's Well-Architected framework ranks them: backup and restore (RPO hours, RTO up to a day), pilot light (RPO minutes, RTO tens of minutes), warm standby (seconds, minutes), multi-site active-active (both near zero). A scores site can be down for tens of minutes, so paying for a running copy in a second Region buys nothing the league asked for. Courtside's serverless tiers cost nothing idle, so deploying them in us-east-1 ahead of time moves it toward warm standby for very little.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 11, why this and not that" data-key="r10-1"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">How it fails</span>
+        <p>Single-AZ by accident: a deploy put the game-day fleet in one subnet. What did losing that AZ then do, and what is the general lesson?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>The group's subnet list held only subnet a, so every instance was in us-west-2a; with AZ a "lost" (the drill terminates every instance that appears there) the group had nowhere else to launch, and the drill recorded no successful write until you fixed the subnet list: the outage lasted as long as your diagnosis, not as long as AWS. With both subnets, the earlier drill showed the load balancer stop routing to dead targets and the group replace them in AZ b. Multiple AZs are a property of what you deploy, not something the Region gives you.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 11, how it fails" data-key="r10-2"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">What it costs, and how recovery works</span>
+        <p>How did you recover the scores table after the bad write, and what does it cost to keep watching the platform?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>Point-in-time recovery restores the table as it was at a chosen second into a new table, never in place. You restored to a moment before the bad write, compared, copied back only the damaged items whose <code>updated_at</code> fell inside the window, and deleted the copy; the latest restorable time is typically about 5 minutes behind now, and re:Post (not AWS documentation) says a restore takes at least 20 minutes. Watching is free while it stays in the allowance: the platform's 5 alarms (3 here, 2 from Lab 5) use 5 of the 10 free alarm metrics and 1 of 3 free dashboards; composite alarms are billed per alarm, prorated by the hour, so they stayed stretch.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 11, costs and recovery" data-key="r10-3"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+    </div>
+
+    <div class="l13-round" data-round="r11" data-slug="11-analytics" data-title="The shot-chart data lake">
+      <h3 id="r11">Round 12 · The shot-chart data lake <small>(<a href="../11-analytics/lab.html">Lab 11</a>)</small></h3>
+      <div class="l13-prompt">
+        <span class="l13-kind">Why this and not that</span>
+        <p>Shots flow from the play-by-play topic into Firehose, land in S3 as Parquet, and are queried with Athena. Why Firehose and not Kinesis Data Streams, and why Athena and not Redshift?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>The requirement is delivery into S3 within about a minute, in a query-friendly format, with nothing running between games. Firehose with Direct PUT has no hourly charge; it buffers (64 MiB or 60 s), converts JSON to Parquet with the Glue table's schema and partitions by game date. A Kinesis data stream bills per shard-hour and earns its place only when you need your own consumers or replay. Athena queries the files where they lie, bills per data scanned ($5 per TB) and costs nothing idle; Redshift, even Serverless, is a warehouse you load and size for heavy, repeated analytics, not a few queries a week.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 12, why this and not that" data-key="r11-1"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">How it fails</span>
+        <p>A new day of shots was in S3, yet the crawled table returned nothing for it. Why, and what are the three ways to fix it?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>The crawled table is partitioned in the Glue Data Catalog, and Athena reads only the partitions the catalog lists; nobody had added the new <code>dt=</code> partition. Fixes: run the crawler again; run <code>MSCK REPAIR TABLE</code>, which adds partitions from Hive-style <code>key=value</code> folders; or use partition projection, as the platform's <code>shots</code> table does, where Athena works the partitions out from a template and the catalog never needs updating. That is why the platform table saw the new day at once.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 12, how it fails" data-key="r11-2"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">How it scales, and what it costs</span>
+        <p>The same question ran three ways: JSON, Parquet, Parquet with a date filter. Why did the data scanned shrink each time, and what stops a runaway query?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>Athena charges per byte scanned. Parquet is columnar and compressed, so a query that needs three columns reads only those three; a filter on the partition column <code>dt</code> skips every other day's files entirely. The workgroup enforces a 100 MB scan limit per query, so a mistake cannot read the whole lake, and the public route never runs a query: <code>lab11.py publish</code> runs it with your credentials and stores the answer that <code>/api/shots/zones</code> reads. Firehose charges $0.029 per GB ingested (in 5 KB steps) plus conversion and partitioning fees: fractions of a cent for a season.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 12, scales and costs" data-key="r11-3"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+    </div>
+
+    <div class="l13-round" data-round="r12" data-slug="12-cost" data-title="Cost audit and the Spot season">
+      <h3 id="r12">Round 13 · Cost audit and the Spot season <small>(<a href="../12-cost/lab.html">Lab 12</a>)</small></h3>
+      <div class="l13-prompt">
+        <span class="l13-kind">Why this and not that</span>
+        <p>The season simulation ran on an Auto Scaling group with one On-Demand instance and the rest on Spot, across six instance types. Why that shape, rather than all On-Demand or a Savings Plan?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>The job is interruptible: each worker checkpoints to S3 and another resumes from the checkpoint, so Spot's two-minute interruption notice costs a little time, not data. Spot is the cheapest purchase option for that. The On-Demand base keeps one worker running even if Spot capacity disappears, and six types with the price-capacity-optimized strategy (AWS's recommendation) draw from the pools least likely to be interrupted. A Savings Plan is a one- or three-year commitment for steady use; a job that runs for one sitting has nothing to commit.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 13, why this and not that" data-key="r12-1"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">How it fails</span>
+        <p>The film-sync worker's S3 copies went through a NAT gateway, in a VPC that has an S3 gateway endpoint. Why, and what was the cheapest fix?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>A gateway endpoint works through routes: it puts a prefix-list route into the route tables associated with it. The waste subnet had its own route table that was never associated, so its only way to S3 was the default route to the NAT gateway, which charged per GB processed. Associating that route table with the endpoint added the more specific prefix-list route, so S3 traffic stopped going through NAT at no cost while the job kept running, which the worker's heartbeat proved.</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 13, how it fails" data-key="r12-2"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+      <div class="l13-prompt">
+        <span class="l13-kind">What it costs</span>
+        <p>What did <code>Session-Waste</code> cost per hour, how did you find the other two wastes, and why does the lab's tool call Cost Explorer only three times?</p>
+        <details class="reveal"><summary>Model answer</summary><div class="reveal-body">
+          <p>About $0.20 an hour, assuming us-west-2 matches AWS's US East examples: the NAT gateway's hour and per-GB processing, its public IPv4 address, an idle internal load balancer and an oversized <code>t4g.large</code>. The idle load balancer showed only as missing data, because load balancer metrics are reported only while requests flow; the oversized instance showed as low CPU. The fixes were deleting what had no traffic and right-sizing the instance; the tool makes few calls because the Cost Explorer console is free but each API request costs $0.01 (a budget without actions is free).</p>
+        </div></details>
+        <div class="l13-rate" role="group" aria-label="Rate yourself: round 13, costs" data-key="r12-3"><span>Rate yourself:</span><button type="button" class="btn small" data-rate="got" aria-pressed="false">Got it</button><button type="button" class="btn small" data-rate="shaky" aria-pressed="false">Shaky</button><button type="button" class="btn small" data-rate="missed" aria-pressed="false">Missed</button><span class="l13-rated" aria-live="polite"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="part-3">Part 3 · Change one constraint</h2>
+    <p class="lab-part">Each scenario changes one requirement of Courtside and keeps the rest. Pick what you would change; then read why every option wins or loses, including the ones you rejected. These are not saved: they are for reasoning, and you can reset each one.</p>
+
+    <div class="q-card l13-scn" id="s1">
+      <p class="q-meta"><span class="chip">Scenario 1</span> Traffic</p>
+      <div class="q-stem"><p>Playoff nights bring ten times today's traffic to the scoreboard. Today: CloudFront caches <code>/api/*</code> for 5 s, the HTTP API stage is throttled at 25 requests per second (burst 50), the function runs on Lambda, the table is DynamoDB on-demand. What do you change?</p></div>
+      <ul class="q-options">
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">A</span><span>Move the scoreboard to an Auto Scaling group of EC2 instances behind an Application Load Balancer.</span><span class="why" hidden><b>Loses.</b> It adds an hourly bill and capacity planning to solve a problem the serverless path does not have; Lambda and on-demand DynamoDB already scale per request.</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">B</span><span>Put ElastiCache in front of the scores table.</span><span class="why" hidden><b>Loses.</b> The responses are identical for every fan, so the CDN already caches them at the edge, before any request reaches the API; a cache cluster bills by the hour and adds a component for no gain.</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="true" aria-pressed="false"><span class="letter">C</span><span>Nothing structural: confirm the edge cache absorbs it, and raise the stage throttle and the Lambda concurrency quota only if the origin's numbers approach them.</span><span class="why" hidden><b>Right.</b> Every fan asks for the same few URLs, so with a 5 s TTL each edge cache forwards a given URL at most once every 5 s: the API's load follows the number of edge locations in use, not the size of the crowd. If misses still approach 25 per second, the stage throttle is the first wall (a setting you raise), then the account's Lambda concurrency quota; DynamoDB on-demand needs no capacity planning at this scale.</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">D</span><span>Switch the table to provisioned capacity with auto scaling.</span><span class="why" hidden><b>Loses.</b> Provisioned capacity is a cost lever for steady, predictable traffic, not a scaling fix; for spiky, unknown load, on-demand is the exam's answer.</span></button></li>
+      </ul>
+      <p class="l13-verdict" aria-live="polite" hidden></p>
+      <button type="button" class="btn small l13-scn-reset" hidden>Try this scenario again</button>
+    </div>
+
+    <div class="q-card l13-scn" id="s2">
+      <p class="q-meta"><span class="chip">Scenario 2</span> Data residency</p>
+      <div class="q-stem"><p>The league's lawyers rule that game film and league records may be stored only in us-west-2. Public web pages and API responses are not covered. What must change?</p></div>
+      <ul class="q-options">
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">A</span><span>Remove CloudFront, because edge locations cache responses outside us-west-2.</span><span class="why" hidden><b>Loses.</b> The rule covers stored film and records, and explicitly not public responses; CloudFront caches only those public responses.</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="true" aria-pressed="false"><span class="letter">B</span><span>Remove the film archive's Cross-Region Replication rule, empty and delete the us-east-1 replica, and rely on versioning in us-west-2 (with Same-Region Replication if a second copy is still wanted).</span><span class="why" hidden><b>Right.</b> The replica bucket is the only league data Courtside stores outside us-west-2. Versioning already protects the film against deletion within the Region (Object Lock protects the contracts), and Same-Region Replication gives a second bucket without leaving it.</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">C</span><span>Change the Lab 1 Region guardrail to deny us-east-1 as well.</span><span class="why" hidden><b>Loses.</b> An SCP stops new requests but deletes nothing, so the replica would still sit in us-east-1; and global services such as IAM, CloudFront and Route 53 answer from us-east-1, which is why the guardrail allows it.</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">D</span><span>Encrypt the replica with a customer managed key that lives in us-west-2.</span><span class="why" hidden><b>Loses.</b> Encryption does not change where data is stored; and a KMS key is Regional, so S3 in us-east-1 would need a key in us-east-1 anyway.</span></button></li>
+      </ul>
+      <p class="l13-verdict" aria-live="polite" hidden></p>
+      <button type="button" class="btn small l13-scn-reset" hidden>Try this scenario again</button>
+    </div>
+
+    <div class="q-card l13-scn" id="s3">
+      <p class="q-meta"><span class="chip">Scenario 3</span> Writes from the public</p>
+      <div class="q-stem"><p>Fans should be able to submit their own game ratings from the site, and every rating must be traceable to a signed-in fan. Today every public route is read-only and the only write route needs SigV4 signing. What do you add?</p></div>
+      <ul class="q-options">
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">A</span><span>Allow PUT and POST through CloudFront's <code>/api/*</code> behaviour, so fans write through the same address.</span><span class="why" hidden><b>Loses.</b> CloudFront forwards requests; it does not decide who may write. On its own this is an open write endpoint.</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">B</span><span>Open the write route without authorization and add a WAF rate-based rule to the HTTP API.</span><span class="why" hidden><b>Loses twice.</b> WAF does not attach to an HTTP API, and a rate limit only slows abuse: anyone could still write anything, and no rating could be traced to a fan.</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="true" aria-pressed="false"><span class="letter">C</span><span>A Cognito user pool for sign-in and a JWT authorizer on the new write route, which stays throttled and validates its input.</span><span class="why" hidden><b>Right.</b> Every write then carries a token from a signed-in user, so it can be refused, throttled and traced to someone. This is the design Lab 5's stretch sketched for the scorer: a JWT authorizer whose issuer is the user pool.</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">D</span><span>Create an IAM user for the site and put its access keys in the page's JavaScript so it can sign requests.</span><span class="why" hidden><b>Loses.</b> Anything shipped to the browser is public: anyone could copy long-lived keys and sign whatever they like.</span></button></li>
+      </ul>
+      <p class="l13-verdict" aria-live="polite" hidden></p>
+      <button type="button" class="btn small l13-scn-reset" hidden>Try this scenario again</button>
+    </div>
+
+    <div class="q-card l13-scn" id="s4">
+      <p class="q-meta"><span class="chip">Scenario 4</span> A second Region for readers</p>
+      <div class="q-stem"><p>The league wants fans to keep reading the site and the scores if us-west-2 fails; writes may stop until it is back. Courtside still has no domain: its address is the <code>cloudfront.net</code> name. What do you build?</p></div>
+      <ul class="q-options">
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">A</span><span>An Aurora Global Database with a secondary cluster in us-east-1.</span><span class="why" hidden><b>Loses.</b> No public route reads Aurora: standings come from a DynamoDB snapshot. It would protect the wrong tier, at a real monthly cost.</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">B</span><span>Route 53 failover records with health checks, pointing at an API in each Region.</span><span class="why" hidden><b>Loses here.</b> Route 53 records need a domain, and Courtside's front door is the CloudFront name, so the switch belongs in CloudFront. With a domain of your own, failover records would be a fair answer: that is what tips it.</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="true" aria-pressed="false"><span class="letter">C</span><span>DynamoDB global tables for the tables the public routes read, replication of the site bucket and of the stored results the routes read from S3, the read API deployed in us-east-1, and CloudFront origin groups that fail over to these copies.</span><span class="why" hidden><b>Right.</b> Global tables keep a live replica in us-east-1, billed per replicated write and storage, nothing per hour; S3 replication does the same for the site and the stored shot-zone result. CloudFront origin failover works for GET, HEAD and OPTIONS, which is exactly what it forwards to the API, so reads fail over while writes, as allowed, wait.</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">D</span><span>Nightly on-demand backups of the tables, copied to us-east-1.</span><span class="why" hidden><b>Loses.</b> Backups give an RPO of up to a day and a restore that takes time, and nothing in us-east-1 would be serving reads when the Region fails.</span></button></li>
+      </ul>
+      <p class="l13-verdict" aria-live="polite" hidden></p>
+      <button type="button" class="btn small l13-scn-reset" hidden>Try this scenario again</button>
+    </div>
+
+    <div class="q-card l13-scn" id="s5">
+      <p class="q-meta"><span class="chip">Scenario 5</span> Fresher analytics</p>
+      <div class="q-stem"><p>Coaches want each team's shooting percentage by zone updated within a couple of seconds of every shot during a game. Today shots reach the lake through Firehose (60 s buffer), and a stored Athena result feeds the shots panel. What do you add?</p></div>
+      <ul class="q-options">
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">A</span><span>Lower the Firehose buffer and make the shots route run the Athena query on every request.</span><span class="why" hidden><b>Loses.</b> Firehose still writes files in batches, an Athena query takes seconds and bills per scan, and a public route that starts a query lets any visitor run up the bill.</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">B</span><span>Put Kinesis Data Streams in front of Firehose.</span><span class="why" hidden><b>Loses.</b> It adds a per-shard-hour charge and still ends in Firehose's batches and Athena; it changes nothing about freshness on its own.</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="true" aria-pressed="false"><span class="letter">C</span><span>A new SQS queue subscribed to the play-by-play topic with a filter for shots, and a Lambda consumer that updates per-team, per-zone counters in DynamoDB, which the route reads.</span><span class="why" hidden><b>Right.</b> It reuses the fan-out Lab 5 built: one more subscriber, nothing per hour, and the route reads a stored value. Make the update idempotent as the scoreboard is (for example, a conditional write on each shot's event id), because a standard queue can deliver a shot twice.</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">D</span><span>Load the lake into a Redshift warehouse and query it from the route.</span><span class="why" hidden><b>Loses.</b> A warehouse is for heavy, repeated analytics, and it is still a query per request; the requirement is a few counters kept current.</span></button></li>
+      </ul>
+      <p class="l13-verdict" aria-live="polite" hidden></p>
+      <button type="button" class="btn small l13-scn-reset" hidden>Try this scenario again</button>
+    </div>
+
+    <div class="q-card l13-scn" id="s6">
+      <p class="q-meta"><span class="chip">Scenario 6</span> No servers to patch</p>
+      <div class="q-stem"><p>Traffic has grown, and the league wants the stats service on always-running capacity behind a load balancer, as in Labs 3 and 4. Its operations team will not patch operating systems. Which design?</p></div>
+      <ul class="q-options">
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">A</span><span>Lab 3's Auto Scaling group, with an instance refresh whenever a new Amazon Linux image comes out.</span><span class="why" hidden><b>Loses.</b> Refreshing instances is how you patch them; the team still owns the operating system.</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="true" aria-pressed="false"><span class="letter">B</span><span>ECS on Fargate behind the load balancer, as <code>Session-Fargate</code> ran.</span><span class="why" hidden><b>Right.</b> Fargate supplies the compute per task, so there are no instances to patch or scale; "least overhead, no servers to patch" picks Fargate over the EC2 launch type. The team still owns what is inside its image.</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">C</span><span>ECS with the EC2 launch type.</span><span class="why" hidden><b>Loses.</b> The tasks run on container instances in your account, and those are EC2 instances the team would patch.</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">D</span><span>Lab 3's group, with Systems Manager Patch Manager applying patches on a schedule.</span><span class="why" hidden><b>Loses.</b> It automates patching; it does not remove it. The rule is about having no operating system to own.</span></button></li>
+      </ul>
+      <p class="l13-verdict" aria-live="polite" hidden></p>
+      <button type="button" class="btn small l13-scn-reset" hidden>Try this scenario again</button>
+    </div>
+
+    <div class="q-card l13-scn" id="s7">
+      <p class="q-meta"><span class="chip">Scenario 7</span> Customer managed keys everywhere</p>
+      <div class="q-stem"><p>A compliance rule now says every bucket must be encrypted with customer managed KMS keys whose policies the league controls. The film archive is the hard part. What does it need beyond switching its default encryption?</p></div>
+      <ul class="q-options">
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">A</span><span>Nothing more: the AWS managed key <code>aws/s3</code> already lives in your account.</span><span class="why" hidden><b>Loses.</b> Nobody can edit an AWS managed key's policy, so it fails "policies the league controls".</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">B</span><span>Use the same us-west-2 key for the replica bucket, so there is one key to manage.</span><span class="why" hidden><b>Loses.</b> A KMS key is Regional; the replica in us-east-1 needs a key there (a multi-Region key would give you a related one).</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="true" aria-pressed="false"><span class="letter">C</span><span>A key in us-east-1 for the replica, a replication rule that opts in to SSE-KMS objects and names that key, and <code>kms:Decrypt</code> on the source key and <code>kms:Encrypt</code> on the destination key for the replication role.</span><span class="why" hidden><b>Right.</b> S3 does not replicate SSE-KMS objects unless the rule opts in (<code>SseKmsEncryptedObjects</code>), and the role needs at least <code>kms:Decrypt</code> on the source key and <code>kms:Encrypt</code> on the destination key, allowed by its own policy and permitted by each key policy (directly, or by the key policy delegating to IAM). Changing default encryption affects only new uploads, so existing films also need rewriting (a copy in place or S3 Batch Operations), as Lab 9's stretch did.</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">D</span><span>Turn on SSE-S3 default encryption everywhere.</span><span class="why" hidden><b>Loses.</b> SSE-S3 uses keys AWS owns and manages; it is "encrypted at rest", not "keys we control".</span></button></li>
+      </ul>
+      <p class="l13-verdict" aria-live="polite" hidden></p>
+      <button type="button" class="btn small l13-scn-reset" hidden>Try this scenario again</button>
+    </div>
+
+    <div class="q-card l13-scn" id="s8">
+      <p class="q-meta"><span class="chip">Scenario 8</span> Recover from losing the Region</p>
+      <div class="q-stem"><p>The league now requires that if us-west-2 is lost, the whole platform, writes and the league database included, is back within one hour with at most 15 minutes of data lost, at the lowest cost. Which strategy?</p></div>
+      <ul class="q-options">
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">A</span><span>Backup and restore: copy backups to us-east-1 and rebuild there from code.</span><span class="why" hidden><b>Loses.</b> Its RPO is in hours and its RTO up to a day; it misses both targets.</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="true" aria-pressed="false"><span class="letter">B</span><span>Pilot light: data replicated continuously to us-east-1, the rest ready as code and switched on when needed.</span><span class="why" hidden><b>Right.</b> Pilot light gives an RPO in minutes and an RTO in tens of minutes, which meets one hour and 15 minutes, and it is the cheapest strategy that does.</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">C</span><span>Warm standby: a scaled-down copy of everything running in us-east-1.</span><span class="why" hidden><b>Loses on cost.</b> It meets the targets (RPO seconds, RTO minutes) but keeps running capacity in us-east-1, above all a running database instance, that a one-hour RTO does not require.</span></button></li>
+        <li><button type="button" class="q-opt" data-correct="false" aria-pressed="false"><span class="letter">D</span><span>Multi-site active-active across both Regions.</span><span class="why" hidden><b>Loses on cost.</b> Near-zero RTO and RPO, at the price of a full second platform and the hardest data design; far beyond what was asked.</span></button></li>
+      </ul>
+      <p class="l13-verdict" aria-live="polite" hidden></p>
+      <button type="button" class="btn small l13-scn-reset" hidden>Try this scenario again</button>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="part-4">Part 4 · Lose an Availability Zone</h2>
+    <p class="lab-part">Imagine <code>us-west-2a</code> is gone. For each piece, predict: <strong>Keeps working</strong> (no one would notice), <strong>Degrades</strong> (it still serves, but with a gap, less capacity or a lost function), or <strong>Stops</strong> (it does nothing until the AZ returns or you act). Choosing a prediction shows the answer. The always-on answers come from Lab 10 Part 6; the session ones from the labs as built, including the honest gaps.</p>
+
+    <div class="l13-az" id="az-api" data-answer="keeps">
+      <p><strong>Shared HTTP API</strong> (Lab 0, always on)</p>
+      <div class="l13-pick" role="group" aria-label="Your prediction for the shared HTTP API"><span>Your prediction:</span><button type="button" class="btn small" data-pick="keeps" aria-pressed="false">Keeps working</button><button type="button" class="btn small" data-pick="degrades" aria-pressed="false">Degrades</button><button type="button" class="btn small" data-pick="stops" aria-pressed="false">Stops</button></div>
+      <div class="l13-az-a" hidden><p class="l13-verdict" aria-live="polite"></p><p>API Gateway is a Regional managed service that runs in several AZs and is designed to absorb the loss of one by itself. You chose no subnets for it, so you have nothing to fix.</p></div>
+    </div>
+    <div class="l13-az" id="az-lambda" data-answer="keeps">
+      <p><strong>Lambda functions outside the VPC</strong> (Labs 0, 4, 5, 6, 7, 11)</p>
+      <div class="l13-pick" role="group" aria-label="Your prediction for Lambda outside the VPC"><span>Your prediction:</span><button type="button" class="btn small" data-pick="keeps" aria-pressed="false">Keeps working</button><button type="button" class="btn small" data-pick="degrades" aria-pressed="false">Degrades</button><button type="button" class="btn small" data-pick="stops" aria-pressed="false">Stops</button></div>
+      <div class="l13-az-a" hidden><p class="l13-verdict" aria-live="polite"></p><p>Lambda runs functions in several AZs. A function attached to a VPC is different: it is only as resilient as the subnets you give it, so give it subnets in two AZs.</p></div>
+    </div>
+    <div class="l13-az" id="az-ddb" data-answer="keeps">
+      <p><strong>DynamoDB tables</strong>: scores, plays, film index, standings snapshot</p>
+      <div class="l13-pick" role="group" aria-label="Your prediction for DynamoDB"><span>Your prediction:</span><button type="button" class="btn small" data-pick="keeps" aria-pressed="false">Keeps working</button><button type="button" class="btn small" data-pick="degrades" aria-pressed="false">Degrades</button><button type="button" class="btn small" data-pick="stops" aria-pressed="false">Stops</button></div>
+      <div class="l13-az-a" hidden><p class="l13-verdict" aria-live="polite"></p><p>Tables are Regional and DynamoDB replicates data across three AZs. That is also why Lab 10's AZ drill expects an RPO of zero: every acknowledged write is already stored in more than one AZ.</p></div>
+    </div>
+    <div class="l13-az" id="az-s3" data-answer="keeps">
+      <p><strong>S3 buckets</strong>: site, film archive, lake, scouting</p>
+      <div class="l13-pick" role="group" aria-label="Your prediction for S3"><span>Your prediction:</span><button type="button" class="btn small" data-pick="keeps" aria-pressed="false">Keeps working</button><button type="button" class="btn small" data-pick="degrades" aria-pressed="false">Degrades</button><button type="button" class="btn small" data-pick="stops" aria-pressed="false">Stops</button></div>
+      <div class="l13-az-a" hidden><p class="l13-verdict" aria-live="polite"></p><p>S3 Standard, and the IA and Glacier classes the lifecycle rule uses, store data in at least three AZs. S3 One Zone-IA would be the exception: it lives in one AZ, and the exam likes to ask about it.</p></div>
+    </div>
+    <div class="l13-az" id="az-queues" data-answer="keeps">
+      <p><strong>SNS topic and SQS queues</strong> (Lab 5)</p>
+      <div class="l13-pick" role="group" aria-label="Your prediction for SNS and SQS"><span>Your prediction:</span><button type="button" class="btn small" data-pick="keeps" aria-pressed="false">Keeps working</button><button type="button" class="btn small" data-pick="degrades" aria-pressed="false">Degrades</button><button type="button" class="btn small" data-pick="stops" aria-pressed="false">Stops</button></div>
+      <div class="l13-az-a" hidden><p class="l13-verdict" aria-live="polite"></p><p>Both are Regional. SNS stores copies of a message in several AZs before it acknowledges the publish, and SQS stores messages redundantly. Plays published during the event are delivered.</p></div>
+    </div>
+    <div class="l13-az" id="az-cf" data-answer="keeps">
+      <p><strong>CloudFront</strong> (Lab 8)</p>
+      <div class="l13-pick" role="group" aria-label="Your prediction for CloudFront"><span>Your prediction:</span><button type="button" class="btn small" data-pick="keeps" aria-pressed="false">Keeps working</button><button type="button" class="btn small" data-pick="degrades" aria-pressed="false">Degrades</button><button type="button" class="btn small" data-pick="stops" aria-pressed="false">Stops</button></div>
+      <div class="l13-az-a" hidden><p class="l13-verdict" aria-live="polite"></p><p>It serves from edge locations outside the Region's AZs, and both its origins, the site bucket and the API, are Regional services that survive an AZ loss. Nothing you placed in a subnet is on its path.</p></div>
+    </div>
+    <div class="l13-az" id="az-aurora" data-answer="stops">
+      <p><strong>The league database</strong> (Lab 7, always on: one Aurora instance, in AZ a). Can <code>lab07.py sync</code> still write to it?</p>
+      <div class="l13-pick" role="group" aria-label="Your prediction for the league database"><span>Your prediction:</span><button type="button" class="btn small" data-pick="keeps" aria-pressed="false">Keeps working</button><button type="button" class="btn small" data-pick="degrades" aria-pressed="false">Degrades</button><button type="button" class="btn small" data-pick="stops" aria-pressed="false">Stops</button></div>
+      <div class="l13-az-a" hidden><p class="l13-verdict" aria-live="polite"></p><p>The data is safe, because the cluster volume keeps copies across AZs whatever the instances do. But the only instance is gone and there is no reader to promote: Aurora recovers a failed host in the same AZ (typically within 10 minutes), which cannot happen while that AZ is out, and AWS's guidance for a single-instance cluster in an AZ outage is to create a new instance in another AZ yourself. Until you do, nothing can write, though the public site barely notices because the standings route reads the DynamoDB snapshot. The standing fix, with its hourly cost, is a reader in AZ b, which is what <code>Session-Proxy</code> adds for a sitting.</p></div>
+    </div>
+    <div class="l13-az" id="az-proxy" data-answer="degrades">
+      <p><strong>The league database while <code>Session-Proxy</code> is on</strong> (writer in AZ a, reader in AZ b, RDS Proxy)</p>
+      <div class="l13-pick" role="group" aria-label="Your prediction for the database with Session-Proxy"><span>Your prediction:</span><button type="button" class="btn small" data-pick="keeps" aria-pressed="false">Keeps working</button><button type="button" class="btn small" data-pick="degrades" aria-pressed="false">Degrades</button><button type="button" class="btn small" data-pick="stops" aria-pressed="false">Stops</button></div>
+      <div class="l13-az-a" hidden><p class="l13-verdict" aria-live="polite"></p><p>Aurora promotes the reader in AZ b: a failover, usually under a minute and often under 30 seconds. Clients see a short gap (shorter through the proxy), then the database works with one instance and no spare. That is the whole point of a reader in a second AZ.</p></div>
+    </div>
+    <div class="l13-az" id="az-nat" data-answer="stops">
+      <p><strong><code>Session-Nat</code></strong> (Lab 2): one NAT gateway in public subnet a; both private route tables send <code>0.0.0.0/0</code> to it. What happens to internet access from the private subnets?</p>
+      <div class="l13-pick" role="group" aria-label="Your prediction for Session-Nat"><span>Your prediction:</span><button type="button" class="btn small" data-pick="keeps" aria-pressed="false">Keeps working</button><button type="button" class="btn small" data-pick="degrades" aria-pressed="false">Degrades</button><button type="button" class="btn small" data-pick="stops" aria-pressed="false">Stops</button></div>
+      <div class="l13-az-a" hidden><p class="l13-verdict" aria-live="polite"></p><p>A standard NAT gateway is zonal: it lives in one AZ. With it gone, outbound internet access stops for both private subnets, including the one in AZ b that is otherwise healthy. S3 and DynamoDB still work through the gateway endpoints. The highly available design is one NAT gateway per AZ, each private route table pointing at its own; Courtside used one because it is switched on for an hour at a time.</p></div>
+    </div>
+    <div class="l13-az" id="az-fleet" data-answer="degrades">
+      <p><strong>The game-day fleet</strong> (Lab 10, <code>Session-GameDay</code>): Auto Scaling group across both AZs behind an ALB</p>
+      <div class="l13-pick" role="group" aria-label="Your prediction for the game-day fleet"><span>Your prediction:</span><button type="button" class="btn small" data-pick="keeps" aria-pressed="false">Keeps working</button><button type="button" class="btn small" data-pick="degrades" aria-pressed="false">Degrades</button><button type="button" class="btn small" data-pick="stops" aria-pressed="false">Stops</button></div>
+      <div class="l13-az-a" hidden><p class="l13-verdict" aria-live="polite"></p><p>Requests to the dead targets fail for a while (timeouts or 502s) until the load balancer stops routing to them, and the group launches replacements in AZ b. Capacity is reduced until they are healthy. The drill is built to measure exactly this gap as the RTO. Only the single-AZ variant from the break would stop.</p></div>
+    </div>
+    <div class="l13-az" id="az-ssm" data-answer="stops">
+      <p><strong>Session Manager access to <code>Session-Fleet</code>'s instances</strong> (Lab 3: the ssm, ssmmessages and ec2messages interface endpoints sit in private subnet a only)</p>
+      <div class="l13-pick" role="group" aria-label="Your prediction for Session Manager access"><span>Your prediction:</span><button type="button" class="btn small" data-pick="keeps" aria-pressed="false">Keeps working</button><button type="button" class="btn small" data-pick="degrades" aria-pressed="false">Degrades</button><button type="button" class="btn small" data-pick="stops" aria-pressed="false">Stops</button></div>
+      <div class="l13-az-a" hidden><p class="l13-verdict" aria-live="polite"></p><p>An interface endpoint is a network interface in the subnets you chose. With private DNS on, every instance resolves the Systems Manager names to the endpoint's addresses in AZ a, so the surviving instances in AZ b can no longer reach Systems Manager. The fleet still serves traffic, because Systems Manager is not on its request path. Interface endpoints in two AZs cost twice as much per hour, which is why a one-hour lab used one.</p></div>
+    </div>
+    <div class="l13-az" id="az-waste" data-answer="stops">
+      <p><strong>The film-sync worker in <code>Session-Waste</code></strong> (Lab 12: its own subnet, in AZ a only)</p>
+      <div class="l13-pick" role="group" aria-label="Your prediction for the film-sync worker"><span>Your prediction:</span><button type="button" class="btn small" data-pick="keeps" aria-pressed="false">Keeps working</button><button type="button" class="btn small" data-pick="degrades" aria-pressed="false">Degrades</button><button type="button" class="btn small" data-pick="stops" aria-pressed="false">Stops</button></div>
+      <div class="l13-az-a" hidden><p class="l13-verdict" aria-live="polite"></p><p>A subnet lives in exactly one AZ, and the worker is a single instance in a subnet that exists only in AZ a, with its NAT gateway there too. Nothing replaces it. It was planted waste, not a design to copy: a job that must survive an AZ needs an Auto Scaling group across subnets in two AZs.</p></div>
+    </div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Regional managed services absorb an AZ loss for you. Anything you place in subnets (an instance, a NAT gateway, an interface endpoint, a database instance, a VPC-attached function) survives only if you placed it in more than one AZ.</p></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="part-5">Part 5 · Halve the budget</h2>
+    <p class="lab-part">The always-on platform costs about $2 a month; each sitting cost cents to under a dollar an hour. The figures below come from the design doc and the lab review notes. "Verified" means a reviewer read the price on AWS's pricing page; most of those pages showed US East examples, and us-west-2 was assumed to match.</p>
+    <h3>Always on, per month</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Item (lab)</th><th>Cost</th><th>How sure</th></tr></thead>
+      <tbody>
+        <tr><td>KMS customer managed key (9)</td><td>$1.00, plus $1 for each of the first two yearly rotations (up to $3); nothing while scheduled for deletion</td><td>Verified</td></tr>
+        <tr><td>Secrets Manager secret, RDS-managed (7)</td><td>$0.40</td><td>Verified</td></tr>
+        <tr><td>Aurora storage while paused (7)</td><td>$0.10 per GB-month, for well under 1 GB: cents</td><td>Verified for US East</td></tr>
+        <tr><td>Aurora waking for the weekly managed-secret rotation (7)</td><td>About $0.10</td><td>Unverified estimate; that rotation wakes it is probable, not proven</td></tr>
+        <tr><td>SQS long polling by three consumers (5)</td><td>About 2 million requests against 1 million free: a few tens of cents</td><td>Request count estimated; over-allowance price unverified</td></tr>
+        <tr><td>CloudWatch: 5 alarms, 1 dashboard (5, 10)</td><td>$0, inside the free 10 alarm metrics and 3 dashboards</td><td>Free allowance verified</td></tr>
+        <tr><td>ECR image, S3, DynamoDB storage; Lambda, API and CloudFront requests (0, 4, 6, 8, 11)</td><td>Cents</td><td>Not priced; megabytes and personal traffic</td></tr>
+        <tr><th>Total</th><td>About $2 a month, of which the key and the secret are $1.40 of fixed fees</td><td>Your Lab 12 bill is the truth</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Session stacks, while on</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Stack (lab)</th><th>Cost</th><th>How sure</th></tr></thead>
+      <tbody>
+        <tr><td><code>Session-Nat</code> with <code>Session-Probes</code> (2)</td><td>About 10 cents an hour, mostly the NAT gateway ($0.045 per hour plus $0.045 per GB)</td><td>NAT price verified for US East; interface endpoint price from third-party pages</td></tr>
+        <tr><td><code>Session-Fleet</code> (3)</td><td>About 10 cents an hour: a load balancer and its public IPv4 addresses, 2 to 4 <code>t4g.micro</code>, three interface endpoints</td><td>Unverified estimate (Lab 10 prices the same shape)</td></tr>
+        <tr><td><code>Session-Fargate</code> (4)</td><td>A load balancer and two tasks: cents per hour</td><td>Unverified for these task sizes</td></tr>
+        <tr><td><code>Session-Proxy</code> (7)</td><td>About $0.26 to $0.62 an hour (two instances at 0.5 to 2 ACU, RDS Proxy, an endpoint)</td><td>ACU price verified for US East; proxy rate and minimum unverified</td></tr>
+        <tr><td><code>Session-Dns</code> (8)</td><td>Hosted zone $0.50 a month, not charged if deleted within 12 hours; health check $0.50 to $0.75 a month, prorated</td><td>Verified</td></tr>
+        <tr><td><code>Session-Waf</code>, <code>Session-Detectors</code> (9)</td><td>About 1 to 2 cents an hour</td><td>WAF and Config prices verified</td></tr>
+        <tr><td><code>Session-GameDay</code> (10)</td><td>About 10 cents an hour</td><td>Unverified estimate</td></tr>
+        <tr><td><code>Session-Waste</code> (12)</td><td>About $0.20 an hour</td><td>US East rates assumed for us-west-2</td></tr>
+        <tr><td><code>Session-Spot</code> (12)</td><td>1 to 2 cents an hour, plus $0.20 to $0.30 per interruption experiment</td><td>Instance prices unverified; FIS $0.10 per action-minute verified</td></tr>
+      </tbody>
+    </table></div>
+
+    <p>Write your answers before you open the model answer. They are saved in this browser.</p>
+    <label for="note-cut"><strong>To bring the always-on bill down to about $1 a month, what do you cut first, and what does that cost you?</strong></label>
+    <textarea class="l13-note" id="note-cut" data-note="budget-cut"></textarea>
+    <label for="note-keep"><strong>What would you never cut, even at $0.50 a month, and why?</strong></label>
+    <textarea class="l13-note" id="note-keep" data-note="budget-keep"></textarea>
+    <details class="reveal"><summary>A reasoned answer</summary><div class="reveal-body">
+      <p><strong>Cut first: the scouting vault's KMS key.</strong> At $1 a month, rising after rotations, it is half the bill on its own, and nothing else in the platform depends on it; Lab 9 says no later lab relies on its stack. Destroying the <code>Courtside-Scouting</code> stack with CDK schedules the key for deletion after 7 days, during which it is not billed. Two cautions: <code>courtside.py ready</code> will then report that platform stack as missing, which is expected; and if you did Lab 9's stretch and left film versions encrypted with this key, those versions become unreadable when the key is deleted.</p>
+      <p><strong>Next, only if you must: the league database.</strong> The secret ($0.40) exists because the Data API reads the password from it, so it goes only with <code>Courtside-League</code> itself, and with it the standings panel. That is a feature cut, not a tuning step. The SQS polling is the other line, but reducing it means removing the consumers' maximum-concurrency cap (Lambda can scale an SQS poller set down only without that setting), which trades a few cents for the guard that kept the pipeline inside a new account's concurrency quota.</p>
+      <p><strong>Never cut:</strong> point-in-time recovery on the scores table, which bills by table size and the table is kilobytes, yet is the only thing that undid Lab 10's bad write; versioning on the film archive (megabytes); the Region guardrail and the budget alerts, which are free and are what stop a mistake becoming a bill. And never "save" by letting a public route read Aurora directly: every visitor would wake it.</p>
+      <p><strong>The exam's cost levers, and where Courtside used them:</strong> purchase options (Spot for the interruptible season job; Savings Plans or Reserved Instances only for steady use, which Courtside has none of); storage classes (the film lifecycle to Standard-IA at 30 days and Glacier Flexible Retrieval at 180); data transfer paths (gateway endpoints instead of NAT processing, CloudFront fetching from AWS origins at no charge); right-sizing (the idle <code>t4g.large</code>); and removing idle resources (the load balancer with no traffic). The lesson of a $2 platform: at low traffic, fixed per-resource fees dominate, and the only way to cut a fixed fee is to remove the resource.</p>
+    </div></details>
+  </section>
+
+  <section class="wide">
+    <h2 id="part-6">Part 6 · Scorecard</h2>
+    <p class="lab-part">Built from your ratings in Part 2, saved in this browser. Review the weakest components first: each has a mental-model page, a decision guide and a quiz.</p>
+    <p id="l13-score-summary" aria-live="polite">No prompts rated yet.</p>
+    <div class="table-wrap"><table id="l13-score">
+      <thead><tr><th>Component</th><th>Why this</th><th>How it fails</th><th>Costs, scales, secures</th></tr></thead>
+      <tbody id="l13-score-body"></tbody>
+    </table></div>
+    <h3 id="weakest">Review these first</h3>
+    <ol class="l13-weak" id="l13-weak"><li>Rate some prompts in Part 2 to fill this list.</li></ol>
+    <p><button type="button" class="btn" id="l13-reset">Clear all my ratings on this page</button></p>
+  </section>
+
+  <section class="wide">
+    <h2 id="part-7">Part 7 · Wrap up</h2>
+    <p class="lab-part">What to do with Courtside after the exam. Three honest choices; each starts from a signed-in terminal at the repository root.</p>
+    <ol class="steps">
+      <li class="step" id="p7-s1">
+        <h3>See what is running</h3>
+        <pre data-lang="bash"><code>cd ~/Developer/aws-learning
+aws login --profile default
+aws login --profile sandbox
+source .venv/bin/activate
+python tools/courtside.py status</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Sweeping both Regions; this takes about half a minute.
+Courtside in the sandbox account &lt;sandbox-id&gt;  (us-west-2, us-east-1 and global)
+
+Platform stacks: always on  (expected; they cost nothing or cents while idle)
+  us-west-2  Courtside-Scores               UPDATE_COMPLETE
+  …
+Has a monthly fee  (reported; does not fail status)
+  us-west-2  KMS customer managed key       …
+  us-west-2  Secrets Manager secret         …
+
+Nothing is billing by the hour. Only the platform is up.</code></pre></div>
+        <p><code>status</code> sweeps both Regions for session stacks and for anything that bills by the hour (NAT gateways, Elastic IPs, load balancers, instances and others) and exits 0 only when there is none. It also reports monthly fees (the key, the secret, a GuardDuty detector, DynamoDB tables outside the platform, alarms beyond the free allowance) without failing. It does not list everything: S3 buckets, Lambda functions, log groups and ECR images, which bill per use or by storage, are outside its sweep.</p>
+      </li>
+      <li class="step" id="p7-s2">
+        <h3>Choose one</h3>
+        <p><strong>1. Keep it as a personal project.</strong> Leave everything as it is. It costs about $2 a month (Part 5), and the $20 budget alerts you set up still watch it. Run <code>python tools/courtside.py status</code> now and then: the last line must say nothing is billing by the hour. Expect the key's fee to rise after its first yearly rotation, and if you kept Lab 9's GuardDuty detector, it bills once its 30-day trial ends (<code>status</code> lists it under monthly fees).</p>
+        <p><strong>2. Switch off the session stacks only.</strong> If <code>status</code> listed any <code>Session-…</code> stack, this destroys every one in both Regions, after running each lab's pre-destroy step. The platform stays. Look first with the dry run.</p>
+        <pre data-lang="bash"><code>python tools/courtside.py off --dry-run
+python tools/courtside.py off
+python tools/courtside.py status</code></pre>
+        <p><strong>3. Remove everything.</strong> <code>teardown</code> runs each lab's pre-destroy step, switches every session stack off, runs every lab's cleanup (latest lab first: among others it removes Lab 12's route-table change, deletes Lab 10's restored copy and composite alarm, deletes the GuardDuty detector Lab 9 created (in us-west-2; a detector made some other way stays), and releases the contracts' legal holds and empties the Object Lock bucket), then destroys every platform stack, latest lab first, so nothing goes before what reads from it. The data goes too. It prints the plan and asks you to type <code>teardown</code> before it changes anything.</p>
+        <pre data-lang="bash"><code>python tools/courtside.py teardown --dry-run
+python tools/courtside.py teardown
+python tools/courtside.py status</code></pre>
+        <p>What teardown leaves behind, all free or nearly so:</p>
+        <ul>
+          <li>The KMS key, scheduled for deletion and gone 7 days later; it is not billed while it waits.</li>
+          <li>CDK's bootstrap stack, <code>CDKToolkit</code>, in us-west-2 and us-east-1, with its asset bucket (cents of storage). It is not a Courtside stack; keep it while you use CDK in this account.</li>
+          <li>In the management account: the Region guardrail SCP on the Sandbox OU, the <code>courtside-sandbox</code> account itself, the cost allocation tags and Lab 12's budget <code>courtside-sandbox</code>. All free. To remove the budget: <code>aws budgets delete-budget --account-id &lt;management-id&gt; --budget-name courtside-sandbox --profile default</code>.</li>
+          <li>Things AWS created on its own and no stack owns: service-linked roles (free) and, probably, log groups that Lambda made for CDK's helper functions (bytes of storage). Look in the CloudWatch Logs console for <code>/aws/lambda/Courtside-…</code> groups if you want a clean account.</li>
+          <li>Anything <code>teardown</code> names in a NOTE line: a <code>Courtside-…</code> stack that is deployed but no longer in the code. Delete it in the CloudFormation console.</li>
+        </ul>
+      </li>
+    </ol>
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Why can <code>courtside.py off</code> always switch every session stack off without breaking the platform?</summary>
+        <div class="reveal-body"><p>Because the dependency runs one way: session stacks read platform stacks through Parameter Store, and no platform stack depends on a session stack. Nothing can block their destruction, and nothing always-on loses a dependency when they go.</p></div></details>
+      <details class="reveal"><summary>Which single change would remove the biggest line of Courtside's always-on bill?</summary>
+        <div class="reveal-body"><p>Destroying <code>Courtside-Scouting</code>, which schedules the $1-a-month KMS key for deletion. The next line, the $0.40 secret, goes only with the whole league database.</p></div></details>
+      <details class="reveal"><summary>Which always-on piece of Courtside does not survive the loss of us-west-2a without your help, and what would fix it?</summary>
+        <div class="reveal-body"><p>The league database's writer: one Aurora instance in AZ a, with no reader to promote, so you would have to create an instance in AZ b yourself. A standing reader in AZ b fixes it, at the hourly cost of a second instance; the public site keeps working anyway because it reads the standings snapshot.</p></div></details>
+    </div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+/* Lab 13 worksheet: self-ratings (saved with SAA.store as rate:m13:lab:<prompt>), scenarios,
+   AZ predictions, budget notes (note:m13:lab:<name>) and the scorecard built from the ratings. */
+(function () {
+  "use strict";
+  var saved = (window.SAA && window.SAA.store) || { get: function (k, f) { return f; }, set: function () {}, remove: function () {} };
+  /* An in-memory layer over SAA.store: with browser storage blocked (some private windows) the
+     ratings, notes and scorecard still work for this visit; they are just not kept after a reload. */
+  var mem = {};
+  var store = {
+    get: function (k, f) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : saved.get(k, f); },
+    set: function (k, v) { mem[k] = v; saved.set(k, v); },
+    remove: function (k) { delete mem[k]; saved.remove(k); }
+  };
+  var RATE = "rate:m13:lab:";
+  var NOTE = "note:m13:lab:";
+  var NAMES = { got: "Got it", shaky: "Shaky", missed: "Missed" };
+  var STATES = { keeps: "Keeps working", degrades: "Degrades", stops: "Stops" };
+  function all(sel, scope) { return Array.prototype.slice.call((scope || document).querySelectorAll(sel)); }
+  function rating(key) { var v = store.get(RATE + key, ""); return NAMES[v] ? v : ""; }
+
+  /* ratings */
+  function paintRating(group) {
+    var r = rating(group.getAttribute("data-key"));
+    all("button[data-rate]", group).forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-rate") === r)); });
+    group.querySelector(".l13-rated").textContent = r ? "Saved: " + NAMES[r] : "Not rated yet";
+  }
+  all(".l13-rate").forEach(function (group) {
+    all("button[data-rate]", group).forEach(function (b) {
+      b.addEventListener("click", function () {
+        store.set(RATE + group.getAttribute("data-key"), b.getAttribute("data-rate"));
+        paintRating(group);
+        renderScore();
+      });
+    });
+    paintRating(group);
+  });
+
+  /* scenarios */
+  all(".l13-scn").forEach(function (card) {
+    var opts = all(".q-opt", card);
+    var verdict = card.querySelector(".l13-verdict");
+    var reset = card.querySelector(".l13-scn-reset");
+    var letter = function (o) { return o.querySelector(".letter").textContent; };
+    opts.forEach(function (b) {
+      b.addEventListener("click", function () {
+        if (card.getAttribute("data-done")) return;
+        card.setAttribute("data-done", "1");
+        var right = null;
+        opts.forEach(function (o) {
+          var ok = o.getAttribute("data-correct") === "true";
+          if (ok) right = o;
+          o.setAttribute("aria-pressed", String(o === b));
+          o.classList.toggle("is-correct", ok);
+          o.classList.toggle("is-wrong", o === b && !ok);
+          o.querySelector(".why").hidden = false;
+        });
+        verdict.hidden = false; /* unhide first so screen readers announce the live region's new text */
+        verdict.textContent = b === right ? "Right: " + letter(b) + "." : "You chose " + letter(b) + ". The answer is " + letter(right) + ".";
+        reset.hidden = false;
+      });
+    });
+    reset.addEventListener("click", function () {
+      card.removeAttribute("data-done");
+      opts.forEach(function (o) {
+        o.setAttribute("aria-pressed", "false");
+        o.classList.remove("is-correct", "is-wrong");
+        o.querySelector(".why").hidden = true;
+      });
+      verdict.hidden = true;
+      reset.hidden = true;
+      opts[0].focus();
+    });
+  });
+
+  /* lose an AZ */
+  all(".l13-az").forEach(function (row) {
+    var answer = row.getAttribute("data-answer");
+    var box = row.querySelector(".l13-az-a");
+    all("button[data-pick]", row).forEach(function (b) {
+      b.addEventListener("click", function () {
+        var pick = b.getAttribute("data-pick");
+        all("button[data-pick]", row).forEach(function (o) { o.setAttribute("aria-pressed", String(o === b)); });
+        box.hidden = false;
+        box.querySelector(".l13-verdict").textContent = (pick === answer ? "Right: " : "You said " + STATES[pick] + ". Answer: ") + STATES[answer] + ".";
+      });
+    });
+  });
+
+  /* budget notes */
+  all("textarea[data-note]").forEach(function (ta) {
+    var key = NOTE + ta.getAttribute("data-note");
+    ta.value = store.get(key, "");
+    ta.addEventListener("input", function () { store.set(key, ta.value); });
+  });
+
+  /* scorecard */
+  function cell(tag, text) { var n = document.createElement(tag); n.textContent = text; return n; }
+  function renderScore() {
+    var body = document.getElementById("l13-score-body");
+    var weakList = document.getElementById("l13-weak");
+    var rated = 0, total = 0, counts = { got: 0, shaky: 0, missed: 0 }, weak = [];
+    body.textContent = "";
+    all(".l13-round").forEach(function (round, order) {
+      var tr = document.createElement("tr");
+      var th = document.createElement("th");
+      var a = cell("a", round.getAttribute("data-title"));
+      a.href = "#" + round.getAttribute("data-round");
+      th.appendChild(a);
+      tr.appendChild(th);
+      var miss = 0, shaky = 0;
+      all(".l13-rate", round).forEach(function (g) {
+        var r = rating(g.getAttribute("data-key"));
+        total++;
+        if (r) { rated++; counts[r]++; }
+        if (r === "missed") miss++;
+        if (r === "shaky") shaky++;
+        tr.appendChild(cell("td", r ? NAMES[r] : "–"));
+      });
+      body.appendChild(tr);
+      if (miss || shaky) weak.push({ round: round, miss: miss, shaky: shaky, order: order });
+    });
+    document.getElementById("l13-score-summary").textContent = rated
+      ? rated + " of " + total + " prompts rated: " + counts.got + " got it, " + counts.shaky + " shaky, " + counts.missed + " missed."
+      : "No prompts rated yet.";
+    var chip = document.getElementById("l13-rated-chip");
+    if (chip) chip.textContent = rated + " of " + total + " prompts rated";
+    weak.sort(function (x, y) { return (y.miss - x.miss) || (y.shaky - x.shaky) || (x.order - y.order); });
+    weakList.textContent = "";
+    if (!weak.length) {
+      weakList.appendChild(cell("li", rated ? "Nothing rated shaky or missed. Take the Module 13 quiz to look for gaps." : "Rate some prompts in Part 2 to fill this list."));
+      return;
+    }
+    weak.slice(0, 6).forEach(function (w) {
+      var slug = w.round.getAttribute("data-slug");
+      var li = document.createElement("li");
+      li.appendChild(cell("strong", w.round.getAttribute("data-title")));
+      li.appendChild(document.createTextNode(" (" + w.miss + " missed, " + w.shaky + " shaky): "));
+      [["concepts.html", "mental model"], ["decisions.html", "decision guides"], ["quiz.html", "quiz"]].forEach(function (p, i) {
+        if (i) li.appendChild(document.createTextNode(" · "));
+        var link = cell("a", p[1]);
+        link.href = "../" + slug + "/" + p[0];
+        li.appendChild(link);
+      });
+      weakList.appendChild(li);
+    });
+  }
+  document.getElementById("l13-reset").addEventListener("click", function () {
+    if (!window.confirm("Clear all 39 self-ratings on this page? This cannot be undone.")) return;
+    all(".l13-rate").forEach(function (g) { store.remove(RATE + g.getAttribute("data-key")); paintRating(g); });
+    renderScore();
+  });
+  renderScore();
+})();
+</script>
+</body>
+</html>

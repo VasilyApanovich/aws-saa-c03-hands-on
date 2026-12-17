@@ -1,0 +1,11 @@
+## Resolved
+- concepts.html diagram 5 (union), second circle hid part of the first circle's outline: added an outline-only copy of the first circle on top; re-rendered and checked, both outlines now visible.
+- concepts.html PassRole paragraph, "eight IAM actions" presented as complete: reworded to "include", added SetDefaultPolicyVersion and the two Delete*PermissionsBoundary actions, and stated the list is not complete.
+- tools/render_diagrams.py matched only `<figure class="diagram">` exactly: already fixed (regex is now `class="diagram[^"]*"`); multi-account figures render.
+- multi-account.html "Stay in the organization" callout, 10 July 2026 cut-off and CLI/SDK exclusion: confirmed correct (root SCP denying organizations:LeaveOrganization and account:CloseAccount; CLI, SDK, CloudFormation and older orgs must add it manually). https://docs.aws.amazon.com/organizations/latest/userguide/orgs_best-practices_mgmt-acct.html and https://aws.amazon.com/about-aws/whats-new/2026/07/aws-organizations-security-controls-new-orgs-console/
+- multi-account.html RCP "A list of services" bullet: confirmed correct (DynamoDB, ECR, CloudWatch Logs, Cognito, EventBridge listed; Lambda and SNS absent; about 60 services). https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html
+- multi-account.html SCP "Newer feature" callout vs the SCP syntax doc page still saying Allow may use only "*" in Resource: re-checked, the contradiction is real in AWS docs; added a sentence to the callout naming the outdated syntax page and that the announcement and Security Blog post are newer. Exam-era rule stays as stated. https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_syntax.html
+- multi-account.html shared-responsibility diagram, "Network placement, firewalls: AWS" for S3/Lambda: accepted as a deliberate simplification; bucket exposure is covered by the top row (permissions are yours) and VPC-attached Lambda by the Lambda bullet below the figure. No change.
+
+## Still open
+- tools/render_diagrams.py and concepts.html `#iam-stepper` (line ~844): the stepper is a `<div class="iam-stepper">`, not a `<figure>`, so the tool still does not capture it; changing the tool is outside site/modules/01-iam/. Check the stepper by hand on future reviews or extend the tool.

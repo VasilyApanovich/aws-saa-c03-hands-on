@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheat sheet · Module 2 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the cheat sheet. Prefix: cs- */
+  .cs-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 12px; }
+  .cs-tools p { margin: 0; font-size: 13px; color: var(--muted); }
+  .cs-abbr { margin: 0 0 16px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .cs-abbr b { color: var(--text); font-weight: 650; }
+  .cs-grid { column-count: 2; column-gap: 14px; }
+  .cs-card { display: inline-block; width: 100%; margin: 0 0 14px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 13.5px; line-height: 1.45; break-inside: avoid; page-break-inside: avoid; -webkit-column-break-inside: avoid; }
+  .cs-card h2 { margin: 0 0 8px; padding: 0; font-size: 12.5px; line-height: 1.3; letter-spacing: .07em; text-transform: uppercase; color: var(--accent-text); }
+  .cs-card p { margin: 0 0 6px; }
+  .cs-card > :last-child { margin-bottom: 0; }
+  .cs-card ul { margin: 0 0 6px; padding-left: 18px; }
+  .cs-card li { margin: 3px 0; }
+  .cs-card code { font-size: .86em; padding: 1px 3px; }
+  .cs-card table { font-size: 12.5px; }
+  .cs-card th, .cs-card td { padding: 4px 6px; }
+  .cs-card thead th { font-size: 10.5px; }
+  .cs-card tbody th { white-space: normal; font-weight: 650; }
+  .cs-card tbody tr:last-child > th { border-bottom: 0; }
+  .cs-card .table-wrap { margin: 0 0 6px; }
+  .cs-card.cs-new { border-left: 4px solid var(--new); }
+  .cs-card.cs-new h2 { color: var(--new); }
+  .cs-card.cs-trap { border-left: 4px solid var(--deny); }
+  .cs-card.cs-trap h2 { color: var(--deny); }
+  @media (max-width: 720px) { .cs-grid { column-count: 1; } }
+  @media print {
+    @page { margin: 7mm; }
+    .cs-noprint { display: none !important; }
+    .page-head .lede, .page-head .chips { display: none; }
+    .page-head .eyebrow { font-size: 6.5pt; margin: 0; }
+    h1 { font-size: 13pt; margin: 0 0 3pt; }
+    .cs-abbr { font-size: 5.8pt; line-height: 1.25; margin: 0 0 4pt; }
+    .cs-grid { column-count: 3; column-gap: 6pt; }
+    .cs-card { font-size: 6.5pt; line-height: 1.24; margin: 0 0 4pt; padding: 4pt 6pt; border-radius: 3pt; }
+    .cs-card h2 { font-size: 6.3pt; margin: 0 0 2pt; }
+    .cs-card p { margin: 0 0 2pt; }
+    .cs-card ul { margin: 0 0 2pt; padding-left: 10pt; }
+    .cs-card li { margin: .8pt 0; }
+    .cs-card table { font-size: 6.1pt; }
+    .cs-card th, .cs-card td { padding: 1.5pt 3pt; }
+    .cs-card thead th { font-size: 5.4pt; letter-spacing: 0; }
+    .cs-card .table-wrap { margin: 0 0 2pt; overflow: visible; }
+  }
+</style>
+</head>
+<body data-root="../../" data-module="m02" data-page="cheatsheet">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 2 · Cheat sheet</p>
+    <h1>VPC networking on one page</h1>
+    <p class="lede">Everything from Module 2 worth rereading the night before the exam. No explanations; follow anything surprising back to the mental-model page.</p>
+    <ul class="chips"><li class="chip">About 5 min</li><li class="chip">Reference</li><li class="chip accent">Exam tasks 1.2, 3.4, 4.4</li></ul>
+  </div>
+
+  <section class="wide">
+    <div class="cs-tools cs-noprint">
+      <button class="btn small" type="button" id="cs-print">Print this page</button>
+      <p>Laid out to print on one sheet: three columns, light theme.</p>
+    </div>
+
+    <p class="cs-abbr"><b>Abbreviations.</b> <b>VPC</b> virtual private cloud · <b>CIDR</b> Classless Inter-Domain Routing · <b>AZ</b> Availability Zone · <b>IGW</b> internet gateway · <b>NAT</b> network address translation · <b>SG</b> security group · <b>NACL</b> network access control list · <b>ENI</b> elastic network interface · <b>TGW</b> Transit Gateway · <b>DX</b> AWS Direct Connect · <b>VGW</b> virtual private gateway · <b>VIF</b> virtual interface · <b>NLB</b> Network Load Balancer · <b>GWLB</b> Gateway Load Balancer · <b>WAF</b> web application firewall</p>
+
+    <div class="cs-grid">
+      <article class="cs-card">
+        <h2 id="fundamentals">Fundamentals</h2>
+        <ul>
+          <li>/N holds 2<sup>(32−N)</sup> addresses: /16 = 65,536 · /20 = 4,096 · /24 = 256 · /28 = 16. AWS subnet usable = size − 5.</li>
+          <li>Private: <code>10.0.0.0/8</code>, <code>172.16.0.0/12</code>, <code>192.168.0.0/16</code>. Link-local <code>169.254.0.0/16</code> (metadata .254, DNS .253).</li>
+          <li>Reply = source and destination swapped; it goes to the client's ephemeral port (allow 1024–65535).</li>
+          <li>Ports: 22 SSH · 3389 RDP · 80/443 HTTP(S) · 53 DNS · 3306 MySQL · 5432 PostgreSQL · 1433 SQL Server · 6379 Redis · 2049 NFS/EFS.</li>
+          <li>Layer 4 = addresses and ports (NLB, SGs). Layer 7 = HTTP content (ALB, WAF).</li>
+        </ul>
+        <p class="cs-noprint">Background: <a href="refresher.html">networking refresher</a>. Diagrams and scenarios: <a href="scenarios.html">networking in pictures</a>.</p>
+      </article>
+      <article class="cs-card">
+        <h2 id="basics">VPC basics</h2>
+        <ul>
+          <li>VPC is regional and spans every AZ; a subnet lives in exactly one AZ, so multi-AZ means one subnet per AZ.</li>
+          <li>IPv4 block size: /16 (largest) to /28 (smallest). Secondary CIDRs can be added.</li>
+          <li>5 addresses reserved per subnet: network, .1 router, .2 DNS, .3 future, broadcast.</li>
+          <li>Every subnet uses one route table; a new subnet uses the main table until you associate another.</li>
+          <li>Most specific route wins; the <code>local</code> route covers the whole VPC.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="public-private">Public vs private subnet</h2>
+        <ul>
+          <li>Public = route <code>0.0.0.0/0 → igw</code>. That is the only difference.</li>
+          <li>Instance also needs a public IPv4 or Elastic IP to be reachable.</li>
+          <li>Private = default route to a NAT gateway (or none).</li>
+          <li>Private instance needs the internet: NAT gateway, not an Elastic IP; with no IGW route, a public address is never used.</li>
+          <li>IPv6 outbound only: egress-only IGW (IPv6 has no NAT).</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="sg-nacl">Security group vs NACL</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th></th><th>SG</th><th>NACL</th></tr></thead>
+          <tbody>
+            <tr><th>Level</th><td>ENI</td><td>Subnet</td></tr>
+            <tr><th>State</th><td>Stateful</td><td>Stateless</td></tr>
+            <tr><th>Rules</th><td>Allow only, all evaluated</td><td>Allow + deny, lowest number first</td></tr>
+            <tr><th>Source</th><td>CIDR, prefix list, SG</td><td>CIDR</td></tr>
+            <tr><th>Default</th><td>No in, all out</td><td>Default: all; custom: none</td></tr>
+          </tbody>
+        </table></div>
+        <p>First match wins, lowest number first: an allow at 100 beats a deny at 110, so to block one IP put its deny below the allow.</p>
+        <p>Stateless, so replies need their own rule: inbound 443 also needs outbound to the client's ephemeral ports. The client OS picks them (many Linux kernels 32768–61000, Windows Server 2008+ 49152–65535; NAT gateway, ELB, Lambda 1024–65535), so open 1024–65535. An SG remembers the connection: one inbound rule is enough.</p>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="egress">Ways out</h2>
+        <ul>
+          <li><b>IGW</b>: one per VPC, both directions, no charge.</li>
+          <li><b>NAT gateway</b>: IPv4 out only, zonal, sits in public subnet, Elastic IP, hourly + per GB. One per AZ for HA.</li>
+          <li><b>NAT instance</b>: EC2, disable source/dest check, you patch and scale.</li>
+          <li><b>Egress-only IGW</b>: IPv6 out only.</li>
+          <li><b>Private NAT gateway</b>: to other private networks, no internet.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="endpoints">VPC endpoints</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th></th><th>Gateway</th><th>Interface</th></tr></thead>
+          <tbody>
+            <tr><th>Services</th><td>S3, DynamoDB</td><td>Most services</td></tr>
+            <tr><th>How</th><td>Route + prefix list</td><td>ENI + private DNS</td></tr>
+            <tr><th>From on prem</th><td>No</td><td>Yes</td></tr>
+            <tr><th>Cost</th><td>Free</td><td>Hourly per AZ + per GB</td></tr>
+          </tbody>
+        </table></div>
+        <p><b>Endpoint policy</b>: what callers in the VPC may reach through it (which buckets, which actions). <b>Bucket policy</b> with <code>aws:SourceVpce</code> or <code>aws:SourceVpc</code>: who may get into the bucket. Each guards one side; use both.</p>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="vpc-to-vpc">VPC to VPC</h2>
+        <ul>
+          <li><b>Peering</b>: 1:1, non-transitive, no overlapping CIDRs, cross-account and cross-Region OK, no edge-to-edge routing.</li>
+          <li><b>TGW</b>: regional hub, attachments (VPC, VPN, DX gateway, peering), route tables for segmentation.</li>
+          <li><b>PrivateLink</b>: one service behind an NLB, overlapping CIDRs fine, consumer-initiated.</li>
+          <li>Share subnets across accounts: AWS RAM.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="hybrid">Hybrid</h2>
+        <ul>
+          <li><b>Site-to-Site VPN</b>: IPsec over internet, 2 tunnels, about 1.25 Gbps per tunnel (up to 5 Gbps with newer Large Bandwidth Tunnels on TGW or Cloud WAN), VGW or TGW on AWS side, customer gateway on yours.</li>
+          <li><b>Client VPN</b>: users' devices, OpenVPN-based client.</li>
+          <li><b>DX</b>: dedicated (1, 10, 100, 400 Gbps) or hosted via partner; weeks to provision; not encrypted by default.</li>
+          <li><b>VIFs</b>: private (VPC), public (AWS public endpoints), transit (TGW).</li>
+          <li><b>DX gateway</b>: global; one DX to VPCs in many Regions; no VPC-to-VPC routing.</li>
+          <li>Resilience: max = two connections at each of two locations; cheap backup = VPN.</li>
+          <li>VPN is up in minutes over the internet; DX takes weeks but gives consistent private bandwidth for ongoing use.</li>
+          <li>Peering and TGW peering join VPCs only. On premises arrives by VPN or DX, ending on a VGW or TGW.</li>
+          <li>One-time bulk move over a slow link: an offline transfer job (Module 6), not a new connection.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="dns">DNS</h2>
+        <ul>
+          <li>Resolver at VPC base + 2; needs <code>enableDnsSupport</code>, and <code>enableDnsHostnames</code> for public names and private hosted zones.</li>
+          <li>Resolver inbound endpoint: on prem → AWS names. Outbound endpoint + rules: AWS → on-prem names.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="ops">Troubleshoot and secure</h2>
+        <ul>
+          <li><b>Flow Logs</b>: VPC, subnet or ENI; to CloudWatch Logs, S3 or Firehose; metadata only, ACCEPT/REJECT.</li>
+          <li><b>Reachability Analyzer</b>: config analysis, no packets sent.</li>
+          <li><b>Traffic Mirroring</b>: copies packets for deep inspection.</li>
+          <li><b>Session Manager</b>: no inbound port, no bastion, IAM-controlled, logged.</li>
+          <li><b>Network Firewall</b>: managed AWS option for deep packet inspection of any traffic: stateful rules, domain lists, intrusion prevention. Lives in its own firewall subnet per AZ; route tables steer traffic through its endpoints. With TGW: one inspection VPC for traffic between VPCs.</li>
+          <li><b>GWLB</b>: transparent insertion of third-party appliances you bring.</li>
+          <li><b>AWS WAF</b>: HTTP(S) requests only, attached to ALB, CloudFront, API Gateway or AppSync; not a VPC firewall.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="cost">Cost hot spots</h2>
+        <ul>
+          <li>NAT gateway: hourly + per GB processed, per gateway.</li>
+          <li>Cross-AZ traffic is charged in each direction.</li>
+          <li>Interface endpoints: hourly per AZ + per GB.</li>
+          <li>Fix for S3/DynamoDB-heavy NAT bills: gateway endpoint.</li>
+          <li>TGW: per attachment hour + per GB.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card cs-trap">
+        <h2 id="traps">Traps</h2>
+        <ul>
+          <li>Peering is not transitive.</li>
+          <li>SGs cannot deny; NACLs need return-port rules.</li>
+          <li>One NAT gateway is not multi-AZ.</li>
+          <li>Gateway endpoints do not work from on premises.</li>
+          <li>DX is private, not encrypted.</li>
+          <li>VPC-attached Lambda takes IPs from your subnets for its network interfaces; a subnet with none free fails with <code>SubnetIPAddressLimitReachedException</code>. Give it roomy subnets in 2+ AZs.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card cs-new">
+        <h2 id="newer">Newer (recognition only)</h2>
+        <ul>
+          <li><b>VPC Lattice</b>: service-to-service networking across VPCs and accounts.</li>
+          <li><b>VPC Block Public Access</b>: account-level switch that blocks IGW traffic.</li>
+          <li><b>IPAM</b>: plan and track IP addresses across accounts.</li>
+          <li><b>Regional NAT gateway</b>: one gateway spanning AZs.</li>
+          <li><b>TGW / Cloud WAN 1:1 NAT</b> (October 2026): connects overlapping CIDRs; the exam still says overlap rules out TGW routing.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  var root = document.documentElement;
+  var saved = null;
+  var switched = false;
+  function toLight() {
+    if (switched) return;
+    saved = root.getAttribute("data-theme");
+    root.setAttribute("data-theme", "light");
+    switched = true;
+  }
+  function restore() {
+    if (!switched) return;
+    if (saved === null) root.removeAttribute("data-theme");
+    else root.setAttribute("data-theme", saved);
+    switched = false;
+  }
+  window.addEventListener("beforeprint", toLight);
+  window.addEventListener("afterprint", restore);
+  var btn = document.getElementById("cs-print");
+  if (btn) {
+    btn.addEventListener("click", function () { window.print(); });
+  }
+})();
+</script>
+</body>
+</html>

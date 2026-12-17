@@ -1,0 +1,32 @@
+{
+ "season": "2026-27",
+ "standings": [
+  {
+   "rank": 1,
+   "team": "tide",
+   "wins": 7,
+   "losses": 5
+  },
+  {
+   "rank": 2,
+   "team": "falcons",
+   "wins": 6,
+   "losses": 6
+  },
+  {
+   "rank": 3,
+   "team": "comets",
+   "wins": 6,
+   "losses": 6
+  },
+  {
+   "rank": 4,
+   "team": "pioneers",
+   "wins": 5,
+   "losses": 7
+  }
+ ],
+ "work_ms": 0,
+ "elapsed_ms": 0.0,
+ "served_by": "169.254.12.34"
+}

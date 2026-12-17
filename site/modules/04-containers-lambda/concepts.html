@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mental model: containers and Lambda · Module 4 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+/* Page-local styles. Everything is prefixed cl- (containers and Lambda). */
+figure.diagram.cl-fig { overflow-x: auto; }
+figure.diagram.cl-fig svg { min-width: 600px; }
+.cl-terms { margin: 0 0 16px; }
+.cl-terms dt { font-weight: 650; margin-top: 10px; }
+.cl-terms dd { margin: 2px 0 0; }
+.cl-play { margin: 24px 0; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.cl-hint { margin: 0 0 12px; font-size: 14.5px; color: var(--muted); }
+.cl-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 4px 24px; }
+.cl-choices { min-width: 0; margin: 0; padding: 0; border: 0; }
+.cl-choices legend { padding: 0; margin: 18px 0 8px; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.cl-choices label { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 6px; font-size: 14.5px; line-height: 1.4; cursor: pointer; }
+.cl-choices input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
+.cl-result { margin-top: 18px; padding: 14px 16px; background: var(--accent-soft); border: 1.5px solid var(--accent); border-radius: 8px; }
+.cl-pick { display: inline-block; margin: 0 0 8px; padding: 3px 12px; border-radius: 999px; font-size: 14px; font-weight: 800; background: var(--accent); color: var(--surface); }
+.cl-why { margin: 0 0 8px; font-size: 14.5px; }
+.cl-alt { margin: 0; font-size: 14px; color: var(--muted); }
+@media (max-width: 480px) { .cl-play { padding: 14px; } }
+</style>
+</head>
+<body data-root="../../" data-module="m04" data-page="concepts">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 4 · Mental model</p>
+    <h1>Containers and Lambda: who runs what, and for how long</h1>
+    <p class="lede">After this page you can place a workload on EC2, on containers (ECS, EKS, Fargate) or on Lambda and defend the choice by control, duration, traffic shape, operational work and cost. You can also predict how each one scales, fails and retries.</p>
+    <ul class="chips"><li class="chip">About 50 min</li><li class="chip accent">Exam task 2.1</li><li class="chip accent">Exam task 3.2</li><li class="chip accent">Exam task 4.2</li><li class="chip">Feeds the lab</li></ul>
+  </div>
+
+  <section>
+    <p>Module 3 gave you EC2: a virtual machine you own from the operating system up. This module removes layers of ownership one at a time. Containers take away the machine image and leave you a process with its dependencies. Fargate takes away the hosts. Lambda takes away the process lifecycle itself: you hand AWS a function, and it decides when to start and stop it.</p>
+    <p>Each layer you give away removes operational work and removes control. The exam is mostly asking you to find the point on that line where the scenario's constraints sit. Keep one question in mind for the whole page: <strong>what does the customer still have to run?</strong></p>
+  </section>
+
+  <section>
+    <h2 id="why-containers">Why containers, and where images live</h2>
+    <p>A container image packages your code, its runtime and its libraries into one immutable artifact. The host supplies only a kernel. That gives you three properties that matter for architecture questions:</p>
+    <ul>
+      <li><strong>Same artifact everywhere.</strong> The image you test is the image you run, because nothing is installed on the host at deploy time. "Works on my machine" problems shrink to configuration.</li>
+      <li><strong>Fast start and dense packing.</strong> A container starts in seconds because it does not boot an operating system. Many containers share one host, so you pay for fewer idle machines.</li>
+      <li><strong>Portable between platforms.</strong> The same image runs on ECS, EKS, Fargate, App Runner, Batch, Lambda (as a container image function) or your laptop. This is why "migrate with minimal code changes" plus "containerized" usually points to a managed container service, not a rewrite into Lambda.</li>
+    </ul>
+    <p>A container is not a security boundary in the way a virtual machine is: containers on one host share its kernel. That is one reason Fargate runs each task in its own isolated micro-VM, and one reason the EC2 launch type leaves host hardening to you.</p>
+
+    <h3>Amazon ECR</h3>
+    <p>Amazon Elastic Container Registry (ECR) is the managed image registry. A <em>repository</em> holds the versions of one image, identified by tags and digests. The parts the exam touches:</p>
+    <dl class="cl-terms">
+      <dt>Access is IAM</dt><dd>Pushing and pulling are IAM actions, and a repository policy can grant other accounts pull access. That is how a central "build" account shares images with workload accounts without copying them.</dd>
+      <dt>Image scanning</dt><dd>Basic scanning checks for known operating system vulnerabilities; enhanced scanning uses Amazon Inspector and rescans continuously. Questions about "find vulnerabilities in container images" point here.</dd>
+      <dt>Lifecycle policies</dt><dd>Rules that expire old or untagged images. Storage is billed per GB, so without them a busy CI pipeline fills the registry with images nobody will run again.</dd>
+      <dt>Replication</dt><dd>Cross-Region and cross-account replication, so tasks in another Region pull from a local copy instead of across the world.</dd>
+      <dt>Tag immutability</dt><dd>Stops a tag such as <code>v1.4</code> being overwritten, so a deployment that names a tag always gets the same bits.</dd>
+    </dl>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Store Docker images" with no other constraint is ECR, not S3. S3 can hold a tarball, but container runtimes pull from a registry API, and ECR integrates with IAM, scanning and the ECS task execution role.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Why does a container start faster than an EC2 instance from an AMI?</summary>
+        <div class="reveal-body"><p>The container reuses the host's already-running kernel; starting it is starting a process with an isolated filesystem view. An instance has to boot an operating system first.</p></div></details>
+      <details class="reveal"><summary>A security team wants images in the shared build account to be pullable by three workload accounts. What do you configure?</summary>
+        <div class="reveal-body"><p>A repository policy on the ECR repository that allows the pull actions for those account principals, plus IAM permission on the pulling side. Cross-account access needs both sides, as in Module 1.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="ecs">Amazon ECS: four nouns and two launch types</h2>
+    <p>Amazon Elastic Container Service (ECS) is AWS's own container orchestrator. It has no control plane for you to run or pay for; you pay for the compute your tasks use. Learn the four nouns and most ECS questions answer themselves.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Noun</th><th>What it is</th><th>Closest analogy</th></tr></thead>
+      <tbody>
+        <tr><th>Cluster</th><td>A logical grouping of capacity and the tasks placed on it. It can mix Fargate and EC2 capacity.</td><td>A namespace plus a pool of hosts</td></tr>
+        <tr><th>Task definition</th><td>A versioned JSON blueprint: images, CPU and memory, port mappings, environment and secrets, log configuration, network mode, the two IAM roles. Each change creates a new revision (<code>family:revision</code>).</td><td>A class</td></tr>
+        <tr><th>Task</th><td>A running instance of a task definition: one or more containers that are placed together, start together and share a network namespace.</td><td>An object, or a Kubernetes pod</td></tr>
+        <tr><th>Service</th><td>A controller that keeps a desired number of tasks running, replaces failed ones, registers them with a load balancer target group and rolls out new revisions.</td><td>A supervisor with a deployment strategy</td></tr>
+      </tbody>
+    </table></div>
+    <p>Not every task belongs to a service. A one-off or scheduled job (a nightly report, a database migration) is a <em>standalone task</em>, started with <code>RunTask</code> directly or by an EventBridge schedule. It runs to completion and nothing restarts it. A web API is a service, because something must keep it alive.</p>
+
+    <figure class="diagram cl-fig">
+      <svg viewBox="0 0 760 320" role="img" aria-labelledby="fig-cl-ecs-title">
+        <title id="fig-cl-ecs-title">ECS anatomy: a task definition feeds a service, the service keeps three tasks running across two Availability Zones and registers them with a load balancer, all inside a cluster backed by Fargate or EC2 capacity</title>
+        <defs>
+          <marker id="cl-arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="cl-arr-a-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-zone" x="10" y="10" width="740" height="300" rx="12"/>
+        <text class="d-muted" x="26" y="32">Cluster: courtside-prod</text>
+
+        <rect class="d-box" x="30" y="70" width="190" height="120" rx="8"/>
+        <text class="d-title" x="125" y="96" text-anchor="middle">Task definition</text>
+        <text class="d-mono" x="125" y="118" text-anchor="middle">stats-api:7</text>
+        <text class="d-muted" x="125" y="140" text-anchor="middle">image, CPU, memory</text>
+        <text class="d-muted" x="125" y="158" text-anchor="middle">ports, secrets, logs</text>
+        <text class="d-muted" x="125" y="176" text-anchor="middle">task role, exec role</text>
+
+        <path class="d-line" d="M220 130H262" marker-end="url(#cl-arr-a)"/>
+
+        <rect class="d-box-accent" x="266" y="70" width="190" height="120" rx="8"/>
+        <text class="d-title" x="361" y="96" text-anchor="middle">Service</text>
+        <text class="d-muted" x="361" y="120" text-anchor="middle">desired count: 3</text>
+        <text class="d-muted" x="361" y="140" text-anchor="middle">replaces failed tasks</text>
+        <text class="d-muted" x="361" y="160" text-anchor="middle">rolls out revisions</text>
+        <text class="d-muted" x="361" y="180" text-anchor="middle">scales on metrics</text>
+
+        <path class="d-line-accent" d="M456 100L512 66" marker-end="url(#cl-arr-a-acc)"/>
+        <path class="d-line-accent" d="M456 130H512" marker-end="url(#cl-arr-a-acc)"/>
+        <path class="d-line-accent" d="M456 160L512 194" marker-end="url(#cl-arr-a-acc)"/>
+
+        <rect class="d-box-info" x="516" y="44" width="210" height="46" rx="8"/>
+        <text x="621" y="64" text-anchor="middle">Task (AZ a)</text>
+        <text class="d-mono" x="621" y="81" text-anchor="middle">ENI 10.0.1.21</text>
+        <rect class="d-box-info" x="516" y="107" width="210" height="46" rx="8"/>
+        <text x="621" y="127" text-anchor="middle">Task (AZ b)</text>
+        <text class="d-mono" x="621" y="144" text-anchor="middle">ENI 10.0.2.34</text>
+        <rect class="d-box-info" x="516" y="170" width="210" height="46" rx="8"/>
+        <text x="621" y="190" text-anchor="middle">Task (AZ a)</text>
+        <text class="d-mono" x="621" y="207" text-anchor="middle">ENI 10.0.1.40</text>
+
+        <rect class="d-box" x="266" y="226" width="190" height="40" rx="8"/>
+        <text x="361" y="251" text-anchor="middle">ALB target group (IP)</text>
+        <path class="d-line" d="M456 246H600V220" marker-end="url(#cl-arr-a)"/>
+
+        <rect class="d-box" x="30" y="226" width="190" height="66" rx="8"/>
+        <text class="d-title" x="125" y="248" text-anchor="middle">Capacity</text>
+        <text class="d-muted" x="125" y="266" text-anchor="middle">Fargate: AWS hosts</text>
+        <text class="d-muted" x="125" y="283" text-anchor="middle">EC2: your instances</text>
+        <text class="d-muted" x="470" y="276">routes to task IPs (registered by the service)</text>
+      </svg>
+      <figcaption>The task definition is the blueprint, the service is the controller, tasks are what actually run and get IP addresses. Capacity is a separate choice underneath.</figcaption>
+    </figure>
+
+    <h3 id="launch-types">Launch types: Fargate vs EC2</h3>
+    <p>The launch type answers "whose machines do the tasks run on?"</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Fargate</th><th>EC2 launch type</th></tr></thead>
+      <tbody>
+        <tr><th>Who runs hosts</th><td>AWS. You never see an instance.</td><td>You: an Auto Scaling group of container instances running the ECS agent.</td></tr>
+        <tr><th>You size</th><td>Each task (vCPU and memory from a fixed menu)</td><td>Instances, and then you pack tasks onto them</td></tr>
+        <tr><th>You patch</th><td>Your image only</td><td>Image plus host operating system and agent</td></tr>
+        <tr><th>Billing</th><td>Per second for the task's requested vCPU and memory</td><td>Per instance, whether tasks fill it or not</td></tr>
+        <tr><th>Good fit</th><td>Variable or modest load, small teams, "no servers to manage"</td><td>Steady high utilisation, GPUs, special instance types, host-level agents, very large tasks</td></tr>
+        <tr><th>Spot</th><td>Fargate Spot (tasks can be stopped with a two-minute warning)</td><td>Spot instances in the ASG</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout why"><span class="label">Why</span><p>Fargate costs more per vCPU-hour than a well-packed EC2 instance, because AWS is doing the packing and patching for you. At steady, high utilisation and with Savings Plans or Reserved Instances, EC2 capacity is usually cheaper. When load varies, Fargate is usually cheaper overall, because you are not paying for half-empty hosts. "Least operational overhead" points to Fargate; "lowest cost for a steady, predictable workload" can flip it to EC2.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>A requirement for GPUs, a specific instance family, or software installed on the host (a host-level monitoring agent, a kernel module) rules out Fargate. A requirement for privileged containers does too. Read for these before reaching for "serverless".</p></div>
+
+    <h3 id="roles">Task role vs task execution role</h3>
+    <p>A task definition can name two IAM roles. They are assumed by different software at different moments, which is the whole trick.</p>
+    <figure class="diagram cl-fig">
+      <svg viewBox="0 0 760 280" role="img" aria-labelledby="fig-cl-roles-title">
+        <title id="fig-cl-roles-title">The task execution role is used by the ECS agent before the container starts, to pull the image, fetch secrets and send logs. The task role is used by application code inside the container while it runs, to call services such as S3 and DynamoDB.</title>
+        <defs>
+          <marker id="cl-arr-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="cl-arr-r-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <text class="d-muted" x="190" y="24" text-anchor="middle">Before your code starts</text>
+        <text class="d-muted" x="570" y="24" text-anchor="middle">While your code runs</text>
+        <path class="d-line" d="M380 14V266" stroke-dasharray="4 4"/>
+
+        <rect class="d-box" x="30" y="40" width="190" height="64" rx="8"/>
+        <text class="d-title" x="125" y="66" text-anchor="middle">ECS agent / Fargate</text>
+        <text class="d-muted" x="125" y="88" text-anchor="middle">platform software</text>
+        <rect class="d-box-accent" x="30" y="122" width="190" height="40" rx="8"/>
+        <text class="d-title" x="125" y="147" text-anchor="middle">Task execution role</text>
+        <path class="d-line" d="M125 104V122"/>
+
+        <path class="d-line" d="M220 142H246V60H262" marker-end="url(#cl-arr-r)"/>
+        <path class="d-line" d="M246 142H262" marker-end="url(#cl-arr-r)"/>
+        <path class="d-line" d="M246 142V224H262" marker-end="url(#cl-arr-r)"/>
+        <rect class="d-box" x="266" y="40" width="100" height="40" rx="8"/>
+        <text x="316" y="65" text-anchor="middle">ECR pull</text>
+        <rect class="d-box" x="266" y="122" width="100" height="40" rx="8"/>
+        <text x="316" y="147" text-anchor="middle">Secrets</text>
+        <rect class="d-box" x="266" y="204" width="100" height="40" rx="8"/>
+        <text x="316" y="229" text-anchor="middle">Logs</text>
+
+        <rect class="d-box-info" x="400" y="40" width="200" height="64" rx="8"/>
+        <text class="d-title" x="500" y="66" text-anchor="middle">Your container</text>
+        <text class="d-muted" x="500" y="88" text-anchor="middle">boto3 picks up creds</text>
+        <rect class="d-box-allow" x="400" y="122" width="200" height="40" rx="8"/>
+        <text class="d-title" x="500" y="147" text-anchor="middle">Task role</text>
+        <path class="d-line" d="M500 104V122"/>
+        <path class="d-line-accent" d="M600 142H620V100H636" marker-end="url(#cl-arr-r-acc)"/>
+        <path class="d-line-accent" d="M620 142V184H636" marker-end="url(#cl-arr-r-acc)"/>
+        <rect class="d-box" x="640" y="80" width="100" height="40" rx="8"/>
+        <text x="690" y="105" text-anchor="middle">S3</text>
+        <rect class="d-box" x="640" y="164" width="100" height="40" rx="8"/>
+        <text x="690" y="189" text-anchor="middle">DynamoDB</text>
+        <text class="d-muted" x="500" y="236" text-anchor="middle">one role per task definition,</text>
+        <text class="d-muted" x="500" y="254" text-anchor="middle">not per host</text>
+      </svg>
+      <figcaption>If the image will not pull or the secret will not load, fix the execution role. If the app gets AccessDenied from S3, fix the task role.</figcaption>
+    </figure>
+    <p>The task role is the container equivalent of an EC2 instance profile, with one big improvement: the credentials are scoped to the task, not the host. On the EC2 launch type, two tasks from different teams can share one instance and still hold different permissions. That is least privilege at the right granularity, and it is why the exam answer is "task role", never "add the permissions to the container instance role".</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Execution role: what ECS needs to <em>start</em> the task (pull, secrets, logs). Task role: what your <em>code</em> needs while it runs.</p></div>
+
+    <h3 id="awsvpc">The awsvpc network mode</h3>
+    <p>With <code>awsvpc</code>, each task gets its own elastic network interface (ENI), its own private IP address in your subnet and its own security groups. Fargate always uses it. On EC2 you can also choose <code>bridge</code> or <code>host</code> mode, where tasks share the instance's interface and need port mappings.</p>
+    <ul>
+      <li><strong>Security groups per task.</strong> You can let only the stats API task reach the database, rather than every container on a host. That is the reason awsvpc is the recommended default.</li>
+      <li><strong>Load balancer target type is <code>ip</code>.</strong> The ALB sends traffic to the task's address, not to an instance and port.</li>
+      <li><strong>Subnet IP addresses get used up.</strong> Every task consumes an address, so a small subnet caps how many tasks you can run. On EC2, the number of ENIs an instance type supports also caps tasks per instance (ENI trunking raises that).</li>
+      <li><strong>Outbound access follows normal VPC rules.</strong> A task in a private subnet needs a NAT gateway or VPC endpoints to pull from ECR and reach AWS APIs. Missing endpoints is a classic "task stuck in PENDING, cannot pull image" cause.</li>
+    </ul>
+
+    <h3 id="ecs-scaling">Service auto scaling and capacity providers</h3>
+    <p>ECS scales at two levels, and the exam sometimes tests that you know there are two.</p>
+    <ol>
+      <li><strong>Tasks.</strong> Service auto scaling (built on Application Auto Scaling) changes the desired count. Target tracking on average CPU, average memory or ALB requests per target is the usual answer; step and scheduled scaling also exist.</li>
+      <li><strong>Hosts</strong> (EC2 launch type only). More tasks need somewhere to land. A <em>capacity provider</em> backed by an Auto Scaling group with managed scaling grows the group when tasks cannot be placed and shrinks it when instances are empty. This is "cluster auto scaling".</li>
+    </ol>
+    <p>A capacity provider strategy can also spread tasks across providers with a base and weights, for example "keep two tasks on Fargate, put the rest 1:3 on Fargate and Fargate Spot". That is how you mix reliability and cost in one service.</p>
+    <div class="callout trap"><span class="label">Exam trap</span><p>On Fargate there is no second level: scaling the service is enough. An answer that adds an EC2 Auto Scaling group to a Fargate service is solving a problem that does not exist.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A task stays in PENDING and the event says it cannot pull the image from ECR. The task runs in a private subnet with no NAT gateway. Name two fixes and the role involved.</summary>
+        <div class="reveal-body"><p>Add a NAT gateway, or add VPC endpoints for ECR (API and Docker), plus an S3 gateway endpoint because image layers are served from S3. Also confirm the task <em>execution</em> role allows the ECR pull actions; the task role is irrelevant before the container starts.</p></div></details>
+      <details class="reveal"><summary>Why can two tasks on one EC2 instance have different security groups?</summary>
+        <div class="reveal-body"><p>In awsvpc mode each task has its own ENI, and security groups attach to ENIs, not instances.</p></div></details>
+      <details class="reveal"><summary>When would you choose the EC2 launch type over Fargate?</summary>
+        <div class="reveal-body"><p>When you need host control (GPUs, a specific instance type, host agents, privileged containers) or when load is steady and high enough that well-packed, discounted instances cost less than per-task Fargate pricing.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="eks">EKS and the rest of the container family</h2>
+    <p>Amazon Elastic Kubernetes Service (EKS) runs the Kubernetes control plane for you: the API servers and etcd, spread across Availability Zones, patched and backed up by AWS. You pay a fee per cluster-hour on top of the compute. You still choose where pods run:</p>
+    <dl class="cl-terms">
+      <dt>Managed node groups</dt><dd>EKS creates and updates the EC2 Auto Scaling group for you, including draining nodes during upgrades. The usual default.</dd>
+      <dt>Self-managed nodes</dt><dd>Your own instances joined to the cluster. Maximum control, maximum work.</dd>
+      <dt>Fargate profiles</dt><dd>Pods matching a namespace and labels run on Fargate, one pod per isolated micro-VM. No nodes to manage, but no DaemonSets and no GPUs.</dd>
+    </dl>
+    <p>Pods get AWS permissions through IAM roles for service accounts (IRSA), the Kubernetes counterpart of the ECS task role.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>If the question says "Kubernetes", "already uses Kubernetes tooling", "Helm" or "portable across clouds with the same orchestration", the answer is EKS. If it says only "containers" and "least operational overhead", ECS on Fargate is simpler, because ECS has no cluster fee, no Kubernetes version upgrades and fewer moving parts.</p></div>
+
+    <h3>Running the same orchestration outside AWS</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Service</th><th>Control plane</th><th>Where workloads run</th><th>Points to it</th></tr></thead>
+      <tbody>
+        <tr><th>ECS Anywhere</th><td>ECS in AWS</td><td>Your own servers or VMs, registered with the SSM agent</td><td>"Manage on-premises containers from the ECS console"</td></tr>
+        <tr><th>EKS Anywhere</th><td>Runs on your hardware; you operate it</td><td>On premises</td><td>"Kubernetes clusters on premises, AWS-supported tooling"</td></tr>
+        <tr><th>EKS Distro</th><td>Just the Kubernetes distribution EKS uses</td><td>Anywhere you install it</td><td>"Same Kubernetes build as EKS, self-managed"</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Three neighbours worth one line each</h3>
+    <ul>
+      <li><strong>AWS App Runner:</strong> give it a container image or source repository and it runs an HTTPS web service with load balancing and scaling, with no cluster, task definition or load balancer to configure. It is the "simplest way to run a containerized web app" answer on the 2022 exam; AWS has since closed App Runner to new customers, so in a real new project you would use ECS on Fargate instead.</li>
+      <li><strong>AWS Elastic Beanstalk:</strong> upload application code and it provisions EC2 instances, an Auto Scaling group and a load balancer for a supported platform, and manages deployments. You can still see and tune those resources. It is the "developers just want to deploy a web app without learning the infrastructure" answer.</li>
+      <li><strong>AWS Batch:</strong> you submit jobs to a <em>job queue</em>; Batch schedules them onto a <em>compute environment</em> (EC2, Spot or Fargate) that it scales from zero and back. It is the answer for long-running, large-scale or many parallel jobs (array jobs) that exceed what Lambda allows, without you building a scheduler.</li>
+    </ul>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Process 10,000 files overnight, each takes 40 minutes" is not Lambda, because of the 15-minute limit. It is Batch (or ECS tasks), and Spot capacity makes it cheap because a retried job loses only its own progress.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A team runs Kubernetes on premises and wants the same tooling in AWS with no control plane to operate. Which service, and why not ECS?</summary>
+        <div class="reveal-body"><p>EKS: it keeps the Kubernetes API, so their manifests and tools carry over, while AWS runs the control plane. ECS would mean rewriting deployments into task definitions.</p></div></details>
+      <details class="reveal"><summary>What does Batch give you that a fleet of ECS tasks does not?</summary>
+        <div class="reveal-body"><p>A queue with priorities and dependencies, retries per job, array jobs, and a compute environment that scales to the queue's demand and back to zero, without you writing that scheduler.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="lambda-invoke">Lambda: three ways to be invoked</h2>
+    <p>AWS Lambda runs your function in an <em>execution environment</em>: a micro-VM with your runtime, your code, a slice of memory and CPU, and a <code>/tmp</code> directory. Lambda creates environments when needed, reuses them for later requests, and destroys them when idle. One environment handles one request at a time. (The newer Lambda Managed Instances compute type, which postdates the 2022 exam, lets one environment run several invocations at once; the exam assumes the default model.)</p>
+    <p>How a function fails and retries depends entirely on <em>how it was invoked</em>. This is the single most tested idea about Lambda behaviour.</p>
+
+    <figure class="diagram cl-fig">
+      <svg viewBox="0 0 760 340" role="img" aria-labelledby="fig-cl-inv-title">
+        <title id="fig-cl-inv-title">Three invocation models. Synchronous: the caller waits for the result and handles retries. Asynchronous: Lambda queues the event internally, retries, then sends the result to a destination or dead-letter queue. Event source mapping: a Lambda poller reads batches from a queue or stream and invokes the function.</title>
+        <defs>
+          <marker id="cl-arr-i" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="cl-arr-i-allow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead-allow" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="cl-arr-i-deny" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead-deny" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <text class="d-title" x="20" y="28">1 Synchronous</text>
+        <rect class="d-box" x="20" y="40" width="180" height="50" rx="8"/>
+        <text x="110" y="62" text-anchor="middle">API Gateway, ALB,</text>
+        <text x="110" y="80" text-anchor="middle">SDK Invoke</text>
+        <path class="d-line" d="M200 56H316" marker-end="url(#cl-arr-i)"/>
+        <path class="d-line-allow" d="M320 76H204" marker-end="url(#cl-arr-i-allow)"/>
+        <text class="d-muted" x="258" y="50" text-anchor="middle">request</text>
+        <text class="d-allow" x="258" y="96" text-anchor="middle">response</text>
+        <rect class="d-box-accent" x="320" y="40" width="130" height="50" rx="8"/>
+        <text class="d-title" x="385" y="70" text-anchor="middle">Function</text>
+        <text class="d-muted" x="480" y="60">Caller waits. Errors go back</text>
+        <text class="d-muted" x="480" y="78">to the caller, who retries.</text>
+
+        <text class="d-title" x="20" y="138">2 Asynchronous</text>
+        <rect class="d-box" x="20" y="150" width="140" height="50" rx="8"/>
+        <text x="90" y="172" text-anchor="middle">S3, SNS,</text>
+        <text x="90" y="190" text-anchor="middle">EventBridge</text>
+        <path class="d-line" d="M160 175H196" marker-end="url(#cl-arr-i)"/>
+        <rect class="d-box-info" x="200" y="150" width="110" height="50" rx="8"/>
+        <text x="255" y="172" text-anchor="middle">Lambda's</text>
+        <text x="255" y="190" text-anchor="middle">event queue</text>
+        <path class="d-line" d="M310 175H346" marker-end="url(#cl-arr-i)"/>
+        <rect class="d-box-accent" x="350" y="150" width="110" height="50" rx="8"/>
+        <text class="d-title" x="405" y="180" text-anchor="middle">Function</text>
+        <path class="d-line-allow" d="M460 162H556" marker-end="url(#cl-arr-i-allow)"/>
+        <path class="d-line-deny" d="M460 190H556" marker-end="url(#cl-arr-i-deny)"/>
+        <text class="d-allow" x="566" y="166">on success: destination</text>
+        <text class="d-deny" x="566" y="194">on failure: destination</text>
+        <text class="d-deny" x="566" y="212">or DLQ, after retries</text>
+        <text class="d-muted" x="20" y="226">Caller gets 202 at once. Lambda retries failures (twice by default).</text>
+
+        <text class="d-title" x="20" y="268">3 Event source mapping</text>
+        <rect class="d-box" x="20" y="280" width="160" height="50" rx="8"/>
+        <text x="100" y="302" text-anchor="middle">SQS, Kinesis,</text>
+        <text x="100" y="320" text-anchor="middle">DynamoDB Streams</text>
+        <path class="d-line" d="M236 305H184" marker-end="url(#cl-arr-i)"/>
+        <rect class="d-box-info" x="240" y="280" width="110" height="50" rx="8"/>
+        <text x="295" y="302" text-anchor="middle">Lambda</text>
+        <text x="295" y="320" text-anchor="middle">poller</text>
+        <text class="d-muted" x="210" y="296" text-anchor="middle">polls</text>
+        <path class="d-line" d="M350 305H386" marker-end="url(#cl-arr-i)"/>
+        <rect class="d-box-accent" x="390" y="280" width="110" height="50" rx="8"/>
+        <text class="d-title" x="445" y="310" text-anchor="middle">Function</text>
+        <text class="d-muted" x="520" y="300">Batches. Retry and failure</text>
+        <text class="d-muted" x="520" y="318">rules belong to the source.</text>
+      </svg>
+      <figcaption>Ask "who holds the event if the function fails?" The caller, Lambda's internal queue, or the source queue or stream. That tells you where retries and failure handling live.</figcaption>
+    </figure>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Synchronous</th><th>Asynchronous</th><th>Event source mapping</th></tr></thead>
+      <tbody>
+        <tr><th>Typical sources</th><td>API Gateway, ALB, function URL, SDK <code>RequestResponse</code>, Cognito triggers</td><td>S3 events, SNS, EventBridge, SDK <code>Event</code></td><td>SQS, Kinesis Data Streams, DynamoDB Streams, Amazon MQ, MSK and Kafka</td></tr>
+        <tr><th>Who retries</th><td>The caller (or nobody)</td><td>Lambda: up to two retries, configurable, with a maximum event age</td><td>The poller, by rules of the source</td></tr>
+        <tr><th>Failure handling</th><td>Error returned to caller</td><td>On-failure destination or a dead-letter queue (DLQ)</td><td>SQS: message reappears, then the queue's own redrive DLQ. Streams: retry until success or expiry, then an on-failure destination</td></tr>
+        <tr><th>Must be idempotent?</th><td>If the caller retries</td><td>Yes: retries can repeat work</td><td>Yes: a failed batch is retried as a whole unless you report partial failures</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Event source mapping details that show up</h3>
+    <ul>
+      <li><strong>SQS:</strong> the message stays in the queue, invisible, while the function works. Set the queue's visibility timeout well above the function timeout (AWS suggests at least six times), or a slow invocation makes the message visible again and a second copy is processed. Use partial batch responses so one bad message does not retry nine good ones.</li>
+      <li><strong>Kinesis and DynamoDB Streams:</strong> records are processed in order per shard. A failing record blocks its shard until it succeeds or expires, which is why you configure maximum retry attempts, batch bisection and an on-failure destination.</li>
+    </ul>
+    <div class="callout trap"><span class="label">Exam trap</span><p>A DLQ configured on the <em>Lambda function</em> applies only to asynchronous invocations. For an SQS-triggered function, the DLQ belongs on the <em>SQS queue</em> (its redrive policy). Answers that put the DLQ on the function for an SQS source are wrong.</p></div>
+
+    <h3 id="destinations">Destinations vs dead-letter queues</h3>
+    <p>Both catch failed asynchronous events. Destinations are the newer and richer mechanism: they can route <em>success</em> as well as failure, they send the invocation record (request, response, error details), and they target SQS, SNS, another Lambda function or an EventBridge bus (since late 2024 also an S3 bucket, for failures only; the 2022 exam predates this). A DLQ only catches failures, only targets SQS or SNS, and carries just the original event.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>"Send failed events somewhere for later analysis" fits either, but "also act on successful results" or "include the error details" means destinations.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>An S3 upload triggers a function that sometimes times out. Who retries, and how many times by default?</summary>
+        <div class="reveal-body"><p>S3 invokes asynchronously, so Lambda retries from its internal queue, two more times by default, then sends the event to an on-failure destination or DLQ if configured.</p></div></details>
+      <details class="reveal"><summary>An SQS-triggered function sometimes processes the same message twice although it never fails. Most likely cause?</summary>
+        <div class="reveal-body"><p>The queue's visibility timeout is shorter than the function's run time, so the message becomes visible again and another poller picks it up.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="lambda-scale">Concurrency and cold starts</h2>
+    <p>Concurrency is the number of execution environments working at the same moment. A quick estimate: <strong>concurrency ≈ requests per second × average duration in seconds</strong>. 200 requests per second at 0.5 s each needs about 100 environments. Halving duration halves concurrency, which is why optimising code also raises your effective capacity.</p>
+    <p>An account has a concurrency quota per Region (1,000 by default, raisable). All functions in that Region share it unless you carve pieces out.</p>
+
+    <figure class="diagram cl-fig">
+      <svg viewBox="0 0 760 270" role="img" aria-labelledby="fig-cl-conc-title">
+        <title id="fig-cl-conc-title">The Regional concurrency pool of 1,000 split into reserved concurrency for two functions and an unreserved pool shared by all others. Below, provisioned concurrency keeps pre-initialized environments warm, while on-demand environments pay a cold start.</title>
+        <text class="d-title" x="20" y="26">Account concurrency in one Region (example: 1,000)</text>
+        <rect class="d-box-accent" x="20" y="40" width="180" height="56" rx="6"/>
+        <text class="d-title" x="110" y="64" text-anchor="middle">scoreboard: 200</text>
+        <text class="d-muted" x="110" y="84" text-anchor="middle">reserved</text>
+        <rect class="d-box-info" x="204" y="40" width="100" height="56" rx="6"/>
+        <text class="d-title" x="254" y="64" text-anchor="middle">ingest: 100</text>
+        <text class="d-muted" x="254" y="84" text-anchor="middle">reserved</text>
+        <rect class="d-box" x="308" y="40" width="432" height="56" rx="6"/>
+        <text class="d-title" x="524" y="64" text-anchor="middle">Unreserved: 700</text>
+        <text class="d-muted" x="524" y="84" text-anchor="middle">shared by every other function, first come first served</text>
+        <text class="d-muted" x="20" y="120">Reserved = a guaranteed floor AND a hard ceiling for that function. No extra charge.</text>
+
+        <text class="d-title" x="20" y="160">Inside the scoreboard function</text>
+        <rect class="d-box-allow" x="20" y="172" width="300" height="76" rx="8"/>
+        <text class="d-title" x="170" y="196" text-anchor="middle">Provisioned: 50 environments</text>
+        <text class="d-muted" x="170" y="216" text-anchor="middle">initialized ahead of time, always warm</text>
+        <text class="d-muted" x="170" y="234" text-anchor="middle">billed while configured</text>
+        <rect class="d-box" x="340" y="172" width="400" height="76" rx="8"/>
+        <text class="d-title" x="540" y="196" text-anchor="middle">On-demand: the rest, up to 200</text>
+        <text class="d-muted" x="540" y="216" text-anchor="middle">new environment = cold start: fetch code,</text>
+        <text class="d-muted" x="540" y="234" text-anchor="middle">start runtime, run your init code</text>
+      </svg>
+      <figcaption>Reserved concurrency is about who gets capacity. Provisioned concurrency is about how fast that capacity answers.</figcaption>
+    </figure>
+
+    <h3>Reserved concurrency</h3>
+    <p>Reserved concurrency sets aside part of the pool for one function. It does two things at once, and the exam uses both: it <em>guarantees</em> that function can always scale to that number, because others cannot take it, and it <em>caps</em> the function at that number. The cap is useful on its own: it protects a downstream database that can take only so many connections. Setting it to zero stops a function from being invoked at all, a quick emergency brake.</p>
+    <p>When a function hits its limit, synchronous callers get a throttling error (HTTP 429) and must retry; asynchronous events wait in Lambda's queue and are retried; event source mappings slow down their polling.</p>
+
+    <h3>Cold starts and provisioned concurrency</h3>
+    <p>A cold start happens when Lambda must create a new environment: download your code, start the runtime, and run everything outside your handler (imports, SDK clients, connection pools). Later requests on that environment skip all of that; that is a warm start. Cold starts matter most for large packages, heavyweight runtimes and latency-sensitive synchronous APIs, and hardly at all for asynchronous background work.</p>
+    <p><strong>Provisioned concurrency</strong> pre-creates a set number of environments and keeps them initialized, so requests up to that number never see a cold start. You pay for it whether requests arrive or not, which is the trade-off. It is configured on a version or alias (not on <code>$LATEST</code>) and can itself be scaled on a schedule with Application Auto Scaling, for example up before the evening games and down at night.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>"Guarantee capacity" or "limit a function so it cannot overwhelm a database" → reserved concurrency. "Consistent low latency, no cold starts, predictable spike at a known time" → provisioned concurrency.</p></div>
+    <div class="callout why"><span class="label">Why</span><p>Put SDK clients and database connections outside the handler. Init code runs once per environment, then every warm invocation reuses the result. Inside the handler, you would pay for it on every request.</p></div>
+    <div class="callout new"><span class="label">Newer feature</span><p>Lambda SnapStart snapshots an initialized environment and resumes new environments from the snapshot, cutting cold starts without paying for idle provisioned concurrency. It launched for Java and has since been extended to other runtimes. Recognition level only.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A function talks to an RDS instance that allows 100 connections, and spikes keep exhausting them. Cheapest Lambda-side control?</summary>
+        <div class="reveal-body"><p>Set reserved concurrency below the connection limit, which caps simultaneous environments and so connections. (RDS Proxy, from Module 7, is the complementary fix that pools connections.)</p></div></details>
+      <details class="reveal"><summary>Why can a function with 10 ms of handler code still have a two-second first response?</summary>
+        <div class="reveal-body"><p>The cold start: downloading code, starting the runtime and running init code happen before the handler, and only on a new environment.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="lambda-ops">Limits, versions, VPC access and layers</h2>
+    <h3>Limits that decide answers</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Limit</th><th>Value</th><th>Why it matters</th></tr></thead>
+      <tbody>
+        <tr><th>Timeout</th><td>Up to 15 minutes</td><td>Anything longer is Batch, ECS, Step Functions splitting the work, or EC2</td></tr>
+        <tr><th>Memory</th><td>128 MB to 10,240 MB</td><td>CPU is allocated in proportion to memory, so CPU-bound code gets faster with more memory, sometimes cheaper overall</td></tr>
+        <tr><th>/tmp storage</th><td>512 MB default, up to 10,240 MB</td><td>Scratch space only; it disappears with the environment. Durable files go to S3 or EFS</td></tr>
+        <tr><th>Deployment package</th><td>50 MB zipped (direct upload), 250 MB unzipped including layers</td><td>Larger dependencies (ML libraries) push you to a container image</td></tr>
+        <tr><th>Container image</th><td>Up to 10 GB</td><td>The way to ship big dependencies to Lambda</td></tr>
+        <tr><th>Synchronous payload</th><td>6 MB request and response</td><td>Large files go through S3 with a presigned URL, not through the function</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout cost"><span class="label">Cost</span><p>Lambda bills requests plus GB-seconds (memory × duration). Doubling memory can halve duration for CPU-bound code, leaving cost flat and latency better. Arm (Graviton) functions are cheaper per GB-second. Compute Savings Plans also cover Lambda and Fargate.</p></div>
+
+    <h3>Versions and aliases</h3>
+    <p>Publishing a <em>version</em> freezes the code and configuration under a number; it never changes again. <code>$LATEST</code> is the only mutable one. An <em>alias</em> such as <code>prod</code> is a named pointer to a version, and callers invoke the alias. Release by moving the pointer; roll back by moving it back.</p>
+    <p>An alias can split traffic between two versions with weights (say 90/10). AWS CodeDeploy uses that for canary and linear deployments with automatic rollback on CloudWatch alarms. That is the exam's answer to "shift a small percentage of traffic to the new function version and roll back on errors".</p>
+
+    <h3 id="lambda-vpc">Lambda in a VPC</h3>
+    <p>By default a function runs in a Lambda-owned VPC: it can reach the internet and public AWS endpoints but none of your private resources. To reach an RDS database or an ElastiCache cluster, you attach the function to your subnets and security groups. Lambda then creates shared ENIs in those subnets (when you configure the function, not on every invocation), so VPC attachment no longer adds a large cold-start penalty.</p>
+    <p>The catch: once attached, the function's traffic follows your VPC routing, and its ENIs never get public IP addresses.</p>
+    <div class="callout trap"><span class="label">Exam trap</span><p>A VPC-attached function that must call an external API or a public AWS endpoint needs private subnets with a route to a NAT gateway, or VPC endpoints for the AWS services. Putting it in a public subnet does not work, because its interfaces have no public IP address.</p></div>
+
+    <h3>Layers</h3>
+    <p>A layer is a zip of libraries or a custom runtime that several functions can share, extracted into <code>/opt</code>. A function can use up to five. Layers keep deployment packages small and let a team publish a shared library once. They count toward the 250 MB unzipped limit, and they do not apply to container image functions (you build the dependencies into the image instead).</p>
+
+    <h3>Lambda@Edge vs CloudFront Functions</h3>
+    <p>Both run code at CloudFront. CloudFront Functions are tiny JavaScript functions for viewer request and response events: header rewrites, redirects, simple token checks, at very high volume and low cost. Lambda@Edge supports Node.js and Python, longer run times, network calls and the origin request and response events, for heavier logic. Module 8 covers both; for now, remember "lightweight, every request" is CloudFront Functions.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>You attached a function to a private subnet to reach RDS, and now its calls to a partner's HTTPS API time out. Why, and what fixes it?</summary>
+        <div class="reveal-body"><p>Its traffic now follows the subnet's route table, which has no internet route. Add a NAT gateway route to the private subnet. A public subnet will not help, because the function's ENIs have no public IP.</p></div></details>
+      <details class="reveal"><summary>How do you release a new function version to 5% of traffic first?</summary>
+        <div class="reveal-body"><p>Publish a version, give the alias weighted routing between the old and new versions (or let CodeDeploy do a canary shift), and invoke through the alias.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="choosing">Choosing compute</h2>
+    <p>Five questions place almost any workload. Ask them in this order, because the early ones eliminate options outright and the later ones only rank what is left.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Question</th><th>EC2</th><th>Containers (ECS/EKS)</th><th>Lambda</th></tr></thead>
+      <tbody>
+        <tr><th>Control needed</th><td>Full OS, kernel, licensing, GPUs, specific hardware</td><td>Runtime and dependencies; host only on EC2 capacity</td><td>Code and memory setting only</td></tr>
+        <tr><th>Duration</th><td>Unlimited</td><td>Unlimited</td><td>Up to 15 minutes per invocation</td></tr>
+        <tr><th>Traffic shape</th><td>Steady, predictable</td><td>Steady to variable; scales in tens of seconds</td><td>Spiky, bursty, often idle; scales to zero</td></tr>
+        <tr><th>Operational work</th><td>Highest: patch, scale, AMIs</td><td>Medium (EC2 capacity) to low (Fargate)</td><td>Lowest</td></tr>
+        <tr><th>Cost model</th><td>Per instance-second; cheapest at high steady use with commitments</td><td>Per instance (EC2) or per task resources (Fargate)</td><td>Per request and GB-second; zero when idle, expensive at constant high load</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout why"><span class="label">Why</span><p>Lambda's price per unit of compute is higher than a busy server's, but it charges nothing when idle and needs no capacity planning. So the break-even depends on utilisation: a function busy all day, every day, can cost more than a container doing the same work, while a function used for one hour a day costs a fraction of an always-on server.</p></div>
+
+    <div class="cl-play" id="cl-chooser">
+      <h3>Compute chooser</h3>
+      <p class="cl-hint">Pick the workload's constraints. The recommendation updates, with the reason and what would change it.</p>
+      <div class="cl-controls">
+        <fieldset class="cl-choices">
+          <legend>How long does one unit of work run?</legend>
+          <label><input type="radio" name="cl-run" value="short" checked> Seconds to a few minutes (under 15)</label>
+          <label><input type="radio" name="cl-run" value="long"> Longer than 15 minutes per job</label>
+          <label><input type="radio" name="cl-run" value="always"> Always on (a server process)</label>
+        </fieldset>
+        <fieldset class="cl-choices">
+          <legend>Traffic pattern</legend>
+          <label><input type="radio" name="cl-traffic" value="spiky" checked> Spiky or often idle</label>
+          <label><input type="radio" name="cl-traffic" value="steady"> Steady and high, all day</label>
+          <label><input type="radio" name="cl-traffic" value="batch"> A queue of jobs, in batches</label>
+        </fieldset>
+        <fieldset class="cl-choices">
+          <legend>Control over the machine</legend>
+          <label><input type="radio" name="cl-os" value="none" checked> None: just run my code</label>
+          <label><input type="radio" name="cl-os" value="container"> My own runtime image</label>
+          <label><input type="radio" name="cl-os" value="full"> OS, kernel, GPUs or licensing</label>
+        </fieldset>
+        <fieldset class="cl-choices">
+          <legend>Team's appetite for operations</legend>
+          <label><input type="radio" name="cl-ops" value="low" checked> As little as possible</label>
+          <label><input type="radio" name="cl-ops" value="some"> Some, for a better price</label>
+          <label><input type="radio" name="cl-ops" value="k8s"> We run Kubernetes already</label>
+        </fieldset>
+      </div>
+      <div class="cl-result" aria-live="polite">
+        <p class="cl-pick" id="cl-pick">Lambda</p>
+        <p class="cl-why" id="cl-why"></p>
+        <p class="cl-alt" id="cl-alt"></p>
+      </div>
+    </div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A containerized API gets steady, heavy traffic around the clock, and finance wants the lowest cost. The team can handle some operations. What fits?</summary>
+        <div class="reveal-body"><p>ECS on EC2 capacity with a capacity provider, covered by Savings Plans: high steady utilisation makes packed, discounted instances cheaper than Fargate or Lambda.</p></div></details>
+      <details class="reveal"><summary>An image-thumbnail job runs a few seconds per upload, uploads arrive in bursts, and nothing happens at night. What fits, and why?</summary>
+        <div class="reveal-body"><p>Lambda triggered by S3 events: short work, bursty traffic, scales to zero overnight, no servers.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="newer">Newer features at recognition level</h2>
+    <div class="callout new"><span class="label">Newer feature</span><p>These arrived after the exam was written or are too recent to be tested in depth. Know what each one is, so that a distractor naming it does not throw you.</p></div>
+    <ul>
+      <li><strong>Lambda function URLs:</strong> a built-in HTTPS endpoint for one function, without API Gateway. Fewer features (no usage plans, no request validation), less to configure.</li>
+      <li><strong>Lambda response streaming:</strong> send the response in chunks as it is produced, for large or slow responses.</li>
+      <li><strong>Lambda durable functions:</strong> write multi-step, long-running workflows in function code, with checkpoints and waits handled by Lambda. Overlaps with Step Functions; on the exam, orchestration is still Step Functions.</li>
+      <li><strong>Lambda SnapStart:</strong> faster cold starts from a snapshot of an initialized environment.</li>
+      <li><strong>EKS Auto Mode:</strong> EKS also manages the nodes, scaling, and core add-ons, moving EKS closer to Fargate-level effort.</li>
+      <li><strong>EKS Pod Identity:</strong> a simpler way than IRSA to give pods an IAM role.</li>
+      <li><strong>ECS Service Connect:</strong> service-to-service discovery and traffic management between ECS services, with built-in metrics.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2 id="in-the-lab">In the lab</h2>
+    <p>The lab runs the same Python stats API three ways: the EC2 version from Module 3, a container on Fargate behind the Application Load Balancer, and a Lambda function behind an API Gateway HTTP API. Then you load test each one. Watch for the ideas on this page:</p>
+    <ul>
+      <li><strong>Scaling behaviour.</strong> The ALB-plus-Fargate service adds tasks in tens of seconds after a target tracking alarm; Lambda adds environments per request, with visible cold starts in the first seconds of the test.</li>
+      <li><strong>Roles.</strong> The Fargate task needs an execution role to pull from ECR and a task role for whatever the API reads. Break one at a time and match the error to the role.</li>
+      <li><strong>Networking.</strong> Fargate tasks in private subnets need a path to ECR. You will decide between a NAT gateway and VPC endpoints, with the cost of each in mind.</li>
+      <li><strong>Cost model.</strong> Compare an idle hour and a busy hour for each version. The answer to "which is cheapest?" changes with the traffic, which is the point of the comparison.</li>
+    </ul>
+    <div class="callout checkpoint"><span class="label">Checkpoint</span><p>Before the lab, you should be able to say, for each of the three versions, what you still have to patch, what scales it, and what you pay for while it is idle.</p></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  var box = document.getElementById("cl-chooser");
+  if (!box) { return; }
+  var pick = document.getElementById("cl-pick");
+  var why = document.getElementById("cl-why");
+  var alt = document.getElementById("cl-alt");
+
+  function val(name) {
+    var inputs = box.querySelectorAll("input[name='" + name + "']");
+    var i;
+    for (i = 0; i < inputs.length; i++) { if (inputs[i].checked) { return inputs[i].value; } }
+    return "";
+  }
+
+  function decide(run, traffic, os, ops) {
+    if (os === "full") {
+      if (ops === "k8s") {
+        return ["Amazon EKS on EC2 nodes",
+          "The team runs Kubernetes and needs host control, so EKS with managed or self-managed EC2 node groups gives both: AWS runs the control plane, you choose the instance types (including GPUs) and the node image.",
+          "Without the host-control need, Fargate profiles would remove node management."];
+      }
+      return ["Amazon EC2",
+        "You need the operating system, kernel, special hardware or licensing control, and only EC2 gives you the machine. Use an Auto Scaling group so it still heals and scales.",
+        "If the workload is already a container image, ECS on EC2 capacity (or AWS Batch for jobs) also lets you pick GPU instances and a custom AMI. If the need for host control went away, Fargate or Lambda would remove the patching work."];
+    }
+    if (ops === "k8s") {
+      if (os === "none" && run === "short" && traffic === "spiky") {
+        return ["Lambda (or EKS if the platform must be uniform)",
+          "Short, spiky work with no runtime needs fits Lambda best. Choose EKS only if the organization insists that everything runs on its Kubernetes platform.",
+          "With steady traffic or longer runs, EKS with managed node groups or Fargate profiles becomes the natural home."];
+      }
+      return ["Amazon EKS",
+        "The team already runs Kubernetes, so EKS keeps their manifests and tools while AWS runs the control plane. Managed node groups are the default; Fargate profiles remove node management.",
+        "Without the Kubernetes requirement, ECS would do the same job with less to operate."];
+    }
+    if (run === "long") {
+      return ["AWS Batch",
+        "Each job runs longer than Lambda's 15-minute limit, so submit the jobs to Batch: its job queues and auto-scaling compute environments run them without a scheduler of your own. Spot or Fargate Spot capacity keeps the cost down.",
+        "If each job finished in under 15 minutes, Lambda with an SQS event source mapping would be simpler."];
+    }
+    if (run === "short" && os === "none") {
+      if (traffic === "steady" && ops === "some") {
+        return ["ECS on EC2 (or Lambda if simplicity wins)",
+          "The work is short, but traffic is steady and high all day. At that utilisation, packed and discounted instances usually cost less than Lambda's per-request pricing, and the team accepts some operations.",
+          "If operations must stay minimal, Lambda still works; it is just not the cheapest at constant load."];
+      }
+      if (traffic === "batch") {
+        return ["Lambda with an SQS event source mapping",
+          "Short jobs from a queue: Lambda polls SQS, processes batches, scales with the backlog and costs nothing when the queue is empty.",
+          "Jobs over 15 minutes would move this to AWS Batch."];
+      }
+      return ["AWS Lambda",
+        "Short units of work with no runtime requirements and little appetite for operations: Lambda scales per request, scales to zero when idle and has no servers to patch.",
+        "Constant high load would make containers cheaper; a latency-sensitive API may need provisioned concurrency for cold starts."];
+    }
+    if (ops === "some" && traffic === "steady") {
+      return ["Amazon ECS on EC2 capacity",
+        "You ship your own image and traffic is steady and high, so well-packed EC2 instances with Savings Plans beat per-task pricing. A capacity provider handles instance scaling.",
+        "If the team wanted no hosts to manage, ECS on Fargate would trade some cost for less work."];
+    }
+    return ["Amazon ECS on Fargate",
+      "You want your own container image (or a long-running process) without managing hosts. Fargate runs each task on AWS-managed capacity and scales with the service.",
+      "Steady high load with some operations appetite favours EC2 capacity; short, spiky work with no runtime needs favours Lambda."];
+  }
+
+  function render() {
+    var r = decide(val("cl-run"), val("cl-traffic"), val("cl-os"), val("cl-ops"));
+    pick.textContent = r[0];
+    why.textContent = r[1];
+    alt.textContent = "What would change it: " + r[2];
+  }
+
+  box.addEventListener("change", render);
+  render();
+})();
+</script>
+</body>
+</html>

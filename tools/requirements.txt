@@ -1,0 +1,3 @@
+boto3>=1.40
+# CRT is needed for profiles that sign in with `aws login` (login_session)
+botocore[crt]

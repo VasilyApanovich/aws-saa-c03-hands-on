@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Courtside · SAA-C03 study plan</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body data-root="" data-page="hub">
+<main class="content">
+  <div class="hero">
+    <p class="eyebrow">AWS Certified Solutions Architect – Associate · SAA-C03</p>
+    <h1>Learn AWS by building a basketball league's platform</h1>
+    <p class="lede">Fourteen modules over five weeks, numbered 0 to 13. Each one adds a working piece to Courtside, a stats platform for a fictional league, and each ends with exam-style questions that explain why every wrong answer is wrong.</p>
+  </div>
+
+  <div class="stat-row">
+    <div class="stat"><div class="n" id="stat-days">–</div><div class="l" id="stat-days-label">days to your exam</div><input class="exam-date" id="exam-date" type="date" aria-label="Your exam date"></div>
+    <div class="stat"><div class="n" id="stat-parts">–</div><div class="l">parts you have finished</div></div>
+    <div class="stat"><div class="n">720</div><div class="l">pass mark out of 1,000 · 65 questions · 130 min</div></div>
+  </div>
+  <div class="progress-file">
+    <span>Your progress is saved in this browser, for this address only.</span>
+    <button class="btn small" type="button" id="progress-export">Export progress</button>
+    <button class="btn small" type="button" id="progress-import">Import progress</button>
+    <input type="file" id="progress-file" accept="application/json,.json" hidden>
+    <span id="progress-note" role="status"></span>
+  </div>
+
+  <section style="max-width:none">
+    <h2 id="roadmap">Roadmap</h2>
+    <p style="max-width:760px">Modules follow technology areas, because that is how you learn them. The chips show which exam domains each one feeds: D1 secure (30%), D2 resilient (26%), D3 high-performing (24%), D4 cost-optimized (20%).</p>
+    <div id="hub-modules"></div>
+  </section>
+
+  <section>
+    <h2 id="how-a-module-works">How a module works</h2>
+    <div class="table-wrap"><table>
+      <tbody>
+        <tr><th>Mental model</th><td>Diagrams and small interactive pieces that let you predict what AWS will do, with the reason behind every rule.</td></tr>
+        <tr><th>Decision guides</th><td>Side-by-side comparisons, confusable pairs and traps: the exam asks you to choose between plausible options.</td></tr>
+        <tr><th>Lab</th><td>Build, watch it fail, fix it, break it on purpose, tear it down. Infrastructure in CDK (TypeScript), runtime code in Python.</td></tr>
+        <tr><th>Quiz</th><td>Scenario questions. Each names the phrase that decides the answer. Misses come back on a later day.</td></tr>
+        <tr><th>Cheat sheet</th><td>One printable page per module.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2 id="daily-routine">A daily routine that works</h2>
+    <ol>
+      <li><strong>Ten minutes of old questions first.</strong> Open an earlier module's quiz, switch to "Missed", do what is there. Spaced practice beats rereading.</li>
+      <li><strong>Read, then build the same day.</strong> A rule you watched fail in your own account is one you keep.</li>
+      <li><strong>Say it out loud.</strong> For each confusable pair, explain the difference without notes before you mark it done.</li>
+    </ol>
+
+    <h2 id="readiness">When you are ready</h2>
+    <p>Book a date about six weeks out and keep the booking movable: rescheduling is free until 24 hours before. Sit it when you score 75% or better on two consecutive timed practice exams from an independent question bank, taken for the first time. A failed attempt needs a 14-day wait before the next one, so leave room for a second try if you have a deadline.</p>
+  </section>
+</main>
+<script src="assets/course.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

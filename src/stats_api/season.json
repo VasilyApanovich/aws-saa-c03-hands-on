@@ -1,0 +1,815 @@
+{
+ "season": "2026-27",
+ "seed": 2026,
+ "generated_by": "python tools/gamesim.py export",
+ "teams": {
+  "falcons": {
+   "id": "falcons",
+   "name": "Falcons",
+   "short": "FAL",
+   "arena": "Ridgeline Dome",
+   "staff": [
+    {
+     "badge": "F-COACH-01",
+     "job": "coach",
+     "name": "Dana Whitlock"
+    },
+    {
+     "badge": "F-SCOUT-02",
+     "job": "scout",
+     "name": "Ravi Okonkwo"
+    }
+   ],
+   "roster": [
+    {
+     "id": "fal-03",
+     "name": "Arlo Pennington",
+     "number": 3,
+     "position": "G"
+    },
+    {
+     "id": "fal-08",
+     "name": "Desmond Achterberg",
+     "number": 8,
+     "position": "G"
+    },
+    {
+     "id": "fal-11",
+     "name": "Kofi Marlowe",
+     "number": 11,
+     "position": "F"
+    },
+    {
+     "id": "fal-21",
+     "name": "Silas Brennerman",
+     "number": 21,
+     "position": "F"
+    },
+    {
+     "id": "fal-34",
+     "name": "Tobias Wrenfield",
+     "number": 34,
+     "position": "C"
+    },
+    {
+     "id": "fal-05",
+     "name": "Emeka Thorsby",
+     "number": 5,
+     "position": "G"
+    },
+    {
+     "id": "fal-17",
+     "name": "Joaquin Delacroix-Hale",
+     "number": 17,
+     "position": "F"
+    },
+    {
+     "id": "fal-44",
+     "name": "Wyatt Osei-Lindqvist",
+     "number": 44,
+     "position": "C"
+    }
+   ]
+  },
+  "comets": {
+   "id": "comets",
+   "name": "Comets",
+   "short": "COM",
+   "arena": "Starfield Pavilion",
+   "staff": [
+    {
+     "badge": "C-COACH-01",
+     "job": "coach",
+     "name": "Marisol Vance"
+    },
+    {
+     "badge": "C-SCOUT-07",
+     "job": "scout",
+     "name": "Teddy Brandt"
+    }
+   ],
+   "roster": [
+    {
+     "id": "com-01",
+     "name": "Rafferty Nkemelu",
+     "number": 1,
+     "position": "G"
+    },
+    {
+     "id": "com-07",
+     "name": "Bastian Quarles",
+     "number": 7,
+     "position": "G"
+    },
+    {
+     "id": "com-13",
+     "name": "Odell Fenwright",
+     "number": 13,
+     "position": "F"
+    },
+    {
+     "id": "com-22",
+     "name": "Leopold Sarkisian-Park",
+     "number": 22,
+     "position": "F"
+    },
+    {
+     "id": "com-40",
+     "name": "Casimir Ndiaye-Holm",
+     "number": 40,
+     "position": "C"
+    },
+    {
+     "id": "com-09",
+     "name": "Ezra Valcourt",
+     "number": 9,
+     "position": "G"
+    },
+    {
+     "id": "com-24",
+     "name": "Niko Halvorsen-Ruiz",
+     "number": 24,
+     "position": "F"
+    },
+    {
+     "id": "com-52",
+     "name": "Thaddeus Okafor-Lane",
+     "number": 52,
+     "position": "C"
+    }
+   ]
+  },
+  "tide": {
+   "id": "tide",
+   "name": "Tide",
+   "short": "TID",
+   "arena": "Harborfront Arena",
+   "staff": [
+    {
+     "badge": "T-COACH-01",
+     "job": "coach",
+     "name": "Imani Castellanos"
+    }
+   ],
+   "roster": [
+    {
+     "id": "tid-02",
+     "name": "Malik Ostrander",
+     "number": 2,
+     "position": "G"
+    },
+    {
+     "id": "tid-06",
+     "name": "Felix Abernethy-Oyelaran",
+     "number": 6,
+     "position": "G"
+    },
+    {
+     "id": "tid-15",
+     "name": "Ignatius Moreau-Kibe",
+     "number": 15,
+     "position": "F"
+    },
+    {
+     "id": "tid-23",
+     "name": "Corwin Takahashi-Dunn",
+     "number": 23,
+     "position": "F"
+    },
+    {
+     "id": "tid-33",
+     "name": "Lucian Mbatha",
+     "number": 33,
+     "position": "C"
+    },
+    {
+     "id": "tid-10",
+     "name": "Rowan Elsworth-Ibarra",
+     "number": 10,
+     "position": "G"
+    },
+    {
+     "id": "tid-19",
+     "name": "Dashiell Kowalczyk",
+     "number": 19,
+     "position": "F"
+    },
+    {
+     "id": "tid-50",
+     "name": "Ambrose Nwachukwu-Tate",
+     "number": 50,
+     "position": "C"
+    }
+   ]
+  },
+  "pioneers": {
+   "id": "pioneers",
+   "name": "Pioneers",
+   "short": "PIO",
+   "arena": "Frontier Fieldhouse",
+   "staff": [
+    {
+     "badge": "P-COACH-01",
+     "job": "coach",
+     "name": "Lars Hendry"
+    }
+   ],
+   "roster": [
+    {
+     "id": "pio-04",
+     "name": "Gideon Thistlewood",
+     "number": 4,
+     "position": "G"
+    },
+    {
+     "id": "pio-12",
+     "name": "Anselm Oduya",
+     "number": 12,
+     "position": "G"
+    },
+    {
+     "id": "pio-14",
+     "name": "Cyrus Pemberton-Achebe",
+     "number": 14,
+     "position": "F"
+    },
+    {
+     "id": "pio-25",
+     "name": "Jasper Vukovic-Reyes",
+     "number": 25,
+     "position": "F"
+    },
+    {
+     "id": "pio-31",
+     "name": "Ondrej Lafleur",
+     "number": 31,
+     "position": "C"
+    },
+    {
+     "id": "pio-00",
+     "name": "Barnaby Asante-Wolfe",
+     "number": 0,
+     "position": "G"
+    },
+    {
+     "id": "pio-20",
+     "name": "Quentin Haverkamp",
+     "number": 20,
+     "position": "F"
+    },
+    {
+     "id": "pio-41",
+     "name": "Isidore Mensah-Larkin",
+     "number": 41,
+     "position": "C"
+    }
+   ]
+  }
+ },
+ "games": [
+  {
+   "game_id": "g001",
+   "date": "2026-11-03",
+   "tipoff": "2026-11-03T19:00:00Z",
+   "home": "falcons",
+   "away": "pioneers",
+   "home_score": 120,
+   "away_score": 104,
+   "winner": "falcons",
+   "periods": 4,
+   "events": 402
+  },
+  {
+   "game_id": "g002",
+   "date": "2026-11-03",
+   "tipoff": "2026-11-03T21:30:00Z",
+   "home": "comets",
+   "away": "tide",
+   "home_score": 94,
+   "away_score": 106,
+   "winner": "tide",
+   "periods": 4,
+   "events": 368
+  },
+  {
+   "game_id": "g003",
+   "date": "2026-11-06",
+   "tipoff": "2026-11-06T19:00:00Z",
+   "home": "falcons",
+   "away": "tide",
+   "home_score": 126,
+   "away_score": 111,
+   "winner": "falcons",
+   "periods": 4,
+   "events": 386
+  },
+  {
+   "game_id": "g004",
+   "date": "2026-11-06",
+   "tipoff": "2026-11-06T21:30:00Z",
+   "home": "pioneers",
+   "away": "comets",
+   "home_score": 93,
+   "away_score": 104,
+   "winner": "comets",
+   "periods": 4,
+   "events": 400
+  },
+  {
+   "game_id": "g005",
+   "date": "2026-11-09",
+   "tipoff": "2026-11-09T19:00:00Z",
+   "home": "falcons",
+   "away": "comets",
+   "home_score": 117,
+   "away_score": 102,
+   "winner": "falcons",
+   "periods": 4,
+   "events": 344
+  },
+  {
+   "game_id": "g006",
+   "date": "2026-11-09",
+   "tipoff": "2026-11-09T21:30:00Z",
+   "home": "tide",
+   "away": "pioneers",
+   "home_score": 116,
+   "away_score": 115,
+   "winner": "tide",
+   "periods": 4,
+   "events": 400
+  },
+  {
+   "game_id": "g007",
+   "date": "2026-11-12",
+   "tipoff": "2026-11-12T19:00:00Z",
+   "home": "pioneers",
+   "away": "falcons",
+   "home_score": 127,
+   "away_score": 117,
+   "winner": "pioneers",
+   "periods": 4,
+   "events": 368
+  },
+  {
+   "game_id": "g008",
+   "date": "2026-11-12",
+   "tipoff": "2026-11-12T21:30:00Z",
+   "home": "tide",
+   "away": "comets",
+   "home_score": 134,
+   "away_score": 96,
+   "winner": "tide",
+   "periods": 4,
+   "events": 391
+  },
+  {
+   "game_id": "g009",
+   "date": "2026-11-15",
+   "tipoff": "2026-11-15T19:00:00Z",
+   "home": "tide",
+   "away": "falcons",
+   "home_score": 123,
+   "away_score": 144,
+   "winner": "falcons",
+   "periods": 4,
+   "events": 374
+  },
+  {
+   "game_id": "g010",
+   "date": "2026-11-15",
+   "tipoff": "2026-11-15T21:30:00Z",
+   "home": "comets",
+   "away": "pioneers",
+   "home_score": 85,
+   "away_score": 124,
+   "winner": "pioneers",
+   "periods": 4,
+   "events": 364
+  },
+  {
+   "game_id": "g011",
+   "date": "2026-11-18",
+   "tipoff": "2026-11-18T19:00:00Z",
+   "home": "comets",
+   "away": "falcons",
+   "home_score": 120,
+   "away_score": 100,
+   "winner": "comets",
+   "periods": 4,
+   "events": 389
+  },
+  {
+   "game_id": "g012",
+   "date": "2026-11-18",
+   "tipoff": "2026-11-18T21:30:00Z",
+   "home": "pioneers",
+   "away": "tide",
+   "home_score": 96,
+   "away_score": 108,
+   "winner": "tide",
+   "periods": 4,
+   "events": 371
+  },
+  {
+   "game_id": "g013",
+   "date": "2026-11-21",
+   "tipoff": "2026-11-21T19:00:00Z",
+   "home": "pioneers",
+   "away": "falcons",
+   "home_score": 117,
+   "away_score": 109,
+   "winner": "pioneers",
+   "periods": 4,
+   "events": 413
+  },
+  {
+   "game_id": "g014",
+   "date": "2026-11-21",
+   "tipoff": "2026-11-21T21:30:00Z",
+   "home": "tide",
+   "away": "comets",
+   "home_score": 114,
+   "away_score": 97,
+   "winner": "tide",
+   "periods": 4,
+   "events": 386
+  },
+  {
+   "game_id": "g015",
+   "date": "2026-11-24",
+   "tipoff": "2026-11-24T19:00:00Z",
+   "home": "tide",
+   "away": "falcons",
+   "home_score": 117,
+   "away_score": 110,
+   "winner": "tide",
+   "periods": 4,
+   "events": 389
+  },
+  {
+   "game_id": "g016",
+   "date": "2026-11-24",
+   "tipoff": "2026-11-24T21:30:00Z",
+   "home": "comets",
+   "away": "pioneers",
+   "home_score": 111,
+   "away_score": 110,
+   "winner": "comets",
+   "periods": 4,
+   "events": 361
+  },
+  {
+   "game_id": "g017",
+   "date": "2026-11-27",
+   "tipoff": "2026-11-27T19:00:00Z",
+   "home": "comets",
+   "away": "falcons",
+   "home_score": 116,
+   "away_score": 86,
+   "winner": "comets",
+   "periods": 4,
+   "events": 371
+  },
+  {
+   "game_id": "g018",
+   "date": "2026-11-27",
+   "tipoff": "2026-11-27T21:30:00Z",
+   "home": "pioneers",
+   "away": "tide",
+   "home_score": 76,
+   "away_score": 99,
+   "winner": "tide",
+   "periods": 4,
+   "events": 406
+  },
+  {
+   "game_id": "g019",
+   "date": "2026-11-30",
+   "tipoff": "2026-11-30T19:00:00Z",
+   "home": "falcons",
+   "away": "pioneers",
+   "home_score": 122,
+   "away_score": 133,
+   "winner": "pioneers",
+   "periods": 4,
+   "events": 374
+  },
+  {
+   "game_id": "g020",
+   "date": "2026-11-30",
+   "tipoff": "2026-11-30T21:30:00Z",
+   "home": "comets",
+   "away": "tide",
+   "home_score": 122,
+   "away_score": 111,
+   "winner": "comets",
+   "periods": 4,
+   "events": 381
+  },
+  {
+   "game_id": "g021",
+   "date": "2026-12-03",
+   "tipoff": "2026-12-03T19:00:00Z",
+   "home": "falcons",
+   "away": "tide",
+   "home_score": 103,
+   "away_score": 90,
+   "winner": "falcons",
+   "periods": 4,
+   "events": 394
+  },
+  {
+   "game_id": "g022",
+   "date": "2026-12-03",
+   "tipoff": "2026-12-03T21:30:00Z",
+   "home": "pioneers",
+   "away": "comets",
+   "home_score": 86,
+   "away_score": 106,
+   "winner": "comets",
+   "periods": 4,
+   "events": 376
+  },
+  {
+   "game_id": "g023",
+   "date": "2026-12-06",
+   "tipoff": "2026-12-06T19:00:00Z",
+   "home": "falcons",
+   "away": "comets",
+   "home_score": 114,
+   "away_score": 113,
+   "winner": "falcons",
+   "periods": 4,
+   "events": 383
+  },
+  {
+   "game_id": "g024",
+   "date": "2026-12-06",
+   "tipoff": "2026-12-06T21:30:00Z",
+   "home": "tide",
+   "away": "pioneers",
+   "home_score": 107,
+   "away_score": 124,
+   "winner": "pioneers",
+   "periods": 4,
+   "events": 358
+  }
+ ],
+ "standings": [
+  {
+   "rank": 1,
+   "team": "tide",
+   "wins": 7,
+   "losses": 5
+  },
+  {
+   "rank": 2,
+   "team": "falcons",
+   "wins": 6,
+   "losses": 6
+  },
+  {
+   "rank": 3,
+   "team": "comets",
+   "wins": 6,
+   "losses": 6
+  },
+  {
+   "rank": 4,
+   "team": "pioneers",
+   "wins": 5,
+   "losses": 7
+  }
+ ],
+ "team_stats": {
+  "falcons": {
+   "games": 12,
+   "wins": 6,
+   "losses": 6,
+   "points_for": 1368,
+   "points_against": 1373,
+   "ppg": 114.0,
+   "opp_ppg": 114.4,
+   "fg_pct": 0.476,
+   "fg3_pct": 0.376,
+   "ft_pct": 0.788,
+   "rpg": 48.6,
+   "tpg": 11.3,
+   "zones": {
+    "restricted_area": {
+     "attempts": 315,
+     "made": 205
+    },
+    "paint": {
+     "attempts": 177,
+     "made": 77
+    },
+    "midrange": {
+     "attempts": 139,
+     "made": 62
+    },
+    "corner_three": {
+     "attempts": 115,
+     "made": 47
+    },
+    "above_break_three": {
+     "attempts": 326,
+     "made": 119
+    },
+    "free_throw": {
+     "attempts": 231,
+     "made": 182
+    }
+   },
+   "top_scorers": [
+    {
+     "id": "fal-03",
+     "name": "Arlo Pennington",
+     "ppg": 20.8
+    },
+    {
+     "id": "fal-08",
+     "name": "Desmond Achterberg",
+     "ppg": 18.5
+    },
+    {
+     "id": "fal-11",
+     "name": "Kofi Marlowe",
+     "ppg": 17.1
+    }
+   ]
+  },
+  "comets": {
+   "games": 12,
+   "wins": 6,
+   "losses": 6,
+   "points_for": 1266,
+   "points_against": 1295,
+   "ppg": 105.5,
+   "opp_ppg": 107.9,
+   "fg_pct": 0.451,
+   "fg3_pct": 0.364,
+   "ft_pct": 0.737,
+   "rpg": 45.8,
+   "tpg": 12.4,
+   "zones": {
+    "restricted_area": {
+     "attempts": 272,
+     "made": 161
+    },
+    "paint": {
+     "attempts": 160,
+     "made": 73
+    },
+    "midrange": {
+     "attempts": 137,
+     "made": 63
+    },
+    "corner_three": {
+     "attempts": 91,
+     "made": 40
+    },
+    "above_break_three": {
+     "attempts": 370,
+     "made": 128
+    },
+    "free_throw": {
+     "attempts": 228,
+     "made": 168
+    }
+   },
+   "top_scorers": [
+    {
+     "id": "com-01",
+     "name": "Rafferty Nkemelu",
+     "ppg": 20.5
+    },
+    {
+     "id": "com-13",
+     "name": "Odell Fenwright",
+     "ppg": 19.3
+    },
+    {
+     "id": "com-07",
+     "name": "Bastian Quarles",
+     "ppg": 14.2
+    }
+   ]
+  },
+  "tide": {
+   "games": 12,
+   "wins": 7,
+   "losses": 5,
+   "points_for": 1336,
+   "points_against": 1303,
+   "ppg": 111.3,
+   "opp_ppg": 108.6,
+   "fg_pct": 0.463,
+   "fg3_pct": 0.374,
+   "ft_pct": 0.785,
+   "rpg": 51.7,
+   "tpg": 13.5,
+   "zones": {
+    "restricted_area": {
+     "attempts": 300,
+     "made": 187
+    },
+    "paint": {
+     "attempts": 138,
+     "made": 63
+    },
+    "midrange": {
+     "attempts": 142,
+     "made": 59
+    },
+    "corner_three": {
+     "attempts": 104,
+     "made": 37
+    },
+    "above_break_three": {
+     "attempts": 353,
+     "made": 134
+    },
+    "free_throw": {
+     "attempts": 261,
+     "made": 205
+    }
+   },
+   "top_scorers": [
+    {
+     "id": "tid-02",
+     "name": "Malik Ostrander",
+     "ppg": 20.3
+    },
+    {
+     "id": "tid-15",
+     "name": "Ignatius Moreau-Kibe",
+     "ppg": 16.1
+    },
+    {
+     "id": "tid-06",
+     "name": "Felix Abernethy-Oyelaran",
+     "ppg": 15.3
+    }
+   ]
+  },
+  "pioneers": {
+   "games": 12,
+   "wins": 5,
+   "losses": 7,
+   "points_for": 1305,
+   "points_against": 1304,
+   "ppg": 108.8,
+   "opp_ppg": 108.7,
+   "fg_pct": 0.462,
+   "fg3_pct": 0.408,
+   "ft_pct": 0.757,
+   "rpg": 48.1,
+   "tpg": 13.3,
+   "zones": {
+    "restricted_area": {
+     "attempts": 275,
+     "made": 167
+    },
+    "paint": {
+     "attempts": 138,
+     "made": 55
+    },
+    "midrange": {
+     "attempts": 129,
+     "made": 53
+    },
+    "corner_three": {
+     "attempts": 104,
+     "made": 51
+    },
+    "above_break_three": {
+     "attempts": 345,
+     "made": 132
+    },
+    "free_throw": {
+     "attempts": 272,
+     "made": 206
+    }
+   },
+   "top_scorers": [
+    {
+     "id": "pio-14",
+     "name": "Cyrus Pemberton-Achebe",
+     "ppg": 18.9
+    },
+    {
+     "id": "pio-12",
+     "name": "Anselm Oduya",
+     "ppg": 18.8
+    },
+    {
+     "id": "pio-04",
+     "name": "Gideon Thistlewood",
+     "ppg": 16.1
+    }
+   ]
+  }
+ }
+}

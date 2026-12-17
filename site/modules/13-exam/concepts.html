@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mental model: the last week and exam day · Module 13 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+/* Page-local styles. Everything is prefixed ex- (exam). */
+figure.diagram.ex-fig { overflow-x: auto; }
+figure.diagram.ex-fig svg { min-width: 600px; }
+
+.ex-scenario { margin: 18px 0; padding: 14px 16px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; }
+.ex-scenario h3 { margin-top: 0; }
+.ex-opts { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; }
+.ex-opts li { margin: 0; padding: 8px 10px; border: 1.5px solid var(--border-strong); border-radius: 8px; background: var(--surface); font-size: 14.5px; }
+.ex-opts li.ex-out { border-color: var(--deny); background: var(--deny-soft); }
+.ex-opts li.ex-in { border-color: var(--allow); background: var(--allow-soft); }
+.ex-opts .ex-tag { display: inline-block; min-width: 74px; margin-right: 8px; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+
+.ex-play { margin: 24px 0; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.ex-play [hidden] { display: none; }
+.ex-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; font-size: 14px; color: var(--muted); }
+.ex-timer { height: 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; margin-bottom: 14px; }
+.ex-timer-fill { height: 100%; width: 100%; background: var(--accent); transition: width .2s linear; }
+.ex-timer-fill.ex-low { background: var(--deny); }
+.ex-prompt { margin: 0 0 14px; font-size: 16px; font-weight: 600; line-height: 1.45; }
+.ex-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
+.ex-choices button { text-align: left; }
+.ex-choices button.ex-right { border-color: var(--allow); background: var(--allow-soft); }
+.ex-choices button.ex-wrong { border-color: var(--deny); background: var(--deny-soft); }
+.ex-feedback { margin: 14px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); font-size: 14.5px; }
+.ex-feedback:empty { display: none; }
+.ex-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.ex-summary { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.ex-summary li { margin: 0; padding: 6px 10px; border-left: 3px solid var(--border-strong); font-size: 14px; }
+.ex-summary li.ex-ok { border-left-color: var(--allow); }
+.ex-summary li.ex-miss { border-left-color: var(--deny); }
+
+.ex-plan { list-style: none; margin: 14px 0; padding: 0; display: grid; gap: 8px; }
+.ex-plan li { margin: 0; display: grid; grid-template-columns: 92px 1fr; gap: 12px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; font-size: 14.5px; }
+.ex-plan .ex-day { font-weight: 700; }
+
+@media (max-width: 480px) {
+  .ex-play { padding: 14px; }
+  .ex-plan li { grid-template-columns: 1fr; gap: 2px; }
+}
+</style>
+</head>
+<body data-root="../../" data-module="m13" data-page="concepts">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 13 · Mental model</p>
+    <h1>The last week and exam day</h1>
+    <p class="lede">After this page you can decide whether you are ready to book, turn every practice-exam miss into a specific fix, and work a 130-minute sitting with a method instead of nerves: two passes, disciplined elimination, and a short list of patterns that answer most questions.</p>
+    <ul class="chips"><li class="chip">About 45 min</li><li class="chip accent">All four domains</li><li class="chip">Feeds the capstone review</li></ul>
+  </div>
+
+  <section>
+    <p>Twelve modules taught you how the services behave. This one teaches you how the exam behaves. That matters more than it sounds: plenty of people who could design a solid architecture on a whiteboard fail the Solutions Architect - Associate exam (SAA-C03), because they read a qualifier too fast, spend six minutes on one question, or pick the answer that would work instead of the answer that was asked for.</p>
+    <p>The exam is a set of 65 questions in 130 minutes. Fifty are scored and fifteen are unscored trial questions that you cannot tell apart from the rest. The result is a scaled score from 100 to 1000, and 720 passes. The four domains weigh 30% (secure), 26% (resilient), 24% (high-performing) and 20% (cost-optimized). Everything on this page follows from those numbers.</p>
+  </section>
+
+  <section>
+    <h2 id="gate">The readiness gate</h2>
+    <p>Here is the rule this course uses for "book the exam": <strong>75% or better on two consecutive timed practice exams, each one a first attempt, from a question bank that is not this course's own.</strong> Each part of that sentence exists to block a specific way of fooling yourself.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Part of the rule</th><th>What it blocks</th><th>Why it matters</th></tr></thead>
+      <tbody>
+        <tr><th>75%, not 72%</th><td>Passing by a hair on a friendly day</td><td>A scaled 720 does not map exactly to 72% correct, and exam-day stress costs a few points. A margin of a few questions absorbs both.</td></tr>
+        <tr><th>Two in a row</th><td>One lucky run</td><td>A single score has noise: a bank that happened to hit your strong topics. Two consecutive results above the line say the skill is stable.</td></tr>
+        <tr><th>Timed</th><td>Untimed thinking</td><td>Untimed, you can reread every option four times. The real exam gives you two minutes per question. Speed is part of the skill being measured.</td></tr>
+        <tr><th>First attempt</th><td>Recognising answers</td><td>On a retake you remember that "the one with Global Accelerator" was right. That is memory of the question, not understanding of the scenario.</td></tr>
+        <tr><th>Independent bank</th><td>Learning one author's habits</td><td>Every question writer has tells: favourite distractors, phrasing patterns. A different author forces you to read the scenario itself.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout why"><span class="label">Why</span><p>The gate measures the thing the exam measures: fresh scenarios, under time, from a writer you do not know. Every shortcut that inflates a practice score (retakes, open notes, no clock) removes exactly the conditions that make the real exam hard. The score goes up and the prediction gets worse.</p></div>
+
+    <h3>Reading a score that misses the gate</h3>
+    <p>A score below the line is information, not a verdict. Look at its shape before you react to its size.</p>
+    <ul>
+      <li><strong>Below 60%.</strong> There are knowledge gaps across several modules. More practice exams will not fix that; go back to the concepts pages for the two weakest domains, then test again.</li>
+      <li><strong>60% to 74%, misses spread evenly.</strong> Usually method, not knowledge: misread qualifiers, rushed select-TWO questions, time running out. The review process in the next section is the cure.</li>
+      <li><strong>60% to 74%, misses clustered.</strong> One or two topics are pulling you down. Targeted drills on those modules' decision pages, then a fresh exam.</li>
+      <li><strong>75%+ once.</strong> Good. Take another, different exam within a few days before you book.</li>
+    </ul>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Never retake a practice exam to "get the score up". A retake measures memory. Spend the time on a fresh bank or on the topics your last review flagged.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>You score 81% on a practice exam you already took two weeks ago. Does it count toward the gate?</summary>
+        <div class="reveal-body"><p>No. It is not a first attempt, so some of those answers came from remembering the question. The gate needs fresh scenarios because the real exam only has fresh scenarios.</p></div></details>
+      <details class="reveal"><summary>Why is the gate 75% and not the 72% that looks like the pass mark?</summary>
+        <div class="reveal-body"><p>The scaled score is not a straight percentage, and exam-day conditions cost a few points. The extra margin absorbs both without forcing you to over-prepare.</p></div></details>
+      <details class="reveal"><summary>You score 68% with misses spread across all four domains. What do you do next?</summary>
+        <div class="reveal-body"><p>Suspect method before knowledge. Classify every miss (next section). If most are misread constraints or time, practise reading and pacing rather than rereading content.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="review">How to review a practice exam</h2>
+    <p>The score is the least useful output of a practice exam. The useful output is a list of misses, each with a cause. Review takes longer than the exam itself, and that is correct: the 130 minutes measure you, the review changes you.</p>
+    <p>Classify every wrong answer, and every right answer you guessed, into exactly one of four buckets. The bucket decides the fix, which is why you classify before you fix anything.</p>
+
+    <figure class="diagram ex-fig">
+      <svg viewBox="0 0 720 300" role="img" aria-labelledby="fig-ex-review-title">
+        <title id="fig-ex-review-title">Each practice-exam miss goes into one of four buckets, and each bucket has its own fix</title>
+        <defs>
+          <marker id="ex-arr-1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-box-accent" x="20" y="120" width="140" height="56" rx="8"/>
+        <text class="d-title" x="90" y="144" text-anchor="middle">A missed or</text>
+        <text class="d-title" x="90" y="162" text-anchor="middle">guessed question</text>
+        <path class="d-line" d="M160 148H200M200 40V256M200 40H238M200 112H238M200 184H238M200 256H238" marker-end="url(#ex-arr-1)"/>
+        <path class="d-line" d="M200 40H238" marker-end="url(#ex-arr-1)"/>
+        <path class="d-line" d="M200 112H238" marker-end="url(#ex-arr-1)"/>
+        <path class="d-line" d="M200 184H238" marker-end="url(#ex-arr-1)"/>
+
+        <rect class="d-box-deny" x="240" y="16" width="190" height="48" rx="8"/>
+        <text class="d-title" x="335" y="37" text-anchor="middle">Knowledge gap</text>
+        <text class="d-muted" x="335" y="54" text-anchor="middle">did not know the fact</text>
+        <rect class="d-box-info" x="240" y="88" width="190" height="48" rx="8"/>
+        <text class="d-title" x="335" y="109" text-anchor="middle">Misread constraint</text>
+        <text class="d-muted" x="335" y="126" text-anchor="middle">knew it, missed a word</text>
+        <rect class="d-box-new" x="240" y="160" width="190" height="48" rx="8"/>
+        <text class="d-title" x="335" y="181" text-anchor="middle">Confusable pair</text>
+        <text class="d-muted" x="335" y="198" text-anchor="middle">mixed up two services</text>
+        <rect class="d-box" x="240" y="232" width="190" height="48" rx="8"/>
+        <text class="d-title" x="335" y="253" text-anchor="middle">Time</text>
+        <text class="d-muted" x="335" y="270" text-anchor="middle">rushed or never reached</text>
+
+        <path class="d-line" d="M430 40H468" marker-end="url(#ex-arr-1)"/>
+        <path class="d-line" d="M430 112H468" marker-end="url(#ex-arr-1)"/>
+        <path class="d-line" d="M430 184H468" marker-end="url(#ex-arr-1)"/>
+        <path class="d-line" d="M430 256H468" marker-end="url(#ex-arr-1)"/>
+        <text x="476" y="37">Reread the concepts section,</text>
+        <text class="d-muted" x="476" y="54">then write the rule in your words</text>
+        <text x="476" y="109">Underline the qualifier first,</text>
+        <text class="d-muted" x="476" y="126">on every question, every time</text>
+        <text x="476" y="181">Drill the pair on a decisions page,</text>
+        <text class="d-muted" x="476" y="198">state the one deciding difference</text>
+        <text x="476" y="253">Practise the two-pass method,</text>
+        <text class="d-muted" x="476" y="270">cap first-pass time per question</text>
+      </svg>
+      <figcaption>Classify first, then fix. The same wrong answer can need opposite fixes depending on its cause.</figcaption>
+    </figure>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Bucket</th><th>How to recognise it</th><th>Example at Courtside</th></tr></thead>
+      <tbody>
+        <tr><th>Knowledge gap</th><td>Reading the explanation teaches you something new.</td><td>You did not know that S3 Glacier Deep Archive retrieval takes hours, so you picked it for game film the scouts need in minutes.</td></tr>
+        <tr><th>Misread constraint</th><td>You read the explanation and think "I knew that". The stem had a word you skipped.</td><td>The stem said "least operational overhead" and you chose a self-managed cluster on EC2 because it was cheapest.</td></tr>
+        <tr><th>Confusable pair</th><td>You chose a close sibling of the right answer.</td><td>You chose AWS Global Accelerator for cached static assets where Amazon CloudFront was the answer.</td></tr>
+        <tr><th>Time</th><td>You knew it on review but answered in the last ten minutes, or not at all.</td><td>Questions 58 to 65 were all quick guesses because question 12 took eight minutes.</td></tr>
+      </tbody>
+    </table></div>
+
+    <p>Keep a miss log: one row per miss with the question topic, the bucket, and one sentence stating the rule you should have applied. After two or three exams the log shows a pattern, and the pattern tells you where the next week goes.</p>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>Everything looks like a knowledge gap after the fact, because the explanation is in front of you. Be honest: if you could have explained the right answer before reading the explanation, it is not a knowledge gap. Mislabelling misread constraints as gaps sends you back to content you already know.</p></div>
+
+    <div class="callout why"><span class="label">Why review guessed right answers too</span><p>A lucky guess counts the same as knowledge in the score, but it will not repeat. Treat every guess as a miss for review purposes, so the score you track is closer to what you actually know.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>You chose Amazon SQS where Amazon SNS was the answer, and the explanation says "the message must reach three subscribers". Which bucket?</summary>
+        <div class="reveal-body"><p>Confusable pair if you know SNS fans out and SQS delivers each message to one consumer; you mixed the two under pressure. The fix is to drill the pair and its deciding difference: one consumer per message versus many.</p></div></details>
+      <details class="reveal"><summary>Your miss log shows 40% misread constraints. What changes in your next practice exam?</summary>
+        <div class="reveal-body"><p>Your reading habit: find and name the qualifier and the hard constraints before you look at any option. Content review would not help, because you already knew the material.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="final-week">A final-week plan</h2>
+    <p>The last week is not for learning new services. It is for making what you know fast and reliable, and for arriving rested. The plan below assumes you met the readiness gate or are one exam away from it.</p>
+
+    <ul class="ex-plan">
+      <li><span class="ex-day">7 days out</span><span>Timed practice exam from a bank you have not used. Full review the same or next day, every miss classified.</span></li>
+      <li><span class="ex-day">6 days out</span><span>Fix the top bucket from the miss log. Gaps: reread the two weakest concepts pages. Pairs: work the decisions pages' confusable pairs.</span></li>
+      <li><span class="ex-day">5 days out</span><span>Second timed practice exam, fresh questions. Review. This is your second gate attempt.</span></li>
+      <li><span class="ex-day">4 days out</span><span>Cheat sheets for all modules, one pass. Mark anything you could not have recalled unprompted.</span></li>
+      <li><span class="ex-day">3 days out</span><span>Short targeted drill: only the marked items and the miss log. Run the triage trainer below a few times.</span></li>
+      <li><span class="ex-day">2 days out</span><span>Light: the cross-domain patterns section on this page, then stop. Check exam logistics (ID, room or test centre, start time in your time zone).</span></li>
+      <li><span class="ex-day">1 day out</span><span>No new practice questions. A walk, a normal evening, a full night of sleep.</span></li>
+    </ul>
+
+    <div class="callout why"><span class="label">Why stop the day before</span><p>A practice exam the evening before can only hurt: a good score adds nothing, a bad one costs sleep and confidence, and neither changes what you know by the morning. Memory consolidates during sleep, so the night's rest does more for recall than one more hour of questions.</p></div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>In the final week, every study hour should trace back to a line in your miss log. If it does not, it is comfort reading.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Three days out, you notice you have never studied Amazon Kendra. Do you start now?</summary>
+        <div class="reveal-body"><p>Only to recognition level: what it is for, in one sentence, so you can eliminate or pick it as an option. Deep study of a rarely tested service in the last week trades time away from the weak spots your miss log already identified.</p></div></details>
+      <details class="reveal"><summary>Why are the two practice exams in the final week spaced two days apart instead of back to back?</summary>
+        <div class="reveal-body"><p>So you can review and fix between them. Back-to-back exams measure the same state twice; spaced exams measure whether your fixes worked.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="exam-day">Exam-day mechanics</h2>
+    <p>Booking and delivery go through Pearson VUE. You choose between a test centre and online proctoring from home. Both deliver the same exam; the differences are in what can go wrong.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Online proctoring</th><th>Test centre</th></tr></thead>
+      <tbody>
+        <tr><th>Setup</th><td>Run the system test beforehand. Webcam, microphone, a stable connection, a clear desk and a closed room. You photograph your workspace during check-in.</td><td>Arrive early with your ID. Belongings go in a locker. The machine and room are their problem.</td></tr>
+        <tr><th>Main risk</th><td>Environment: someone walks in, the connection drops, you read aloud or look away from the screen too often and the proctor intervenes.</td><td>Travel and timing: traffic, finding the building, a noisy room.</td></tr>
+        <tr><th>Best when</th><td>You control a quiet room and trust your network.</td><td>Your home is unpredictable, or you want no technical variables at all.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>The exam is not a trap here, but online check-in is. Check-in can take a while, and the rules on desk contents, second monitors and leaving the camera's view are strict. Read the current Pearson VUE online rules before the day and run their system test on the same machine and network you will use.</p></div>
+
+    <h3>The exam interface</h3>
+    <ul>
+      <li><strong>Flag for review.</strong> Every question has a flag. At the end, a review screen lists all questions and marks the flagged and unanswered ones, and you can jump to any of them.</li>
+      <li><strong>No penalty for wrong answers.</strong> An unanswered question scores the same as a wrong one, so never leave one blank. A blind guess has a one-in-four chance on a single-answer question (lower on select-TWO); an elimination-assisted guess is much better.</li>
+      <li><strong>Unscored questions.</strong> Fifteen of the 65 do not count, and nothing tells you which. A question that seems bizarrely off-topic might be one of them. Answer it, flag it, move on; do not let it shake you.</li>
+      <li><strong>No result on screen.</strong> For most exams you do not see a pass or fail when you finish. The result arrives within five business days in your AWS Certification Account, with a scaled score and a per-domain breakdown.</li>
+      <li><strong>Compensatory scoring.</strong> There is no minimum per domain. A strong secure-domain score can carry a weaker cost domain. What counts is the overall scaled score.</li>
+    </ul>
+
+    <h3>Two passes</h3>
+    <p>130 minutes for 65 questions is two minutes each. But questions are not equally hard. Some take twenty seconds, some take four minutes. The two-pass method spends time where it buys points.</p>
+
+    <figure class="diagram ex-fig">
+      <svg viewBox="0 0 720 230" role="img" aria-labelledby="fig-ex-pass-title">
+        <title id="fig-ex-pass-title">A 130-minute timeline split into a first pass of about 90 minutes, a second pass on flagged questions, and a final check</title>
+        <rect class="d-box-accent" x="20" y="40" width="430" height="50" rx="8"/>
+        <text class="d-title" x="235" y="62" text-anchor="middle">First pass: every question, about 90 min</text>
+        <text class="d-muted" x="235" y="80" text-anchor="middle">answer, and flag if not sure; never leave blank</text>
+        <rect class="d-box-info" x="458" y="40" width="170" height="50" rx="8"/>
+        <text class="d-title" x="543" y="62" text-anchor="middle">Second pass</text>
+        <text class="d-muted" x="543" y="80" text-anchor="middle">flagged only, ~30 min</text>
+        <rect class="d-box" x="636" y="40" width="64" height="50" rx="8"/>
+        <text class="d-title" x="668" y="62" text-anchor="middle">Check</text>
+        <text class="d-muted" x="668" y="80" text-anchor="middle">~10</text>
+        <path class="d-line" d="M20 112H700"/>
+        <path class="d-line" d="M20 106V118M450 106V118M630 106V118M700 106V118"/>
+        <text class="d-mono" x="20" y="136">0</text>
+        <text class="d-mono" x="436" y="136">~90</text>
+        <text class="d-mono" x="610" y="136">~120</text>
+        <text class="d-mono" x="676" y="136">130</text>
+        <text x="20" y="172">Per question on pass one: read the last sentence, find the qualifier, eliminate, pick.</text>
+        <text x="20" y="194">If still torn after about two minutes, pick your best guess, flag, move on.</text>
+        <text class="d-muted" x="20" y="216">The second pass is fresh eyes: later questions often remind you of the fact you were missing.</text>
+      </svg>
+      <figcaption>The flag turns "stuck" into "deferred". You keep an answer on record and come back with more time and context.</figcaption>
+    </figure>
+
+    <div class="callout why"><span class="label">Why two passes work</span><p>Every question is worth the same. Four minutes spent on one hard question can cost two easy ones at the end. The first pass banks every easy point; the second spends what is left on the questions where thought can still change the answer.</p></div>
+
+    <h3>Select-TWO discipline</h3>
+    <p>Some questions say "Choose two" and have five options. You must pick exactly two, and there is no partial credit: both must be right.</p>
+    <ul>
+      <li><strong>Judge each option alone.</strong> Ask "does this option, on its own, satisfy a requirement in the stem?" for each of the five. Usually two clearly do, one clearly does not, and two are traps.</li>
+      <li><strong>Look for two halves.</strong> Often the two correct options cover two different parts of the requirement (one for durability, one for access control; one for the compute tier, one for the data tier). Two options that do the same job are rarely both right.</li>
+      <li><strong>Count before you move on.</strong> The interface tells you to pick two, but in a rush you can still click one and leave. Check that two are selected.</li>
+    </ul>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>In select-TWO questions, a distractor is often a correct statement that does not answer this stem. "Enable versioning on the bucket" is good practice, but if the requirement is encryption at rest, it is not one of the two.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Question 30 seems to be about a service you have never heard of. What do you do?</summary>
+        <div class="reveal-body"><p>Eliminate what you can from the options you do know, pick the best remaining answer, flag it, and move on within two minutes. It may be unscored, and even if not, it is worth exactly one question.</p></div></details>
+      <details class="reveal"><summary>You have 4 minutes left and 6 unanswered questions. What is the move?</summary>
+        <div class="reveal-body"><p>Answer all six immediately, even as pure guesses, because a blank is guaranteed wrong and a guess is not. Then use any remaining seconds on the one that looks easiest.</p></div></details>
+      <details class="reveal"><summary>Two of five options both improve availability. Can both be the right pair?</summary>
+        <div class="reveal-body"><p>Possibly, but be suspicious. More often the stem has two separate requirements, and the correct pair covers one each. Reread the stem for the second requirement.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="elimination">Elimination, worked three times</h2>
+    <p>You rarely need to know the right answer at first sight. You need to know why three options are wrong. Elimination is faster and more reliable than recognition, because each wrong option usually breaks one stated constraint, and constraints are easy to check.</p>
+
+    <figure class="diagram ex-fig">
+      <svg viewBox="0 0 720 250" role="img" aria-labelledby="fig-ex-funnel-title">
+        <title id="fig-ex-funnel-title">Three filters applied in order: hard requirement, qualifier, then the simplest remaining option</title>
+        <defs>
+          <marker id="ex-arr-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-box" x="20" y="20" width="160" height="56" rx="8"/>
+        <text class="d-title" x="100" y="44" text-anchor="middle">Four options</text>
+        <text class="d-muted" x="100" y="62" text-anchor="middle">all plausible</text>
+        <path class="d-line-accent" d="M180 48H218" marker-end="url(#ex-arr-2)"/>
+        <rect class="d-box-deny" x="220" y="20" width="150" height="56" rx="8"/>
+        <text class="d-title" x="295" y="44" text-anchor="middle">1. Hard need</text>
+        <text class="d-muted" x="295" y="62" text-anchor="middle">fails a must: out</text>
+        <path class="d-line-accent" d="M370 48H408" marker-end="url(#ex-arr-2)"/>
+        <rect class="d-box-info" x="410" y="20" width="140" height="56" rx="8"/>
+        <text class="d-title" x="480" y="44" text-anchor="middle">2. Qualifier</text>
+        <text class="d-muted" x="480" y="62" text-anchor="middle">cheapest? least ops?</text>
+        <path class="d-line-accent" d="M550 48H588" marker-end="url(#ex-arr-2)"/>
+        <rect class="d-box-allow" x="590" y="20" width="110" height="56" rx="8"/>
+        <text class="d-title" x="645" y="44" text-anchor="middle">3. Simplest</text>
+        <text class="d-muted" x="645" y="62" text-anchor="middle">one answer left</text>
+        <text class="d-muted" x="20" y="116">Typical survivors:</text>
+        <text class="d-mono" x="100" y="146" text-anchor="middle">4 left</text>
+        <text class="d-mono" x="295" y="146" text-anchor="middle">2 to 3 left</text>
+        <text class="d-mono" x="480" y="146" text-anchor="middle">1 to 2 left</text>
+        <text class="d-mono" x="645" y="146" text-anchor="middle">1 left</text>
+        <text x="20" y="188">Hard needs: RPO and RTO, latency, compliance, "must not", data size, protocol.</text>
+        <text x="20" y="210">Qualifiers: most cost-effective, least operational overhead, most secure, highest availability.</text>
+        <text class="d-muted" x="20" y="232">Simplest: fewer moving parts and more managed, when the first two filters leave a tie.</text>
+      </svg>
+      <figcaption>Apply the filters in this order. A cheap option that fails a hard requirement is not cheap; it is wrong.</figcaption>
+    </figure>
+
+    <div class="ex-scenario">
+      <h3>Worked scenario 1 · Secure</h3>
+      <p>Courtside's scouting app runs on EC2 instances in a private subnet and must read scouting reports from one S3 bucket. The league office's security team requires that no long-term credentials exist on the instances and that the traffic to S3 does not traverse the internet. Which solution meets these requirements?</p>
+      <ul class="ex-opts">
+        <li class="ex-out"><span class="ex-tag">Out (1)</span>Store an IAM user's access keys in the instances' environment and route through a NAT gateway.</li>
+        <li class="ex-out"><span class="ex-tag">Out (1)</span>Attach an instance profile with an S3 read role and route through a NAT gateway.</li>
+        <li class="ex-out"><span class="ex-tag">Out (2)</span>Store access keys in AWS Secrets Manager with rotation and add an S3 gateway endpoint.</li>
+        <li class="ex-in"><span class="ex-tag">Keep</span>Attach an instance profile with an S3 read role and add an S3 gateway endpoint to the subnet's route table.</li>
+      </ul>
+      <p><strong>Hard needs:</strong> no long-term credentials, no internet path. Access keys are long-term credentials, so the first option fails. A NAT gateway sends S3 traffic out through the internet gateway, so the second fails. <strong>Qualifier</strong> (implied: the most secure and simplest fit): the Secrets Manager option still keeps long-term keys, only rotated; a role gives temporary credentials with no secret to store at all. One option is left.</p>
+    </div>
+
+    <div class="ex-scenario">
+      <h3>Worked scenario 2 · Resilient</h3>
+      <p>Game results are posted to an API that writes to a relational database. During playoffs, write bursts overload the database and some results are lost. Results may appear on the site a few seconds late, but none may be lost. Which solution requires the least operational overhead?</p>
+      <ul class="ex-opts">
+        <li class="ex-out"><span class="ex-tag">Out (1)</span>Add an Amazon ElastiCache cluster in front of the database to absorb writes.</li>
+        <li class="ex-out"><span class="ex-tag">Out (2)</span>Deploy a self-managed Apache Kafka cluster on EC2 to buffer results.</li>
+        <li class="ex-in"><span class="ex-tag">Keep</span>Put results on an Amazon SQS queue and have a Lambda function write them to the database at a controlled rate.</li>
+        <li class="ex-out"><span class="ex-tag">Out (1)</span>Scale the database instance up to the largest available class.</li>
+      </ul>
+      <p><strong>Hard needs:</strong> nothing lost under bursts, a few seconds of delay allowed. A cache accelerates reads; as a write buffer it is not durable, so it fails "none lost". A bigger instance raises the ceiling but a large enough burst still overloads it. <strong>Qualifier:</strong> least operational overhead. Kafka on EC2 would work, but you patch and operate it. SQS is managed and durable, and the allowed delay is exactly what a queue costs. That phrase, "a few seconds late is fine", is the signal for a queue.</p>
+    </div>
+
+    <div class="ex-scenario">
+      <h3>Worked scenario 3 · Cost-optimized</h3>
+      <p>Courtside keeps recorded game film in S3. Film is viewed heavily for the first month, rarely after that, and must be kept for seven years for the league's records. When old film is needed, a retrieval time of up to 12 hours is acceptable. Which storage approach is the most cost-effective?</p>
+      <ul class="ex-opts">
+        <li class="ex-out"><span class="ex-tag">Out (2)</span>Keep everything in S3 Standard and delete film after seven years.</li>
+        <li class="ex-out"><span class="ex-tag">Out (2)</span>Use S3 Intelligent-Tiering for all film with no archive tiers enabled.</li>
+        <li class="ex-in"><span class="ex-tag">Keep</span>Lifecycle rule: Standard, then Standard-IA after 30 days, then Glacier Deep Archive after 90 days; expire at seven years.</li>
+        <li class="ex-out"><span class="ex-tag">Out (1)</span>Move film to S3 One Zone-IA after 30 days and keep it there for seven years.</li>
+      </ul>
+      <p><strong>Hard needs:</strong> kept seven years (durably), retrieval within 12 hours. One Zone-IA stores data in a single Availability Zone, a weak choice for records that must survive seven years, so it fails on resilience. <strong>Qualifier:</strong> most cost-effective. Standard for seven years is correct but expensive. Intelligent-Tiering without archive tiers never reaches the deep-archive price. The access pattern is known and predictable, and a 12-hour retrieval window fits Deep Archive, so an explicit lifecycle rule wins.</p>
+    </div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Filter on hard requirements first, the qualifier second, simplicity last. Most "two look right" moments come from applying the qualifier before checking that both options actually meet every requirement.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>In scenario 2, which phrase made a queue the obvious shape before you read any option?</summary>
+        <div class="reveal-body"><p>"May appear a few seconds late, but none may be lost". Tolerated delay plus no loss under bursts is the definition of what a durable queue trades.</p></div></details>
+      <details class="reveal"><summary>Why does a cheap option that fails one hard requirement never survive the qualifier step?</summary>
+        <div class="reveal-body"><p>It never reaches the qualifier step. "Most cost-effective" means the cheapest among solutions that work. An option that does not meet the requirements is not a solution.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="two-right">When two options both look right</h2>
+    <p>After elimination you will sometimes have two options that both seem to work. That is by design: question writers build one distractor that solves the problem in a slightly worse way. These tie-breakers, in order, settle most of them.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Tie-breaker</th><th>Ask yourself</th><th>Why it settles ties</th></tr></thead>
+      <tbody>
+        <tr><th>1. Reread the qualifier</th><td>Which one is better on exactly the axis asked: cost, operations, security, performance?</td><td>The distractor is usually better on a different axis. A cheaper option loses to a more managed one when the question asks for least operational overhead.</td></tr>
+        <tr><th>2. Find the extra requirement</th><td>Is there a phrase that only one option satisfies, like "across Regions", "within seconds", "without code changes"?</td><td>Writers add one constraint precisely to split the two. The phrase is often in the middle of the stem, not at the end.</td></tr>
+        <tr><th>3. Managed over self-built</th><td>Does one option use a managed feature where the other assembles it from parts?</td><td>A native feature has fewer failure points and less to operate. The exam reflects AWS's own guidance to prefer managed services.</td></tr>
+        <tr><th>4. Fewer changes</th><td>Does one require rewriting the application while the other does not?</td><td>"Minimal changes" questions favour lift-and-reshape answers: a managed database engine of the same type, not a different data model.</td></tr>
+        <tr><th>5. Does it do too much?</th><td>Does one option add pieces the stem never asked for?</td><td>Extra components cost money and add operations. An answer that solves an unstated problem is usually the distractor.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>"It would work" is not the test. Both options would work; that is why they are both still standing. The test is "which one does the stem's qualifier prefer". Say the qualifier aloud in your head before you choose.</p></div>
+
+    <div class="callout why"><span class="label">Why your experience can hurt here</span><p>Real AWS work teaches you what your team did, which may have been the pragmatic choice under constraints the question does not have. The exam rewards the textbook choice for exactly the constraints written down. When your instinct and the qualifier disagree, go with the qualifier.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Two options remain: Amazon Aurora with read replicas, and RDS for MySQL with read replicas. The stem says "minimal changes" for a MySQL application and "highest read scalability". Which tie-breaker applies?</summary>
+        <div class="reveal-body"><p>Both meet "minimal changes" because Aurora is MySQL-compatible. The qualifier, highest read scalability, favours Aurora: its up to 15 replicas share one storage volume, so replica lag is typically milliseconds and no data is copied per replica. Exam-era material also says RDS for MySQL allows only 5 replicas; today it allows 15 too, so the deciding difference is the shared storage and lower lag, not the count.</p></div></details>
+      <details class="reveal"><summary>One remaining option adds AWS WAF to a design that the stem only asks to make highly available. What does that suggest?</summary>
+        <div class="reveal-body"><p>It does too much. WAF is a security control; the stem asked about availability. The extra component is a sign of the distractor.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="patterns">The top cross-domain patterns</h2>
+    <p>A small set of architecture moves answers a large share of the exam. Each one is a response to a specific problem phrase. Learn the phrase that triggers each, and you will often know the shape of the answer before reading the options.</p>
+
+    <figure class="diagram ex-fig">
+      <svg viewBox="0 0 760 330" role="img" aria-labelledby="fig-ex-patterns-title">
+        <title id="fig-ex-patterns-title">Six patterns, each connected from the problem phrase that triggers it to the typical AWS answer</title>
+        <text class="d-muted" x="20" y="22">Problem phrase in the stem</text>
+        <text class="d-muted" x="290" y="22">Pattern</text>
+        <text class="d-muted" x="520" y="22">Typical answer</text>
+        <defs>
+          <marker id="ex-arr-3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+
+        <text x="20" y="58">"spikes", "lost requests", "coupled"</text>
+        <rect class="d-box-accent" x="290" y="38" width="200" height="32" rx="6"/>
+        <text class="d-title" x="390" y="59" text-anchor="middle">Decouple with a queue</text>
+        <text class="d-mono" x="520" y="58">SQS, SNS, EventBridge</text>
+
+        <text x="20" y="106">"read-heavy", "same queries", "latency"</text>
+        <rect class="d-box-accent" x="290" y="86" width="200" height="32" rx="6"/>
+        <text class="d-title" x="390" y="107" text-anchor="middle">Cache reads</text>
+        <text class="d-mono" x="520" y="106">ElastiCache, DAX, CloudFront</text>
+
+        <text x="20" y="154">"highly available", "AZ failure"</text>
+        <rect class="d-box-accent" x="290" y="134" width="200" height="32" rx="6"/>
+        <text class="d-title" x="390" y="155" text-anchor="middle">Replicate across AZs</text>
+        <text class="d-mono" x="520" y="154">Multi-AZ, ASG over AZs</text>
+
+        <text x="20" y="202">"least operational overhead"</text>
+        <rect class="d-box-accent" x="290" y="182" width="200" height="32" rx="6"/>
+        <text class="d-title" x="390" y="203" text-anchor="middle">Use managed services</text>
+        <text class="d-mono" x="520" y="202">Lambda, Fargate, Aurora</text>
+
+        <text x="20" y="250">"credentials", "other account", "only"</text>
+        <rect class="d-box-accent" x="290" y="230" width="200" height="32" rx="6"/>
+        <text class="d-title" x="390" y="251" text-anchor="middle">Least privilege, roles</text>
+        <text class="d-mono" x="520" y="250">IAM roles, STS, policies</text>
+
+        <text x="20" y="298">"rarely accessed", "retain N years"</text>
+        <rect class="d-box-accent" x="290" y="278" width="200" height="32" rx="6"/>
+        <text class="d-title" x="390" y="299" text-anchor="middle">Lifecycle to colder tiers</text>
+        <text class="d-mono" x="520" y="298">S3 lifecycle, Glacier</text>
+
+        <path class="d-line" d="M274 54H288M274 102H288M274 150H288M274 198H288M274 246H288M274 294H288"/>
+        <path class="d-line" d="M490 54H514M490 102H514M490 150H514M490 198H514M490 246H514M490 294H514"/>
+      </svg>
+      <figcaption>Each pattern has a trigger phrase. Spot the phrase and you already know which family of options to look at first.</figcaption>
+    </figure>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Pattern</th><th>The problem it solves</th><th>Why it works</th><th>Where it is the wrong answer</th></tr></thead>
+      <tbody>
+        <tr><th>Decouple with a queue</th><td>A producer outpaces a consumer, or one failing component takes down another.</td><td>The queue absorbs the burst durably, so the consumer works at its own pace and a crash loses nothing. Each side scales independently.</td><td>When the caller needs a synchronous answer right now, as in a login check.</td></tr>
+        <tr><th>Cache reads</th><td>The same data is read over and over, and the database or origin is the bottleneck.</td><td>Answers from memory or from the edge are faster and cost the backend nothing. Reads drop at the source.</td><td>When the problem is writes, or every read must see the very latest value.</td></tr>
+        <tr><th>Replicate across AZs</th><td>A single instance or a single Availability Zone (AZ) is a point of failure.</td><td>AZs are physically separate, so one failing leaves the others serving. Managed Multi-AZ fails over without you.</td><td>When the requirement is surviving a Region outage: that needs cross-Region replication.</td></tr>
+        <tr><th>Use managed services</th><td>A team spends its time patching, scaling and recovering infrastructure.</td><td>AWS takes over the undifferentiated work, which removes whole categories of failure from your list.</td><td>When a requirement demands OS-level control or a specific licence that only runs on instances you manage.</td></tr>
+        <tr><th>Least privilege with roles</th><td>Long-lived credentials, over-broad permissions, cross-account access.</td><td>Roles issue temporary credentials that expire, and narrow policies limit the blast radius of a mistake.</td><td>Rarely wrong. Watch only for options that add a role but also a wildcard policy.</td></tr>
+        <tr><th>Lifecycle to colder storage</th><td>Data is kept long after it is used, at a hot-storage price.</td><td>Colder tiers trade retrieval speed and per-access cost for a much lower storage price, which is the right trade for data nobody reads.</td><td>When retrieval must be fast or the access pattern is unknown (consider Intelligent-Tiering), or objects are tiny and short-lived.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>When the stem describes a pain, name the pattern before you read the options. Then the options sort themselves into "this pattern" and "something else".</p></div>
+
+    <h3 id="triage-trainer">Triage trainer</h3>
+    <p>Ten one-line scenarios. For each, pick the pattern the qualifier points at before the bar runs out (20 seconds each). The point is speed of recognition, not depth: this is the reflex that lets your first pass bank easy points.</p>
+
+    <div class="ex-play" id="ex-trainer">
+      <div id="ex-start">
+        <p class="ex-prompt">Ready? Ten scenarios, 20 seconds each.</p>
+        <p id="ex-best" class="ex-bar"></p>
+        <button class="btn primary" id="ex-go" type="button">Start</button>
+      </div>
+      <div id="ex-run" hidden>
+        <div class="ex-bar"><span id="ex-count">1 of 10</span><span id="ex-score">Score 0</span><span id="ex-secs" aria-live="off">20 s</span></div>
+        <div class="ex-timer" aria-hidden="true"><div class="ex-timer-fill" id="ex-fill"></div></div>
+        <p class="ex-prompt" id="ex-q"></p>
+        <div class="ex-choices" id="ex-choices"></div>
+        <p class="ex-feedback" id="ex-fb" aria-live="polite"></p>
+        <div class="ex-actions"><button class="btn small" id="ex-next" type="button" hidden>Next</button></div>
+      </div>
+      <div id="ex-done" hidden>
+        <p class="ex-prompt" id="ex-final"></p>
+        <ul class="ex-summary" id="ex-sum"></ul>
+        <div class="ex-actions"><button class="btn primary" id="ex-again" type="button">Run again</button></div>
+      </div>
+    </div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>"The order service crashes during flash sales and orders are lost." Which pattern, and why not caching?</summary>
+        <div class="reveal-body"><p>Decouple with a queue. The problem is writes arriving faster than they can be processed. A cache reduces repeated reads; it does nothing to protect incoming orders.</p></div></details>
+      <details class="reveal"><summary>"Must keep running if an entire Region fails." Is "replicate across AZs" enough?</summary>
+        <div class="reveal-body"><p>No. All AZs of a Region share the Region. Surviving a Region failure needs cross-Region replication and failover, such as Aurora Global Database or S3 Cross-Region Replication with Route 53 failover.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="in-the-lab">In the lab</h2>
+    <p>This module has no build. Its lab is a capstone review: you walk the whole Courtside architecture you built across the course, and for each component you state three things out loud or in writing.</p>
+    <ul>
+      <li><strong>What it is.</strong> The service and its configuration, in one sentence.</li>
+      <li><strong>Why it was chosen over the alternative.</strong> This is the "two options both look right" skill applied to your own design: SQS over Kinesis for game results, roles over keys for the scouting app, a lifecycle rule over Intelligent-Tiering for film.</li>
+      <li><strong>How it fails.</strong> What breaks if an AZ goes down, a limit is hit, or a credential leaks, and which pattern from this page contains the damage.</li>
+    </ul>
+    <p>Every component you cannot explain on all three counts is a line in your miss log. That is the point: the capstone turns twelve modules of hands-on work into exactly the reasoning the exam asks for, applied to a system you know well enough to argue with.</p>
+    <div class="callout checkpoint"><span class="label">Checkpoint</span><p>You are ready to book when you have met the readiness gate and can walk the Courtside architecture end to end, naming the alternative and the failure mode for every part.</p></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  var PATTERNS = [
+    { id: "queue", label: "Decouple with a queue" },
+    { id: "cache", label: "Cache reads" },
+    { id: "multiaz", label: "Replicate across AZs" },
+    { id: "managed", label: "Use managed services" },
+    { id: "roles", label: "Least privilege with roles" },
+    { id: "lifecycle", label: "Lifecycle to colder storage" }
+  ];
+  var ITEMS = [
+    { q: "Ticket orders spike at tip-off and the order service drops requests; a short processing delay is acceptable.", a: "queue", why: "Bursty writes plus tolerated delay: a durable queue absorbs the spike." },
+    { q: "The standings page runs the same expensive database query thousands of times a minute.", a: "cache", why: "Identical repeated reads: answer them from a cache instead of the database." },
+    { q: "The league database runs on a single instance, and an AZ outage took the site down last season.", a: "multiaz", why: "A single point of failure in one AZ: run a Multi-AZ deployment." },
+    { q: "A two-person team spends its weekends patching the self-managed database servers; reduce operational overhead.", a: "managed", why: "The pain is operations itself: move to a managed service." },
+    { q: "An analytics job on EC2 reads S3 using access keys pasted into a config file.", a: "roles", why: "Long-lived keys on an instance: replace with an instance profile role." },
+    { q: "Box-score logs older than 90 days are almost never read but must be retained for five years.", a: "lifecycle", why: "Rarely accessed plus long retention: lifecycle to colder storage classes." },
+    { q: "Scouts worldwide download the same highlight clips, and the origin server is overloaded.", a: "cache", why: "Same content read globally: cache it at the edge with a CDN." },
+    { q: "When the video transcoder slows down, the upload service also stops responding.", a: "queue", why: "One component's slowness propagating to another means tight coupling: put a queue between them." },
+    { q: "A partner team in another AWS account needs read access to one bucket of schedules.", a: "roles", why: "Cross-account access: a role they can assume, scoped to that bucket only." },
+    { q: "The web tier runs on two instances in the same AZ behind a load balancer; the requirement is high availability.", a: "multiaz", why: "Both instances share one AZ: spread the Auto Scaling group across AZs." }
+  ];
+  var SECONDS = 20;
+  var KEY = "m13:triage-best";
+
+  var startEl = document.getElementById("ex-start");
+  var runEl = document.getElementById("ex-run");
+  var doneEl = document.getElementById("ex-done");
+  var bestEl = document.getElementById("ex-best");
+  var countEl = document.getElementById("ex-count");
+  var scoreEl = document.getElementById("ex-score");
+  var secsEl = document.getElementById("ex-secs");
+  var fillEl = document.getElementById("ex-fill");
+  var qEl = document.getElementById("ex-q");
+  var choicesEl = document.getElementById("ex-choices");
+  var fbEl = document.getElementById("ex-fb");
+  var nextBtn = document.getElementById("ex-next");
+  var finalEl = document.getElementById("ex-final");
+  var sumEl = document.getElementById("ex-sum");
+  if (!startEl || !runEl) { return; }
+
+  var order = [], idx = 0, score = 0, results = [], timer = null, left = SECONDS, answered = false;
+
+  function getBest() {
+    try { if (window.SAA && SAA.store) { return SAA.store.get(KEY, null); } } catch (e) {}
+    return null;
+  }
+  function setBest(v) {
+    try { if (window.SAA && SAA.store) { SAA.store.set(KEY, v); } } catch (e) {}
+  }
+  function showBest() {
+    var b = getBest();
+    bestEl.textContent = (typeof b === "number") ? "Your best so far: " + b + " of 10." : "";
+  }
+  function labelOf(id) {
+    for (var i = 0; i < PATTERNS.length; i++) { if (PATTERNS[i].id === id) { return PATTERNS[i].label; } }
+    return id;
+  }
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
+  function drawTimer() {
+    secsEl.textContent = left + " s";
+    fillEl.style.width = (left / SECONDS * 100) + "%";
+    if (left <= 5) { fillEl.className = "ex-timer-fill ex-low"; } else { fillEl.className = "ex-timer-fill"; }
+  }
+
+  function finishItem(pick) {
+    if (answered) { return; }
+    answered = true;
+    stopTimer();
+    var item = ITEMS[order[idx]];
+    var ok = pick === item.a;
+    if (ok) { score++; }
+    results.push({ q: item.q, ok: ok, pick: pick, a: item.a });
+    var btns = choicesEl.getElementsByTagName("button");
+    for (var i = 0; i < btns.length; i++) {
+      var id = btns[i].getAttribute("data-p");
+      btns[i].disabled = true;
+      if (id === item.a) { btns[i].className = "btn ex-right"; }
+      else if (id === pick) { btns[i].className = "btn ex-wrong"; }
+    }
+    var head = ok ? "Right. " : (pick ? "Not quite. " : "Time is up. ");
+    fbEl.textContent = head + item.why;
+    scoreEl.textContent = "Score " + score;
+    nextBtn.hidden = false;
+    nextBtn.textContent = (idx === order.length - 1) ? "See results" : "Next";
+    nextBtn.focus();
+  }
+
+  function showItem() {
+    var item = ITEMS[order[idx]];
+    answered = false;
+    left = SECONDS;
+    countEl.textContent = (idx + 1) + " of " + order.length;
+    scoreEl.textContent = "Score " + score;
+    qEl.textContent = item.q;
+    fbEl.textContent = "";
+    nextBtn.hidden = true;
+    choicesEl.innerHTML = "";
+    for (var i = 0; i < PATTERNS.length; i++) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn";
+      b.setAttribute("data-p", PATTERNS[i].id);
+      b.textContent = PATTERNS[i].label;
+      b.addEventListener("click", function () { finishItem(this.getAttribute("data-p")); });
+      choicesEl.appendChild(b);
+    }
+    drawTimer();
+    stopTimer();
+    timer = setInterval(function () {
+      left--;
+      if (left < 0) { left = 0; }
+      drawTimer();
+      if (left === 0) { finishItem(null); }
+    }, 1000);
+    var first = choicesEl.getElementsByTagName("button")[0];
+    if (first) { first.focus(); }
+  }
+
+  function showDone() {
+    stopTimer();
+    runEl.hidden = true;
+    doneEl.hidden = false;
+    var msg = score + " of " + order.length + ". ";
+    if (score >= 9) { msg += "Fast and accurate: this reflex will bank first-pass points."; }
+    else if (score >= 7) { msg += "Solid. Look at the misses below and the trigger phrase each one had."; }
+    else { msg += "Reread the patterns table, focusing on the trigger phrases, then run it again."; }
+    finalEl.textContent = msg;
+    sumEl.innerHTML = "";
+    for (var i = 0; i < results.length; i++) {
+      var r = results[i];
+      var li = document.createElement("li");
+      li.className = r.ok ? "ex-ok" : "ex-miss";
+      li.textContent = (r.ok ? "Right: " : "Missed: ") + r.q + " (" + labelOf(r.a) + (r.ok ? "" : (r.pick ? "; you picked " + labelOf(r.pick) : "; no answer")) + ")";
+      sumEl.appendChild(li);
+    }
+    var b = getBest();
+    if (typeof b !== "number" || score > b) { setBest(score); }
+    document.getElementById("ex-again").focus();
+  }
+
+  function start() {
+    order = [];
+    for (var i = 0; i < ITEMS.length; i++) { order.push(i); }
+    shuffle(order);
+    idx = 0; score = 0; results = [];
+    startEl.hidden = true;
+    doneEl.hidden = true;
+    runEl.hidden = false;
+    showItem();
+  }
+
+  nextBtn.addEventListener("click", function () {
+    if (idx < order.length - 1) { idx++; showItem(); } else { showDone(); }
+  });
+  document.getElementById("ex-go").addEventListener("click", start);
+  document.getElementById("ex-again").addEventListener("click", function () { showBest(); start(); });
+  showBest();
+})();
+</script>
+</body>
+</html>

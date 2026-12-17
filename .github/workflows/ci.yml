@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  # main only: the starter-file tests fail on progress by design, because it holds the lab answers
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tools/requirements*.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: infra/package-lock.json
+
+      - name: Install Python dependencies
+        run: pip install -r tools/requirements.txt -r tools/requirements-dev.txt
+
+      - name: Install CDK dependencies
+        run: npm ci
+        working-directory: infra
+
+      - name: Type-check the CDK app
+        run: npm run typecheck
+        working-directory: infra
+
+      - name: Offline tests (every AWS call is stubbed)
+        run: python -m pytest -q

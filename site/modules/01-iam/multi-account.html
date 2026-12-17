@@ -1,0 +1,1385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mental model: many accounts · Module 1 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+/* Page-local styles. Everything is prefixed ma- (multi-account). */
+figure.diagram.ma-fig { overflow-x: auto; }
+figure.diagram.ma-fig svg { min-width: 600px; }
+code.ma-wrap { overflow-wrap: anywhere; }
+
+.ma-terms { margin: 0 0 16px; }
+.ma-terms dt { font-weight: 650; margin-top: 10px; }
+.ma-terms dd { margin: 2px 0 0; }
+
+.ma-play { margin: 24px 0; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.ma-play [hidden] { display: none; }
+.ma-node .chip { background: var(--surface); }
+.ma-hint { margin: 0 0 12px; font-size: 14.5px; color: var(--muted); }
+.ma-step { margin: 18px 0 8px; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ma-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.ma-tree, .ma-tree ul { list-style: none; margin: 0; padding: 0; }
+.ma-tree ul { margin-left: 16px; padding-left: 18px; border-left: 2px solid var(--border-strong); }
+.ma-tree li { position: relative; margin: 10px 0 0; }
+.ma-tree > li { margin-top: 0; }
+.ma-tree ul > li::before { content: ""; position: absolute; left: -18px; top: 21px; width: 16px; border-top: 2px solid var(--border-strong); }
+.ma-node { padding: 10px 12px; background: var(--surface-2); border: 1.5px solid var(--border-strong); border-radius: 8px; }
+.ma-node.ma-is-allow { border-color: var(--allow); background: var(--allow-soft); }
+.ma-node.ma-is-deny { border-color: var(--deny); background: var(--deny-soft); }
+.ma-node-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.ma-node-name { font-weight: 700; }
+.ma-node-kind { font-size: 12.5px; color: var(--muted); }
+.ma-node-note { margin: 6px 0 0; font-size: 13.5px; color: var(--muted); }
+.ma-policies { display: grid; grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); gap: 6px 12px; margin-top: 10px; }
+.ma-policies label { display: flex; align-items: center; gap: 7px; min-width: 0; font: 12.5px var(--mono); cursor: pointer; }
+.ma-policies input, .ma-choices input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.ma-note { min-height: 0; margin: 10px 0 0; font-size: 13.5px; color: var(--warn); }
+.ma-note:empty { display: none; }
+
+.ma-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 4px 24px; }
+.ma-choices { min-width: 0; margin: 0; padding: 0; border: 0; }
+.ma-choices legend { padding: 0; margin: 18px 0 8px; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ma-choices label { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 6px; font-size: 14.5px; line-height: 1.4; cursor: pointer; }
+.ma-choices input { margin-top: 2px; }
+.ma-choices code { font-size: 12.5px; }
+
+.ma-result { margin-top: 18px; padding: 14px 16px; background: var(--surface-2); border: 1.5px solid var(--border-strong); border-radius: 8px; }
+.ma-result.ma-is-allow { border-color: var(--allow); background: var(--allow-soft); }
+.ma-result.ma-is-deny { border-color: var(--deny); background: var(--deny-soft); }
+.ma-result-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 8px; }
+.ma-verdict { display: inline-block; padding: 3px 12px; border-radius: 999px; font-size: 13px; font-weight: 800; letter-spacing: .08em; background: var(--border-strong); color: var(--text); }
+.ma-verdict.ma-is-allow { background: var(--allow); color: var(--surface); }
+.ma-verdict.ma-is-deny { background: var(--deny); color: var(--surface); }
+.ma-reqlabel { font: 13px var(--mono); }
+.ma-why { margin: 0 0 10px; font-size: 14.5px; }
+.ma-trace { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ma-trace li { display: grid; grid-template-columns: 124px 1fr; gap: 10px; margin: 0; font-size: 14px; }
+.ma-trace .ma-lvl { font-weight: 650; }
+
+@media (max-width: 480px) {
+  .ma-play { padding: 14px; }
+  .ma-tree ul { margin-left: 6px; padding-left: 12px; }
+  .ma-tree ul > li::before { left: -12px; width: 10px; }
+  .ma-trace li { grid-template-columns: 1fr; gap: 0; }
+}
+</style>
+</head>
+<body data-root="../../" data-module="m01" data-page="multi-account">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 1 · Mental model</p>
+    <h1>Many accounts: organizations, guardrails and sign-in</h1>
+    <p class="lede">After this page you can say where a control belongs once there is more than one account: in IAM, in an organization policy, or in the way people sign in. You can also predict what a service control policy will do before you attach it.</p>
+    <ul class="chips"><li class="chip">About 90 min</li><li class="chip accent">Exam task 1.1</li><li class="chip">Feeds the lab</li></ul>
+  </div>
+
+  <section>
+    <p>The <a href="concepts.html">previous page</a> stayed inside one account: principals, policies, roles and the evaluation rules. This page adds the layers around that account. Other accounts beside it, an organization above it, and a single front door through which people enter all of them.</p>
+    <p>Nothing here replaces what you learned about AWS Identity and Access Management (IAM). Every mechanism on this page either limits what IAM may grant, or decides which IAM role a person ends up in.</p>
+  </section>
+
+  <section>
+    <h2 id="why-accounts">Why multiple accounts</h2>
+    <p>Inside one account, every identity-based policy, resource-based policy and role lives in the same pool. One wildcard in the wrong policy and a junior developer's test role can read production data. Careful IAM prevents that, but you have to be right in every policy, every time.</p>
+    <p>An AWS account is a harder wall. By default nothing in one account can touch anything in another. Access across the wall exists only when both sides say so, which is why cross-account access on the previous page needed a trust policy on one side and a permission on the other. That makes the account the strongest isolation boundary AWS offers, and it isolates three things at once.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Boundary</th><th>What the account wall gives you</th><th>At Courtside</th></tr></thead>
+      <tbody>
+        <tr><th>Security</th><td>A leaked credential or a careless policy can reach only the resources of that one account. The damage has a limit, usually called the blast radius.</td><td>A compromised scouting experiment cannot read the league database, because the database is in another account.</td></tr>
+        <tr><th>Billing</th><td>Every account's usage is itemised separately. Tags can approximate this inside one account; an account does it without anyone remembering to tag.</td><td>You can state what the game-film archive costs per month without a spreadsheet.</td></tr>
+        <tr><th>Service quotas</th><td>Quotas are counted per account, and most of them per Region. One workload cannot use up another's allowance.</td><td>A load test in the development account cannot exhaust the Lambda concurrency that the live scoreboard needs.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>A typical split</h3>
+    <p>Most organizations end up with the same handful of account types. Each exists because of a rule about who must <em>not</em> be able to reach it.</p>
+
+    <figure class="diagram ma-fig">
+      <svg viewBox="0 0 760 284" role="img" aria-labelledby="fig-ma-layout-title">
+        <title id="fig-ma-layout-title">A typical multi-account layout: a management account, and security, workload and sandbox accounts grouped in organizational units under one root</title>
+        <rect class="d-box" x="290" y="14" width="180" height="38" rx="8"/>
+        <text class="d-title" x="380" y="38" text-anchor="middle">Organization root</text>
+        <path class="d-line" d="M380 52V76M85 76H685M85 76V100M285 76V100M515 76V100M685 76V100"/>
+
+        <rect class="d-box-accent" x="20" y="100" width="130" height="60" rx="8"/>
+        <text class="d-title" x="85" y="126" text-anchor="middle">Management</text>
+        <text class="d-title" x="85" y="144" text-anchor="middle">account</text>
+        <text class="d-muted" x="85" y="182" text-anchor="middle">Pays the bill, owns</text>
+        <text class="d-muted" x="85" y="198" text-anchor="middle">the organization</text>
+
+        <rect class="d-zone" x="170" y="100" width="230" height="130" rx="10"/>
+        <text class="d-muted" x="184" y="121">Security OU</text>
+        <rect class="d-box-info" x="184" y="134" width="96" height="56" rx="8"/>
+        <text x="232" y="167" text-anchor="middle">Log archive</text>
+        <rect class="d-box-info" x="290" y="134" width="96" height="56" rx="8"/>
+        <text x="338" y="158" text-anchor="middle">Security</text>
+        <text x="338" y="175" text-anchor="middle">tooling</text>
+        <text class="d-muted" x="285" y="252" text-anchor="middle">Central logs and the</text>
+        <text class="d-muted" x="285" y="268" text-anchor="middle">security team's tools</text>
+
+        <rect class="d-zone" x="420" y="100" width="190" height="130" rx="10"/>
+        <text class="d-muted" x="434" y="121">Workloads OU</text>
+        <rect class="d-box" x="434" y="134" width="78" height="56" rx="8"/>
+        <text x="473" y="167" text-anchor="middle">Prod</text>
+        <rect class="d-box" x="520" y="134" width="78" height="56" rx="8"/>
+        <text x="559" y="167" text-anchor="middle">Dev</text>
+        <text class="d-muted" x="515" y="252" text-anchor="middle">One account per</text>
+        <text class="d-muted" x="515" y="268" text-anchor="middle">workload and stage</text>
+
+        <rect class="d-zone" x="630" y="100" width="110" height="130" rx="10"/>
+        <text class="d-muted" x="642" y="121">Sandbox OU</text>
+        <rect class="d-box-new" x="642" y="134" width="86" height="56" rx="8"/>
+        <text x="685" y="167" text-anchor="middle">Sandbox</text>
+        <text class="d-muted" x="685" y="252" text-anchor="middle">Experiments,</text>
+        <text class="d-muted" x="685" y="268" text-anchor="middle">tight guardrails</text>
+      </svg>
+      <figcaption>Each solid box is an account: a separate wall for permissions, cost and quotas. The dashed groups are organizational units, which exist so that accounts with the same needs get the same guardrails.</figcaption>
+    </figure>
+
+    <div class="table-wrap"><table>
+      <thead><tr><th>Account</th><th>What lives there</th><th>Why it is separate</th></tr></thead>
+      <tbody>
+        <tr><th>Management</th><td>The organization itself and the bill. Nothing else.</td><td>It has powers no other account has, and organization guardrails do not apply to it. The fewer people and workloads inside, the better.</td></tr>
+        <tr><th>Log archive</th><td>The central copy of every account's audit logs.</td><td>The people being logged must not be able to edit or delete the log.</td></tr>
+        <tr><th>Security tooling</th><td>The security team's tools and their read access into the other accounts. Often called the audit account.</td><td>Security staff need to see everything without being administrators of every workload.</td></tr>
+        <tr><th>Workload accounts</th><td>One per workload and stage, for example production and development.</td><td>A mistake in development cannot reach production data, quotas or budget.</td></tr>
+        <tr><th>Sandbox</th><td>Experiments. Nothing here is trusted by anything else.</td><td>People can try things freely because the wall, a small budget and a few guardrails contain the result.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout why"><span class="label">Why</span><p>A boundary you get by default is safer than a boundary you have to maintain. Inside one account, isolation is the result of many correct policies. Between accounts, isolation is the starting state and access is the exception you add on purpose.</p></div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>When a scenario says that teams or environments must be isolated from each other, that costs must be attributed per team, or that one team's mistakes must not affect another, the answer is separate accounts in one organization. More IAM policies inside a single account is the weaker option.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Which three things does an account boundary isolate?</summary>
+        <div class="reveal-body"><p>Security (a compromise or bad policy reaches only that account), billing (usage is itemised per account) and service quotas (counted per account, so one workload cannot consume another's allowance).</p></div></details>
+      <details class="reveal"><summary>Why does the central log archive get its own account instead of a bucket in each workload account?</summary>
+        <div class="reveal-body"><p>Because an administrator of a workload account can change anything in that account, including a bucket that holds its own logs. In a separate account, the people whose actions are recorded have no permission to alter the record.</p></div></details>
+      <details class="reveal"><summary>A load test in development throttles production Lambda functions. Both run in one account. What structural change prevents this, and why does it work?</summary>
+        <div class="reveal-body"><p>Move development and production into separate accounts. Lambda concurrency is a quota counted per account and Region, so the two workloads stop drawing from the same allowance.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="organizations">AWS Organizations</h2>
+    <p>AWS Organizations turns a pile of accounts into a tree that you manage from one place. The service costs nothing. Five terms carry the whole model.</p>
+
+    <dl class="ma-terms">
+      <dt>Organization</dt>
+      <dd>The collection of accounts: exactly one management account and any number of member accounts.</dd>
+      <dt>Management account</dt>
+      <dd>The account that created the organization. It pays for every member account, and only it can create accounts, invite accounts and remove them. You cannot later move this role to a different account, so choose it deliberately.</dd>
+      <dt>Member account</dt>
+      <dd>Every other account. An account belongs to one organization at a time.</dd>
+      <dt>Root</dt>
+      <dd>The top container of the tree. There is exactly one. A policy attached to the root reaches every organizational unit and account below it.</dd>
+      <dt>Organizational unit (OU)</dt>
+      <dd>A folder for accounts. OUs can nest up to five levels deep under the root, and an account has exactly one parent: the root or one OU.</dd>
+    </dl>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>Three different things are called "root". The organization <strong>root</strong> is a container in the tree. The <strong>root user</strong> is the email-and-password identity that owns one account. And <code class="ma-wrap">arn:aws:iam::111122223333:root</code> in a policy's <code>Principal</code> means "account 111122223333 as a whole", not its root user. Read which one a question means before you answer.</p></div>
+
+    <h3>Your organization as a tree</h3>
+    <figure class="diagram ma-fig">
+      <svg viewBox="0 0 720 290" role="img" aria-labelledby="fig-ma-org-title">
+        <title id="fig-ma-org-title">Your organization as a tree: the root holds the management account and a Sandbox OU, and the Sandbox OU holds the sandbox account</title>
+        <rect class="d-zone" x="10" y="10" width="700" height="270" rx="12"/>
+        <text class="d-muted" x="26" y="32">Your organization · all features enabled</text>
+        <rect class="d-box" x="290" y="44" width="140" height="40" rx="8"/>
+        <text class="d-title" x="360" y="69" text-anchor="middle">Root</text>
+        <circle class="d-box-info" cx="448" cy="64" r="10"/>
+        <text class="d-title" x="448" y="69" text-anchor="middle">1</text>
+        <path class="d-line" d="M360 84V106M180 106H545M180 106V130M545 106V124"/>
+
+        <rect class="d-box-accent" x="70" y="130" width="220" height="66" rx="8"/>
+        <text class="d-title" x="180" y="157" text-anchor="middle">Management account</text>
+        <text class="d-muted" x="180" y="177" text-anchor="middle">exists today · SCPs never apply</text>
+
+        <rect class="d-zone" x="420" y="124" width="250" height="140" rx="10"/>
+        <text class="d-title" x="436" y="148">Sandbox OU</text>
+        <text class="d-muted" x="436" y="166">created in the lab</text>
+        <circle class="d-box-info" cx="648" cy="146" r="10"/>
+        <text class="d-title" x="648" y="151" text-anchor="middle">2</text>
+        <rect class="d-box-new" x="440" y="180" width="210" height="66" rx="8"/>
+        <text class="d-title" x="530" y="207" text-anchor="middle">sandbox account</text>
+        <text class="d-muted" x="530" y="227" text-anchor="middle">created in the lab</text>
+        <circle class="d-box-info" cx="628" cy="200" r="10"/>
+        <text class="d-title" x="628" y="205" text-anchor="middle">3</text>
+
+        <text class="d-muted" x="26" y="262">1, 2, 3: the places where an SCP can be attached</text>
+      </svg>
+      <figcaption>Today your organization is the left branch only: a root and the management account you work in. The lab adds the right branch. Notice that the management account sits under the root yet is exempt from the guardrails attached there.</figcaption>
+    </figure>
+
+    <h3>Two feature sets</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Consolidated billing only</th><th>All features</th></tr></thead>
+      <tbody>
+        <tr><th>What you get</th><td>One bill and shared discounts.</td><td>Everything in consolidated billing, plus organization policies and integration with other services.</td></tr>
+        <tr><th>Guardrail policies</th><td class="no">Not available</td><td class="yes">Service control policies, resource control policies and the other policy types</td></tr>
+        <tr><th>Service integrations</th><td class="no">Not available</td><td class="yes">For example an organization-wide IAM Identity Center, or sharing resources with the whole organization</td></tr>
+        <tr><th>How you get it</th><td>An older organization may have been created this way.</td><td>The default for a new organization. An organization that started with consolidated billing can switch, but every invited member account has to approve.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Yours has all features enabled, which is why the rest of this page applies to it.</p>
+
+    <h3>Consolidated billing</h3>
+    <p>The management account receives one bill for all accounts, with each account's charges listed separately. Three consequences are worth knowing, because cost questions in the exam lean on them.</p>
+    <ul>
+      <li><strong>Volume discounts add up.</strong> For services with tiered pricing, AWS counts the combined usage of all accounts, so the organization reaches the cheaper tiers sooner than each account would alone.</li>
+      <li><strong>Reserved Instance and Savings Plans discounts are shared.</strong> A commitment bought in one account applies first to that account, and any unused part applies to matching usage in other accounts. Sharing is on by default, and the management account can turn it off for individual accounts.</li>
+      <li><strong>It costs nothing extra.</strong></li>
+    </ul>
+    <div class="callout cost"><span class="label">Cost</span><p>The sandbox account you create in the lab has no bill of its own. Its charges appear on the management account's bill, as a separate line. Splitting work into accounts never makes it more expensive by itself, and it can make it cheaper through the shared tiers and discounts.</p></div>
+
+    <h3>Creating an account or inviting one</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Create</th><th>Invite</th></tr></thead>
+      <tbody>
+        <tr><th>Starting point</th><td>A new account is born inside the organization.</td><td>An existing standalone account is asked to join, and its owner must accept.</td></tr>
+        <tr><th>Admin access from the management account</th><td>Automatic. The new account contains an IAM role named <code>OrganizationAccountAccessRole</code> with administrator permissions, and the role trusts the management account.</td><td>None. If the management account needs administrator access, somebody has to create that role in the invited account by hand.</td></tr>
+        <tr><th>Why the difference</th><td>The organization made the account, so it can prepare the way in.</td><td>The account already has an owner. Joining an organization should not silently hand someone else administrator access.</td></tr>
+      </tbody>
+    </table></div>
+    <p>The lab creates the <code>sandbox</code> account, so the role will be there. You will not use it for daily work: you assign your Identity Center user to the new account instead, which is covered <a href="#identity-center">below</a>.</p>
+
+    <div class="callout why"><span class="label">Why</span><p>The management account should hold no workloads for two reasons. Organization guardrails do not restrict it, so a resource placed there is outside every safety net you build. And it carries powers that exist nowhere else: paying the bill, creating and removing accounts, attaching policies to the tree. Fewer people and fewer moving parts in that account means fewer ways to lose control of all the others.</p></div>
+    <p>Where a service supports it, you can register a member account as a <strong>delegated administrator</strong> for that service. The security team then runs, say, IAM Identity Center or a threat-detection service for the whole organization without signing in to the management account.</p>
+    <p>Be honest about your own setup: today your only account is the management account, and you work in it as an administrator. That is normal for a new organization, and it is what the lab starts to change.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary><span>Which member accounts contain <code>OrganizationAccountAccessRole</code> automatically, and whom does the role trust?</span></summary>
+        <div class="reveal-body"><p>Accounts that were created from the organization. The role has administrator permissions and trusts the management account, so principals there who are allowed to call <code>sts:AssumeRole</code> on it can administer the new account. Invited accounts do not get the role.</p></div></details>
+      <details class="reveal"><summary>What can an organization with only consolidated billing not do?</summary>
+        <div class="reveal-body"><p>It cannot use organization policies such as service control policies, and it cannot let other AWS services work across all its accounts. It only shares a bill and discounts.</p></div></details>
+      <details class="reveal"><summary>Give two reasons to keep workloads out of the management account.</summary>
+        <div class="reveal-body"><p>Service control policies do not apply to it, so nothing you attach to the tree protects resources there. And it holds the organization-level powers (billing, account lifecycle, policy attachment), so every extra person or workload in it raises the stakes of a mistake.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="scps">Service control policies</h2>
+    <p>A service control policy (SCP) is a policy document that you attach to the root, to an OU or to a single account. It uses nearly the same JSON as an IAM policy, and it never grants anything.</p>
+    <p>The reason is its job. An SCP defines the <em>maximum</em> that IAM in the affected accounts is able to grant. A request succeeds only if it falls inside that maximum <em>and</em> an IAM policy in the account grants it. The effective permission is the intersection of the two. In the <a href="concepts.html#evaluation">evaluation rules</a> from the previous page, SCPs are one more layer that every request from a member account has to pass.</p>
+
+    <h3>Who is affected</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Restricted by SCPs</th><th>Not restricted by SCPs</th></tr></thead>
+      <tbody>
+        <tr><td>Every IAM user and every IAM role in a member account, including the roles you land in when you sign in through IAM Identity Center</td><td>Any user or role in the management account, wherever the SCP is attached</td></tr>
+        <tr><td>The root user of a member account</td><td>Service-linked roles, so that AWS services integrated with the organization keep working</td></tr>
+        <tr><td>Member accounts that act as delegated administrators</td><td>Principals from outside the organization who use a resource in one of your accounts. An SCP follows the caller's account, not the resource's.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout why"><span class="label">Why</span><p>The first row is what makes SCPs different from everything inside an account. An administrator in a member account can attach, detach and rewrite every IAM policy and permissions boundary in that account, and can sign in as nothing less than its root user. None of that touches an SCP, because the SCP lives in the organization and is attached from outside. The lab's last break-in, a compromised administrator in the sandbox account, can be stopped only this way.</p></div>
+
+    <h3>Turning SCPs on</h3>
+    <p>SCPs are a policy type that you enable on the root. In your organization they are not enabled yet; the lab does it. At that moment AWS attaches a managed policy called <code>FullAWSAccess</code> to the root, to every OU and to every account. It allows every action on every resource, so enabling SCPs changes nothing until you attach something else.</p>
+
+    <h3>How a request gets through the tree</h3>
+    <figure class="diagram ma-fig">
+      <svg viewBox="0 0 760 226" role="img" aria-labelledby="fig-ma-gates-title">
+        <title id="fig-ma-gates-title">A request from the sandbox account must pass the SCPs at the root, at the Sandbox OU and at the account, and then be granted by IAM</title>
+        <defs>
+          <marker id="ma-arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ma-arr-g-deny" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="d-arrowhead-deny" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ma-arr-g-allow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="d-arrowhead-allow" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <path class="d-line" d="M180 46V38H600V46"/>
+        <text class="d-muted" x="390" y="26" text-anchor="middle">SCP filters: every level must allow the action, and no level may deny it</text>
+        <text class="d-muted" x="690" y="18" text-anchor="middle">The only grant</text>
+        <text class="d-muted" x="690" y="34" text-anchor="middle">comes from here</text>
+
+        <rect class="d-box" x="10" y="56" width="130" height="60" rx="8"/>
+        <text x="75" y="82" text-anchor="middle">Request from the</text>
+        <text x="75" y="100" text-anchor="middle">sandbox account</text>
+        <path class="d-line" d="M140 86H176" marker-end="url(#ma-arr-g)"/>
+
+        <rect class="d-box-info" x="180" y="56" width="120" height="60" rx="8"/>
+        <text class="d-title" x="240" y="82" text-anchor="middle">Root</text>
+        <text class="d-muted" x="240" y="100" text-anchor="middle">SCPs attached</text>
+        <path class="d-line" d="M300 86H326" marker-end="url(#ma-arr-g)"/>
+
+        <rect class="d-box-info" x="330" y="56" width="120" height="60" rx="8"/>
+        <text class="d-title" x="390" y="82" text-anchor="middle">Sandbox OU</text>
+        <text class="d-muted" x="390" y="100" text-anchor="middle">SCPs attached</text>
+        <path class="d-line" d="M450 86H476" marker-end="url(#ma-arr-g)"/>
+
+        <rect class="d-box-info" x="480" y="56" width="120" height="60" rx="8"/>
+        <text class="d-title" x="540" y="82" text-anchor="middle">Account</text>
+        <text class="d-muted" x="540" y="100" text-anchor="middle">SCPs attached</text>
+        <path class="d-line" d="M600 86H626" marker-end="url(#ma-arr-g)"/>
+
+        <rect class="d-box-accent" x="630" y="56" width="120" height="60" rx="8"/>
+        <text class="d-title" x="690" y="82" text-anchor="middle">IAM policies</text>
+        <text class="d-muted" x="690" y="100" text-anchor="middle">in the account</text>
+
+        <path class="d-line-deny" d="M240 116V151" marker-end="url(#ma-arr-g-deny)"/>
+        <path class="d-line-deny" d="M390 116V151" marker-end="url(#ma-arr-g-deny)"/>
+        <path class="d-line-deny" d="M540 116V151" marker-end="url(#ma-arr-g-deny)"/>
+        <rect class="d-box-deny" x="180" y="156" width="420" height="36" rx="8"/>
+        <text class="d-deny" x="390" y="179" text-anchor="middle">Denied: a Deny at any level, or no Allow at one level</text>
+
+        <path class="d-line-allow" d="M690 116V151" marker-end="url(#ma-arr-g-allow)"/>
+        <rect class="d-box-allow" x="630" y="156" width="120" height="36" rx="8"/>
+        <text class="d-allow" x="690" y="179" text-anchor="middle">Allowed</text>
+
+        <text class="d-muted" x="390" y="212" text-anchor="middle">AdministratorAccess in the account cannot override this</text>
+        <text class="d-muted" x="690" y="212" text-anchor="middle">only if IAM grants it</text>
+      </svg>
+      <figcaption>The three SCP levels are filters in a row. Passing all of them grants nothing: it only means IAM gets to decide.</figcaption>
+    </figure>
+
+    <p>Two rules produce every outcome.</p>
+    <ol>
+      <li><strong>A Deny anywhere on the path wins.</strong> If any SCP attached to the root, to an OU above the account, or to the account itself denies the action, the request is denied.</li>
+      <li><strong>An Allow is needed at every level.</strong> The action has to be allowed by at least one SCP attached at the root, by at least one at each OU on the path, and by at least one at the account. An Allow at the root does not flow down as a grant. Each level is a separate filter.</li>
+    </ol>
+    <p>Rule 2 explains the classic self-inflicted outage. Someone detaches <code>FullAWSAccess</code> from an OU and leaves only a policy made of Deny statements. No SCP at that level allows anything any more, so every account under the OU loses every action. Organizations refuses to detach the <em>last</em> SCP from a root, OU or account, but it does not check that the one you leave behind allows anything.</p>
+
+    <h3>Deny lists and allow lists</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Deny list</th><th>Allow list</th></tr></thead>
+      <tbody>
+        <tr><th>How</th><td>Leave <code>FullAWSAccess</code> attached everywhere. Add SCPs whose statements deny what you forbid.</td><td>Replace <code>FullAWSAccess</code> with SCPs that allow only the services you approve.</td></tr>
+        <tr><th>A service you never mentioned</th><td>Allowed</td><td>Blocked until you add it</td></tr>
+        <tr><th>Upkeep</th><td>Low. New services and features simply work.</td><td>Ongoing. Every new need is a policy change, correct at every level.</td></tr>
+        <tr><th>Typical failure</th><td>Something you should have denied is still possible.</td><td>Something needed is missing at one level, and a team is blocked.</td></tr>
+        <tr><th>Used by</th><td>Most organizations. It is the state AWS sets up for you.</td><td>Tightly regulated environments, or a sandbox limited to a short list of services.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Most organizations choose deny lists for three reasons. It is the default, so there is nothing to migrate. One Deny is easy to reason about because it wins from wherever it is attached. And in the exam-era rules Deny statements were more expressive: they could name specific resources, whereas an Allow statement in an SCP had to use <code>"Resource": "*"</code> (see the note below for what changed).</p>
+
+    <h3>What an SCP document can contain</h3>
+    <ul>
+      <li><strong>No <code>Principal</code> element.</strong> An SCP applies to every principal in the affected accounts. To exempt one role, for example a break-glass administrator, add a condition on <code>aws:PrincipalArn</code> to the Deny statement. The lab's solution does exactly this.</li>
+      <li><strong>Conditions work.</strong> That is how Region and instance-type guardrails are written.</li>
+      <li><strong>Limits.</strong> You can attach up to ten SCPs directly to each root, OU and account, and each document can be up to 10,240 characters.</li>
+    </ul>
+    <div class="callout new"><span class="label">Newer feature</span><p>Older notes and practice material say five SCPs per target, 5,120 characters, no conditions in Allow statements, and only <code>"Resource": "*"</code> in Allow statements. The current documentation lists ten, 10,240 characters, and since September 2025 SCPs support the full IAM policy language: <code>Condition</code>, individual resource ARNs and <code>NotAction</code> in Allow statements too. (The "SCP syntax" page of the Organizations guide still repeats the old "*"-only rule for Allow; the announcement and the Security Blog post are the newer source.) The exam assumes the older rules. Questions are far more likely to test behaviour (who is affected, how inheritance works, Deny versus Allow) than these numbers.</p></div>
+
+    <h3>The patterns the exam likes</h3>
+    <div class="tabs">
+      <div class="tablist">
+        <button data-tab="region">Restrict Regions</button>
+        <button data-tab="leave">Stay in the organization</button>
+        <button data-tab="audit">Protect the audit trail</button>
+        <button data-tab="types">Restrict instance types</button>
+      </div>
+      <div class="tabpanel" data-tab="region">
+        <pre data-lang="json"><code>{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyOutsideUsWest2",
+      "Effect": "Deny",
+      <span class="hl">"NotAction"</span>: [
+        "cloudfront:*",
+        "iam:*",
+        "organizations:*",
+        "route53:*",
+        "support:*"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringNotEquals": { <span class="hl">"aws:RequestedRegion"</span>: "us-west-2" }
+      }
+    }
+  ]
+}</code></pre>
+        <p>Read it as one sentence: deny every action, except the listed ones, when the Region being called is not us-west-2.</p>
+        <p><code>aws:RequestedRegion</code> holds the Region of the endpoint that receives the call. Global services such as IAM, CloudFront, Route 53 and AWS Support have a single endpoint, and it is physically in us-east-1. Every call to them therefore carries us-east-1 as the requested Region. Without the <code>NotAction</code> exemption this policy would block them completely, and nobody in the account could create a role.</p>
+        <p>Extend the list with the global services you actually use. The version in the lab also exempts the Security Token Service (STS), billing and health, among others.</p>
+      </div>
+      <div class="tabpanel" data-tab="leave">
+        <pre data-lang="json"><code>{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyLeaveOrganization",
+      "Effect": "Deny",
+      "Action": "organizations:LeaveOrganization",
+      "Resource": "*"
+    }
+  ]
+}</code></pre>
+        <p>An account that leaves the organization escapes every SCP, the central logging and the consolidated bill in one step. That makes leaving the first move of anyone who takes over a member account, and this SCP the usual first guardrail on the root.</p>
+        <div class="callout new"><span class="label">Newer feature</span><p>An organization created in the console after 10 July 2026 gets SCPs turned on and a root-level SCP that denies <code>organizations:LeaveOrganization</code> and <code>account:CloseAccount</code> automatically. Organizations created earlier, or through the CLI or an SDK, do not. Yours has no SCPs enabled yet, so it does not have this one.</p></div>
+      </div>
+      <div class="tabpanel" data-tab="audit">
+        <pre data-lang="json"><code>{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ProtectAuditTrail",
+      "Effect": "Deny",
+      "Action": [
+        "cloudtrail:StopLogging",
+        "cloudtrail:DeleteTrail",
+        "cloudtrail:UpdateTrail",
+        "cloudtrail:PutEventSelectors",
+        "config:StopConfigurationRecorder",
+        "config:DeleteConfigurationRecorder",
+        "config:DeleteDeliveryChannel"
+      ],
+      "Resource": "*"
+    }
+  ]
+}</code></pre>
+        <p>AWS CloudTrail records who called which API, and AWS Config records how resources were configured over time. Together they are how you find out what happened after an incident. The accounts being recorded must not be able to stop the recording, and only a control that sits outside those accounts can guarantee that.</p>
+      </div>
+      <div class="tabpanel" data-tab="types">
+        <pre data-lang="json"><code>{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "OnlySmallInstances",
+      "Effect": "Deny",
+      "Action": "ec2:RunInstances",
+      "Resource": <span class="hl">"arn:aws:ec2:*:*:instance/*"</span>,
+      "Condition": {
+        "StringNotEquals": { "ec2:InstanceType": ["t3.micro", "t3.small"] }
+      }
+    }
+  ]
+}</code></pre>
+        <p>This is a cost guardrail for a sandbox: launching anything other than the two listed types is denied.</p>
+        <p>The <code>Resource</code> line matters. <code>ec2:RunInstances</code> is authorized against several resources at once: the instance, its volumes, its network interface, the image. Only the instance carries the <code>ec2:InstanceType</code> key. A negated operator such as <code>StringNotEquals</code> is true when the key is absent, so with <code>"Resource": "*"</code> the statement would match the other resources and deny every launch.</p>
+      </div>
+    </div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Test an SCP on an OU before you attach it to the root. AWS recommends this because a mistake at the root reaches every member account at once, while an OU lets you move accounts in one at a time and watch.</p></div>
+
+    <h3>Try it: the SCP playground</h3>
+    <p>Predict the verdict first, then change one thing and see whether you were right. The tree is the one the lab builds.</p>
+
+    <div class="ma-play" id="ma-play" role="group" aria-label="SCP playground">
+      <p class="ma-hint">Both callers have <code>AdministratorAccess</code> in IAM, so IAM always says yes. Whatever stops a request here is an SCP.</p>
+      <div class="ma-presets" role="group" aria-label="Presets">
+        <button type="button" class="btn small" data-ma-preset="region-ou">Region guardrail on the OU</button>
+        <button type="button" class="btn small" data-ma-preset="no-full-ou">Someone removed FullAWSAccess from the OU</button>
+        <button type="button" class="btn small" data-ma-preset="allowlist-account">Allow-list on the account</button>
+        <button type="button" class="btn small" data-ma-preset="mgmt">Same guardrail on the root, management account</button>
+        <button type="button" class="btn small" data-ma-preset="reset">Reset</button>
+      </div>
+
+      <p class="ma-step">1. Attach policies</p>
+      <ul class="ma-tree" aria-label="Organization tree">
+        <li>
+          <div class="ma-node" data-ma-node="root">
+            <div class="ma-node-head"><span class="ma-node-name">Root</span><span class="ma-node-kind">attachment point</span><span class="chip" data-ma-chip="root"></span></div>
+            <div class="ma-policies" role="group" aria-label="Policies attached to the root">
+              <label><input type="checkbox" data-ma-level="root" data-ma-policy="full" checked> FullAWSAccess</label>
+              <label><input type="checkbox" data-ma-level="root" data-ma-policy="region"> DenyOutsideUsWest2</label>
+              <label><input type="checkbox" data-ma-level="root" data-ma-policy="s3del"> DenyS3Delete</label>
+              <label><input type="checkbox" data-ma-level="root" data-ma-policy="allowlist"> AllowOnlyEc2AndS3</label>
+            </div>
+          </div>
+          <ul>
+            <li>
+              <div class="ma-node" data-ma-node="mgmt">
+                <div class="ma-node-head"><span class="ma-node-name">Management account</span><span class="chip accent" data-ma-callerchip="mgmt" hidden>caller</span></div>
+                <p class="ma-node-note">Sits under the root, but SCPs have no effect here.</p>
+              </div>
+            </li>
+            <li>
+              <div class="ma-node" data-ma-node="ou">
+                <div class="ma-node-head"><span class="ma-node-name">Sandbox OU</span><span class="ma-node-kind">attachment point</span><span class="chip" data-ma-chip="ou"></span></div>
+                <div class="ma-policies" role="group" aria-label="Policies attached to the Sandbox OU">
+                  <label><input type="checkbox" data-ma-level="ou" data-ma-policy="full" checked> FullAWSAccess</label>
+                  <label><input type="checkbox" data-ma-level="ou" data-ma-policy="region"> DenyOutsideUsWest2</label>
+                  <label><input type="checkbox" data-ma-level="ou" data-ma-policy="s3del"> DenyS3Delete</label>
+                  <label><input type="checkbox" data-ma-level="ou" data-ma-policy="allowlist"> AllowOnlyEc2AndS3</label>
+                </div>
+              </div>
+              <ul>
+                <li>
+                  <div class="ma-node" data-ma-node="account">
+                    <div class="ma-node-head"><span class="ma-node-name">Sandbox account</span><span class="ma-node-kind">attachment point</span><span class="chip accent" data-ma-callerchip="sandbox" hidden>caller</span><span class="chip" data-ma-chip="account"></span></div>
+                    <div class="ma-policies" role="group" aria-label="Policies attached to the sandbox account">
+                      <label><input type="checkbox" data-ma-level="account" data-ma-policy="full" checked> FullAWSAccess</label>
+                      <label><input type="checkbox" data-ma-level="account" data-ma-policy="region"> DenyOutsideUsWest2</label>
+                      <label><input type="checkbox" data-ma-level="account" data-ma-policy="s3del"> DenyS3Delete</label>
+                      <label><input type="checkbox" data-ma-level="account" data-ma-policy="allowlist"> AllowOnlyEc2AndS3</label>
+                    </div>
+                  </div>
+                </li>
+              </ul>
+            </li>
+          </ul>
+        </li>
+      </ul>
+      <p class="ma-note" id="ma-note" role="status"></p>
+
+      <div class="ma-controls">
+        <fieldset class="ma-choices">
+          <legend>2. Who is calling</legend>
+          <label><input type="radio" name="ma-caller" value="sandbox" checked> <span>Administrator in the sandbox account</span></label>
+          <label><input type="radio" name="ma-caller" value="mgmt"> <span>Administrator in the management account</span></label>
+        </fieldset>
+        <fieldset class="ma-choices">
+          <legend>3. The request</legend>
+          <label><input type="radio" name="ma-request" value="ec2-usw2" checked> <span><code>ec2:RunInstances</code> in us-west-2</span></label>
+          <label><input type="radio" name="ma-request" value="ec2-euw1"> <span><code>ec2:RunInstances</code> in eu-west-1</span></label>
+          <label><input type="radio" name="ma-request" value="s3-del"> <span><code>s3:DeleteObject</code> in us-west-2</span></label>
+          <label><input type="radio" name="ma-request" value="ddb-create"> <span><code>dynamodb:CreateTable</code> in us-west-2</span></label>
+        </fieldset>
+      </div>
+
+      <div class="ma-result" id="ma-result" aria-live="polite">
+        <p class="ma-result-head"><span class="ma-verdict" id="ma-verdict">Verdict</span><span class="ma-reqlabel" id="ma-reqlabel"></span></p>
+        <p class="ma-why" id="ma-why">The verdict and a trace per level appear here when scripts are enabled.</p>
+        <ul class="ma-trace" id="ma-trace"></ul>
+      </div>
+    </div>
+
+    <p>The four policies in the menu, so that you can check the playground against the rules rather than trust it:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Policy</th><th>What it contains</th><th>Allows by itself</th></tr></thead>
+      <tbody>
+        <tr><th><code>FullAWSAccess</code></th><td>Allow every action on every resource. Attached everywhere by default.</td><td>Everything</td></tr>
+        <tr><th><code>DenyOutsideUsWest2</code></th><td>The Region pattern above: an explicit Deny when the requested Region is not us-west-2, with global services exempt.</td><td>Nothing</td></tr>
+        <tr><th><code>DenyS3Delete</code></th><td>An explicit Deny on <code>s3:DeleteBucket</code> and <code>s3:DeleteObject</code>.</td><td>Nothing</td></tr>
+        <tr><th><code>AllowOnlyEc2AndS3</code></th><td>An allow list: Allow <code>ec2:*</code> and <code>s3:*</code>.</td><td>EC2 and S3 actions only</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Attach an SCP that allows <code>s3:*</code> so the developers can use S3." An SCP gives the developers nothing. If they could not use S3 before, they still cannot, because no IAM policy grants it. The mirror-image trap is an answer that attaches an SCP to restrict administrators of the management account: it has no effect there.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary><span>The root and the sandbox account have <code>FullAWSAccess</code>. The Sandbox OU has only an SCP that allows <code>ec2:*</code> and <code>s3:*</code>. A sandbox administrator calls <code>dynamodb:CreateTable</code>. What happens, and which rule decides?</span></summary>
+        <div class="reveal-body"><p>Denied. Nothing denies the call explicitly, but an action must be allowed at every level, and no SCP attached to the OU allows a DynamoDB action. Being allowed at the root and at the account does not help.</p></div></details>
+      <details class="reveal"><summary>Name two kinds of principal that SCPs do not restrict, and one consequence of each.</summary>
+        <div class="reveal-body"><p>Principals in the management account, which is why you keep workloads and people out of it. Service-linked roles, which is why services integrated with the organization keep working under strict SCPs. A third: outside principals using your resources, which is the gap resource control policies fill.</p></div></details>
+      <details class="reveal"><summary><span>Why does a Region-restriction SCP exempt <code>iam:*</code>?</span></summary>
+        <div class="reveal-body"><p>IAM is a global service with one endpoint located in us-east-1. Every IAM call has us-east-1 as its requested Region, so a rule that denies everything outside, say, us-west-2 would deny all of IAM unless IAM is exempted with <code>NotAction</code>.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="rcps">Resource control policies</h2>
+    <div class="callout new"><span class="label">Newer feature</span><p>Resource control policies launched in November 2024, after the SAA-C03 exam guide was written. Learn the idea and the comparison with SCPs. The older, exam-era way to get the same effect on one resource is in <a href="#sharing">Sharing across accounts</a>.</p></div>
+
+    <p>SCPs leave a gap. An SCP follows the caller: it restricts principals that belong to your member accounts. It says nothing about a principal from somebody else's account. If a developer writes a bucket policy that grants read access to an outside account, the request comes from an outside principal, and no SCP of yours applies to it.</p>
+    <p>A resource control policy (RCP) closes the gap from the other side. You attach it the same way, to the root, an OU or an account, but it follows the <em>resource</em>. It sets the maximum access that anyone, inside or outside the organization, can have to resources in your member accounts.</p>
+
+    <h3>The data perimeter</h3>
+    <p>The standard use is one sentence: resources in my accounts can be reached only by principals in my organization.</p>
+    <pre data-lang="json"><code>{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "EnforceOrgIdentities",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "s3:*",
+      "Resource": "*",
+      "Condition": {
+        "StringNotEqualsIfExists": { <span class="hl">"aws:PrincipalOrgID"</span>: "o-exampleorgid" },
+        "BoolIfExists": { "aws:PrincipalIsAWSService": "false" }
+      }
+    }
+  ]
+}</code></pre>
+    <p>Both conditions must hold for the Deny to apply. The first is true when the caller does not belong to your organization. The second is true when the caller is not an AWS service acting with its own service principal. The second line is the exception that keeps services such as CloudTrail able to write into your buckets.</p>
+
+    <h3>What is different from an SCP</h3>
+    <ul>
+      <li><strong>Deny only.</strong> The RCPs you write can contain only Deny statements. A managed policy named <code>RCPFullAWSAccess</code> is attached everywhere and cannot be detached, so there is no allow-list strategy for RCPs.</li>
+      <li><strong><code>Principal</code> is always <code>"*"</code>.</strong> You narrow the statement with conditions, as above. <code>Action</code> must name a service; a bare <code>"*"</code> is not accepted.</li>
+      <li><strong>A list of services, not all of them.</strong> At launch RCPs covered Amazon S3, AWS STS, AWS Key Management Service (KMS), Amazon SQS and AWS Secrets Manager. The list has grown to several dozen services, including DynamoDB, Amazon ECR, CloudWatch Logs, Amazon Cognito and EventBridge. When this page was written in November 2026 it did not include Lambda or Amazon SNS. Check the current list before you rely on an RCP for a particular service.</li>
+      <li><strong>Same exemptions.</strong> RCPs do not affect resources in the management account, and they do not restrict service-linked roles.</li>
+      <li><strong>Small and free.</strong> Up to 5,120 characters per policy, up to five attached per root, OU and account including the managed one, at no charge.</li>
+    </ul>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>SCP</th><th>RCP</th></tr></thead>
+      <tbody>
+        <tr><th>Limits</th><td>What principals in your member accounts can do</td><td>What anyone can do to resources in your member accounts</td></tr>
+        <tr><th>Follows</th><td>The caller's account</td><td>The resource's account</td></tr>
+        <tr><th>Stops an outsider whom a resource policy let in</th><td class="no">No</td><td class="yes">Yes</td></tr>
+        <tr><th>Stops your own principals from using a service at all</th><td class="yes">Yes</td><td class="no">No, it only covers your resources</td></tr>
+        <tr><th>Statements you can write</th><td>Allow and Deny</td><td>Deny only</td></tr>
+        <tr><th>Services covered</th><td>All</td><td>A published list</td></tr>
+        <tr><th>Management account</th><td>Not affected</td><td>Not affected</td></tr>
+        <tr><th>Grants access</th><td>Never</td><td>Never</td></tr>
+        <tr><th>Typical use</th><td>Region lock, protect logging, block services</td><td>Data perimeter: only my organization reaches my data</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Ask who the rule is about. "Our people must not do X" is about principals: SCP. "Nobody outside may reach our data, whatever a resource policy says" is about resources: RCP. Neither one ever grants access, so IAM policies are still needed in both cases.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary><span>A bucket policy in a member account grants <code>s3:GetObject</code> to an account outside the organization. Which organization policy type can block that access, and why can the other one not?</span></summary>
+        <div class="reveal-body"><p>An RCP, because it applies to the bucket, whoever the caller is. An SCP applies only to principals of accounts in your organization, and this caller belongs to someone else's account.</p></div></details>
+      <details class="reveal"><summary>Why can you not run an allow-list strategy with RCPs?</summary>
+        <div class="reveal-body"><p>The RCPs you author may contain only Deny statements, and the managed <code>RCPFullAWSAccess</code> policy cannot be detached. So the baseline is always "everything passes" and you can only subtract.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="control-tower">AWS Control Tower</h2>
+    <p>Everything so far you could build by hand: create OUs, write SCPs, set up a log archive account, connect sign-in, and repeat the setup for every new account. AWS Control Tower is the managed service that builds this for you, following AWS's own recommended layout, and then watches for anything that drifts away from it.</p>
+    <p>It is not a new mechanism. It orchestrates services you already know about: Organizations for the tree and the policies, IAM Identity Center for sign-in, AWS Service Catalog for creating accounts.</p>
+
+    <dl class="ma-terms">
+      <dt>Landing zone</dt>
+      <dd>The multi-account environment that Control Tower sets up and governs: the organization, its OUs, central logging and sign-in.</dd>
+      <dt>Account Factory</dt>
+      <dd>A template for new accounts. An account ordered through it arrives already placed in an OU, with the baseline and the guardrails applied. This is the "account vending machine" that scenario questions describe.</dd>
+      <dt>Controls</dt>
+      <dd>Governance rules that you switch on for an OU. Older material calls them guardrails. There are three kinds, and the exam expects you to know what each is built from.</dd>
+      <dt>Dashboard</dt>
+      <dd>One view of all accounts, the controls enabled on them, and the resources that violate a control.</dd>
+    </dl>
+
+    <div class="table-wrap"><table>
+      <thead><tr><th>Kind of control</th><th>What it does</th><th>Built from</th><th>Timing</th></tr></thead>
+      <tbody>
+        <tr><th>Preventive</th><td>Makes the forbidden action impossible.</td><td>SCPs</td><td>At the API call</td></tr>
+        <tr><th>Detective</th><td>Finds resources that break a rule and reports them. It does not block anything.</td><td>AWS Config rules</td><td>After the resource exists</td></tr>
+        <tr><th>Proactive</th><td>Checks a resource in a CloudFormation deployment before it is created, and stops the deployment if it breaks a rule.</td><td>CloudFormation hooks</td><td>Before provisioning</td></tr>
+      </tbody>
+    </table></div>
+    <p>Separately from its kind, each control has a guidance level: mandatory (always on), strongly recommended, or elective.</p>
+
+    <h3>The accounts it creates</h3>
+    <p>In its standard setup Control Tower creates two shared accounts in a Security OU, which is the layout from the first diagram on this page.</p>
+    <ul>
+      <li><strong>Log archive account.</strong> Holds the central store of API activity logs and resource configuration history from every enrolled account.</li>
+      <li><strong>Audit account.</strong> Gives the security and compliance team access across the accounts, and receives the notifications.</li>
+    </ul>
+    <div class="callout new"><span class="label">Newer feature</span><p>Two details have moved since the exam was written. Preventive controls can now also be implemented with resource control policies and declarative policies, not only SCPs. And landing zone version 4.0, released in November 2025, no longer requires the Security OU and lets you choose which integrations to enable. The exam's picture is the classic one: SCPs, Config rules, a log archive account and an audit account.</p></div>
+
+    <h3>Control Tower or plain Organizations</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>The scenario says</th><th>Points at</th><th>Because</th></tr></thead>
+      <tbody>
+        <tr><td>Set up a new, governed multi-account environment quickly, following best practices, with the least operational overhead</td><td>Control Tower</td><td>It is the purpose-built, managed way to get the whole landing zone.</td></tr>
+        <tr><td>Teams should request new accounts that arrive pre-configured and compliant</td><td>Control Tower Account Factory</td><td>Standardised account provisioning is its job.</td></tr>
+        <tr><td>Continuously see which resources across accounts violate company rules</td><td>Control Tower detective controls</td><td>Config rules plus the dashboard, without building the aggregation yourself.</td></tr>
+        <tr><td>Prevent one specific action in the accounts of an OU</td><td>An SCP in Organizations</td><td>That is the mechanism itself. Control Tower would use the same thing.</td></tr>
+        <tr><td>One bill and shared volume discounts for several accounts</td><td>Organizations, consolidated billing</td><td>No governance is asked for.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Use an AWS Config rule to prevent teams from creating unencrypted volumes." A Config rule detects and reports. It can trigger remediation afterwards, but the resource exists first. If the requirement says <em>prevent</em>, look for an SCP (a preventive control). If it says <em>detect</em>, <em>report</em> or <em>audit</em>, look for Config (a detective control).</p></div>
+
+    <div class="callout cost"><span class="label">Cost</span><p>Control Tower itself has no charge, but it switches on services that do: AWS Config recording, CloudTrail, the S3 storage behind them. The lab uses plain Organizations instead. That keeps the cost close to zero and makes you build each piece once, so you know what Control Tower automates.</p></div>
+
+    <div class="pairs">
+      <article class="pair" id="pair-ma-organizations-vs-control-tower">
+        <h3>AWS Organizations <span class="vs">vs</span> AWS Control Tower</h3>
+        <div class="pair-body"><p>Organizations is the set of primitives: accounts, OUs, policies, one bill. Control Tower is an opinionated setup built from those primitives, plus account provisioning and compliance reporting.</p><p>The exam points at Organizations when it names one mechanism (an SCP, consolidated billing). It points at Control Tower when it asks for the whole governed environment, automated account creation, or least operational overhead.</p></div>
+      </article>
+    </div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Name the three kinds of control and what each is implemented with.</summary>
+        <div class="reveal-body"><p>Preventive controls use SCPs and block the action. Detective controls use AWS Config rules and report violations after the fact. Proactive controls use CloudFormation hooks and stop a noncompliant resource before it is provisioned.</p></div></details>
+      <details class="reveal"><summary>Which two shared accounts does a standard Control Tower setup create, and what is each for?</summary>
+        <div class="reveal-body"><p>The log archive account, which stores the logs of all accounts centrally, and the audit account, which the security and compliance team uses for cross-account access and notifications.</p></div></details>
+      <details class="reveal"><summary>Do Control Tower's preventive controls restrict the management account?</summary>
+        <div class="reveal-body"><p>No. They are SCPs underneath, and SCPs never apply to the management account.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="identity-center">IAM Identity Center</h2>
+    <p>Accounts multiply; people do not. Without help, six accounts mean six IAM users per person, six passwords, six sets of access keys, and six places to remember when someone leaves.</p>
+    <p>IAM Identity Center gives each person one identity and one sign-in, and maps that identity to roles in the accounts. It used to be called AWS Single Sign-On, and the old name survives in the command you type every morning: <code>aws sso login</code>.</p>
+
+    <h3>Three objects</h3>
+    <dl class="ma-terms">
+      <dt>Users and groups</dt>
+      <dd>The workforce: the people who operate AWS. They come from an identity source, described below.</dd>
+      <dt>Permission set</dt>
+      <dd>A template: a set of policies plus a session duration. <code>AdministratorAccess</code> is the permission set you use. The session duration is one hour unless you change it, and twelve hours at most.</dd>
+      <dt>Assignment</dt>
+      <dd>One sentence with three slots: this user or group gets this permission set in this account.</dd>
+    </dl>
+
+    <h3>How a permission set becomes a role</h3>
+    <p>Identity Center has no permission system of its own. For every account in which a permission set is assigned, it creates an ordinary IAM role in that account, named <code class="ma-wrap">AWSReservedSSO_&lt;PermissionSetName&gt;_&lt;suffix&gt;</code>, and attaches the permission set's policies to it. Signing in means assuming that role and receiving temporary credentials.</p>
+    <p>The role can be assumed only through Identity Center, and it is protected: nobody inside the account can edit or delete it, not even that account's administrators. You change it by changing the permission set, and Identity Center updates the role in every account that uses it.</p>
+
+    <figure class="diagram ma-fig">
+      <svg viewBox="0 0 760 300" role="img" aria-labelledby="fig-ma-idc-title">
+        <title id="fig-ma-idc-title">A person signs in once at the AWS access portal; a permission set becomes an IAM role in each assigned account</title>
+        <defs>
+          <marker id="ma-arr-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-box" x="10" y="108" width="110" height="68" rx="8"/>
+        <text class="d-title" x="65" y="136" text-anchor="middle">You</text>
+        <text class="d-muted" x="65" y="156" text-anchor="middle">passkey, MFA</text>
+        <path class="d-line" d="M120 142H146" marker-end="url(#ma-arr-s)"/>
+
+        <rect class="d-box-accent" x="150" y="100" width="170" height="84" rx="8"/>
+        <text class="d-title" x="235" y="128" text-anchor="middle">AWS access portal</text>
+        <text class="d-muted" x="235" y="148" text-anchor="middle">IAM Identity Center</text>
+        <text class="d-muted" x="235" y="166" text-anchor="middle">one sign-in</text>
+        <path class="d-line" d="M320 142H356" marker-end="url(#ma-arr-s)"/>
+
+        <rect class="d-box-new" x="360" y="100" width="170" height="84" rx="8"/>
+        <text class="d-title" x="445" y="128" text-anchor="middle">Permission set</text>
+        <text class="d-mono" x="445" y="148" text-anchor="middle">AdministratorAccess</text>
+        <text class="d-muted" x="445" y="166" text-anchor="middle">sessions up to 12 h</text>
+        <text class="d-muted" x="445" y="210" text-anchor="middle">one role per</text>
+        <text class="d-muted" x="445" y="226" text-anchor="middle">assigned account</text>
+
+        <path class="d-line" d="M530 130H545V87H566" marker-end="url(#ma-arr-s)"/>
+        <path class="d-line" d="M530 154H545V231H566" marker-end="url(#ma-arr-s)"/>
+
+        <rect class="d-zone" x="560" y="16" width="190" height="124" rx="10"/>
+        <text class="d-muted" x="572" y="37">Management account</text>
+        <rect class="d-box-allow" x="570" y="48" width="170" height="78" rx="8"/>
+        <text class="d-title" x="655" y="72" text-anchor="middle">IAM role</text>
+        <text class="d-mono" x="655" y="92" text-anchor="middle">AWSReservedSSO_</text>
+        <text class="d-mono" x="655" y="110" text-anchor="middle">AdministratorAccess_…</text>
+
+        <rect class="d-zone" x="560" y="160" width="190" height="124" rx="10"/>
+        <text class="d-muted" x="572" y="181">Sandbox account</text>
+        <rect class="d-box-allow" x="570" y="192" width="170" height="78" rx="8"/>
+        <text class="d-title" x="655" y="216" text-anchor="middle">IAM role</text>
+        <text class="d-mono" x="655" y="236" text-anchor="middle">AWSReservedSSO_</text>
+        <text class="d-mono" x="655" y="254" text-anchor="middle">AdministratorAccess_…</text>
+
+        <rect class="d-box" x="150" y="214" width="170" height="72" rx="8"/>
+        <text class="d-title" x="235" y="238" text-anchor="middle">Identity source</text>
+        <text class="d-muted" x="235" y="256" text-anchor="middle">built-in directory, AD</text>
+        <text class="d-muted" x="235" y="272" text-anchor="middle">or an external IdP</text>
+        <path class="d-line" d="M235 214V188" marker-end="url(#ma-arr-s)"/>
+      </svg>
+      <figcaption>One identity, one sign-in, and a separate role in each account. The two roles have the same name pattern and the same policies, but they are different roles, and only the one in the sandbox account is subject to SCPs.</figcaption>
+    </figure>
+
+    <h3>What happens when you run <code>aws sso login</code></h3>
+    <ol>
+      <li>The AWS Command Line Interface (CLI) opens your browser at the access portal, and you authenticate with your passkey, which is your multi-factor authentication (MFA).</li>
+      <li>The CLI caches a token for your portal session on your machine. By default a portal session lasts eight hours; an administrator can set it anywhere from fifteen minutes to ninety days.</li>
+      <li>When you run a command, the CLI trades that token for temporary credentials of the role named in your profile: one account, one permission set. Those credentials last as long as the permission set's session duration, twelve hours in your case.</li>
+      <li>From here on you are an assumed-role session like any other. No access key is stored anywhere.</li>
+    </ol>
+    <pre data-lang="bash"><code>aws sts get-caller-identity</code></pre>
+    <pre data-lang="json" data-nocopy><code>{
+  "UserId": "AROAEXAMPLEROLEID:your-user-name",
+  "Account": "111122223333",
+  "Arn": "arn:aws:sts::111122223333:<span class="hl">assumed-role/AWSReservedSSO_AdministratorAccess_0123456789abcdef</span>/your-user-name"
+}</code></pre>
+    <div class="callout checkpoint"><span class="label">Checkpoint</span><p>Run the command above in your own terminal. The <code>Arn</code> should contain <code class="ma-wrap">assumed-role/AWSReservedSSO_AdministratorAccess_</code>. That one line shows the whole model: you are not a user in this account, you are a session of a role that Identity Center created there.</p></div>
+
+    <h3>Where the users come from</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Identity source</th><th>Where users and groups are managed</th><th>Fits when</th></tr></thead>
+      <tbody>
+        <tr><th>Identity Center directory</th><td>In Identity Center itself. This is the default.</td><td>A small team with no existing directory. This is your setup.</td></tr>
+        <tr><th>Active Directory</th><td>In Microsoft Active Directory (AD): a directory in AWS Managed Microsoft AD, or your self-managed AD reached through AD Connector or a trust.</td><td>The company already runs on AD.</td></tr>
+        <tr><th>External identity provider</th><td>In an identity provider (IdP) such as Okta or Microsoft Entra ID.</td><td>The company already has an IdP and wants it to stay the single place where people are added and removed.</td></tr>
+      </tbody>
+    </table></div>
+    <p>An organization uses one identity source at a time. With an external IdP, two standards split the work:</p>
+    <ul>
+      <li><strong>SAML 2.0</strong> (Security Assertion Markup Language) handles sign-in. The IdP vouches for the person at the moment they sign in.</li>
+      <li><strong>SCIM</strong> (System for Cross-domain Identity Management) handles provisioning. It copies users and groups into Identity Center ahead of time and keeps them in sync, so you can assign a permission set to a group before anyone in it has signed in, and a person removed in the IdP disappears from AWS as well.</li>
+    </ul>
+
+    <h3>Why it replaces IAM users for people</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>IAM user per person, per account</th><th>IAM Identity Center</th></tr></thead>
+      <tbody>
+        <tr><th>Credentials</th><td>Long-lived password and access keys that work until someone rotates or deletes them</td><td>Temporary credentials that expire by themselves</td></tr>
+        <tr><th>Six accounts</th><td>Six users per person</td><td>One identity, six assignments</td></tr>
+        <tr><th>Someone leaves</th><td>Find and delete every user and key in every account</td><td>Disable one identity in one place</td></tr>
+        <tr><th>MFA</th><td>Enrolled per user, per account</td><td>Enforced once, at sign-in</td></tr>
+        <tr><th>Consistency</th><td>Each account's policies drift apart</td><td>One permission set produces the same role everywhere</td></tr>
+      </tbody>
+    </table></div>
+    <p>AWS's own best practice says the same thing in one line: human users should reach AWS through federation and temporary credentials, and Identity Center is the recommended way to do it across accounts.</p>
+
+    <h3>Facts worth keeping</h3>
+    <ul>
+      <li>The organization-wide instance is enabled from the management account, and there is one per organization. Day-to-day administration can be delegated to a member account.</li>
+      <li>It requires an organization with all features, and it has no additional cost.</li>
+      <li>It can pass attributes of the user, such as a team name, into the session as session tags. Policies then refer to them as <code>aws:PrincipalTag/…</code>. This is the attribute-based access control from the <a href="concepts.html">previous page</a>, fed by sign-in instead of by hand.</li>
+    </ul>
+    <div class="callout new"><span class="label">Newer feature</span><p>IAM now also offers an account access manager, which assigns IAM roles that you created yourself to Identity Center users and groups, alongside permission sets or instead of them. The exam's model is the one above: permission sets that become roles.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>"The company's mobile app has two million customers who must sign in. Use IAM Identity Center." Identity Center is for the workforce: employees and contractors who operate AWS accounts and business applications. Customers of an application you built belong in Amazon Cognito, which is next.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary><span>You assign a permission set named <code>ReadOnly</code> to a group in three accounts. What now exists in those accounts?</span></summary>
+        <div class="reveal-body"><p>One IAM role in each of the three accounts, each named <code class="ma-wrap">AWSReservedSSO_ReadOnly_&lt;suffix&gt;</code>, carrying the permission set's policies. Members of the group get temporary credentials for the role in whichever account they choose at sign-in.</p></div></details>
+      <details class="reveal"><summary>With an external IdP, what does SAML 2.0 do and what does SCIM do?</summary>
+        <div class="reveal-body"><p>SAML carries the authentication: the IdP vouches for the person at sign-in. SCIM carries provisioning: it keeps the list of users and groups in Identity Center in sync with the IdP, so assignments can be made in advance and removals take effect in AWS.</p></div></details>
+      <details class="reveal"><summary>Forty developers need access to six accounts. Give two reasons to prefer Identity Center over IAM users.</summary>
+        <div class="reveal-body"><p>Any two of: credentials are temporary instead of long-lived; each developer has one identity instead of six users; offboarding and MFA happen in one place; one permission set produces identical roles in every account. Fewer long-lived secrets and fewer places to make a mistake is the underlying reason.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="federation">Federation and directories</h2>
+    <p>Federation means that AWS lets someone else authenticate the person, and then hands out temporary credentials for a role. Identity Center is federation with the plumbing done for you. The plumbing also exists on its own, and the exam expects you to recognise it and to know when it is the better fit.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>SAML 2.0 straight to IAM</th><th>OIDC, also called web identity</th></tr></thead>
+      <tbody>
+        <tr><th>You set up</th><td>A SAML identity provider entry in IAM, and roles whose trust policy names that provider. Repeated in every account.</td><td>An OpenID Connect (OIDC) identity provider entry in IAM, and roles whose trust policy names it.</td></tr>
+        <tr><th>STS call</th><td><code>AssumeRoleWithSAML</code></td><td><code>AssumeRoleWithWebIdentity</code></td></tr>
+        <tr><th>The caller proves identity with</th><td>A signed SAML assertion from the company IdP</td><td>A signed token from the OIDC provider</td></tr>
+        <tr><th>Typical callers</th><td>Employees signing in to the console or CLI through the corporate IdP</td><td>Applications and workloads outside AWS that already hold an OIDC token</td></tr>
+        <tr><th>The exam points here when</th><td>A company has a SAML 2.0 IdP and wants access to AWS without creating IAM users, and Identity Center is not on offer or there is a single account</td><td>Users sign in with a web identity provider. For mobile and web apps the recommended answer is Amazon Cognito in front of it.</td></tr>
+      </tbody>
+    </table></div>
+
+    <p>The SAML flow in four steps, because scenario questions describe it without naming it:</p>
+    <ol>
+      <li>The employee signs in at the company IdP, not at AWS.</li>
+      <li>The IdP returns a signed assertion that says who the person is and which role they may take.</li>
+      <li>The assertion is presented to AWS: the browser posts it to the AWS sign-in endpoint for console access, or a tool calls <code>AssumeRoleWithSAML</code>.</li>
+      <li>AWS checks that the role's trust policy names that IdP, and returns temporary credentials. No IAM user was involved.</li>
+    </ol>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Create an IAM user for each employee and synchronise the passwords with Active Directory." Whenever a scenario starts with an existing corporate directory, the answer federates it to IAM roles. Copying identities into IAM users creates a second set of long-lived credentials that the directory no longer controls.</p></div>
+
+    <h3>Amazon Cognito in two sentences</h3>
+    <p>Amazon Cognito is federation for the customers of an application you build. A <strong>user pool</strong> is a user directory that signs people up and in and issues tokens to your app, and an <strong>identity pool</strong> exchanges a login (from a user pool, a social provider, SAML or OIDC) for temporary AWS credentials tied to an IAM role. Module 5 covers both in detail.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Workforce</th><th>Customers</th></tr></thead>
+      <tbody>
+        <tr><th>Who</th><td>Employees and contractors who operate AWS</td><td>End users of an application you built</td></tr>
+        <tr><th>Service</th><td>IAM Identity Center, or SAML federation to IAM roles</td><td>Amazon Cognito</td></tr>
+        <tr><th>How many</th><td>Tens to thousands</td><td>Up to millions</td></tr>
+        <tr><th>What they receive</th><td>A role in an AWS account, in the console and the CLI</td><td>Tokens for your app, and sometimes narrow temporary credentials, for example to upload one file to S3</td></tr>
+        <tr><th>At Courtside</th><td>The league office staff and the developers</td><td>Fans who sign in to the scoreboard app</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>AWS Directory Service</h3>
+    <p>Many companies keep their people in Microsoft Active Directory. AWS Directory Service offers three ways to bring AD into the picture, and exam questions hinge on the differences.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>AWS Managed Microsoft AD</th><th>AD Connector</th><th>Simple AD</th></tr></thead>
+      <tbody>
+        <tr><th>What it is</th><td>A real Microsoft Active Directory on Windows Server, operated by AWS</td><td>A proxy that forwards requests to the Active Directory you already run. It stores no directory data.</td><td>A small standalone directory powered by Samba 4, compatible with basic AD features</td></tr>
+        <tr><th>Where users live</th><td>In AWS, and also on premises if you add a trust</td><td>Only in your existing directory</td><td>In AWS</td></tr>
+        <tr><th>Trust with on-premises AD</th><td class="yes">Yes</td><td>Not applicable: it is the link itself</td><td class="no">No</td></tr>
+        <tr><th>MFA</th><td class="yes">Yes, through RADIUS</td><td class="yes">Yes, through RADIUS</td><td class="no">No</td></tr>
+        <tr><th>Identity source for Identity Center</th><td class="yes">Yes</td><td class="yes">Yes</td><td class="no">No</td></tr>
+        <tr><th>Fits when</th><td>You need actual AD features in the cloud: Windows workloads, Amazon RDS for SQL Server, a trust to on premises</td><td>Users stay on premises and should sign in to AWS services with the credentials they already have</td><td>A low-cost directory with basic AD or LDAP compatibility for up to about 5,000 users</td></tr>
+        <tr><th>Watch for</th><td>It is the most capable option and priced accordingly. Standard Edition holds about 30,000 objects, Enterprise Edition about 500,000.</td><td>Every sign-in depends on the network path to your domain controllers, usually a VPN or AWS Direct Connect. It does not work with RDS for SQL Server.</td><td>No trusts, no MFA, no RDS for SQL Server.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout new"><span class="label">Newer feature</span><p>Simple AD is no longer offered to new customers; existing customers keep it. It still appears in exam-era material as the cheap, basic option, so know what it lacks.</p></div>
+
+    <h3>Decision table</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>The scenario says</th><th>Choose</th><th>The deciding reason</th></tr></thead>
+      <tbody>
+        <tr><td>Employees need access to several AWS accounts with one sign-in and central permissions</td><td>IAM Identity Center</td><td>Purpose-built for many accounts, so the least operational overhead</td></tr>
+        <tr><td>A SAML 2.0 IdP exists; staff need console access to one account without IAM users</td><td>SAML 2.0 federation to an IAM role</td><td>One account does not need more machinery</td></tr>
+        <tr><td>Users of a mobile app sign up and sign in, also with Google or Apple</td><td>Cognito user pool</td><td>A user directory for app customers</td></tr>
+        <tr><td>App users must call S3 or DynamoDB directly from the device</td><td>Cognito identity pool</td><td>It turns a login into temporary AWS credentials</td></tr>
+        <tr><td>On-premises AD; no directory data may be stored in the cloud; staff use existing credentials</td><td>AD Connector</td><td>It proxies and stores nothing</td></tr>
+        <tr><td>Windows workloads in AWS need a real AD, or a trust with the on-premises forest</td><td>AWS Managed Microsoft AD</td><td>The only option that is actual AD and supports trusts</td></tr>
+        <tr><td>A small, cheap, standalone directory with basic AD compatibility</td><td>Simple AD</td><td>Lowest cost, fewest features</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="pairs">
+      <article class="pair" id="pair-ma-identity-center-vs-cognito">
+        <h3>IAM Identity Center <span class="vs">vs</span> Amazon Cognito</h3>
+        <div class="pair-body"><p>Both sign people in and both end in temporary credentials, which is why they get confused. Identity Center is for your workforce and leads to roles in AWS accounts. Cognito is for the customers of your application and leads to tokens for that application.</p><p>Look for who the people are: "employees", "developers", "multiple AWS accounts" means Identity Center. "Customers", "mobile app", "sign in with a social account" means Cognito.</p></div>
+      </article>
+      <article class="pair" id="pair-ma-ad-connector-vs-managed-ad">
+        <h3>AD Connector <span class="vs">vs</span> AWS Managed Microsoft AD</h3>
+        <div class="pair-body"><p>AD Connector is a doorway to a directory that stays where it is: nothing is stored in AWS, and everything depends on the link to your domain controllers. AWS Managed Microsoft AD is a directory that lives in AWS, and it can trust the one on premises.</p><p>"Keep identities on premises" or "do not replicate the directory" means AD Connector. "Needs Active Directory in the cloud", "trust relationship" or "RDS for SQL Server with Windows authentication" means AWS Managed Microsoft AD.</p></div>
+      </article>
+    </div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>What is the difference between a Cognito user pool and an identity pool?</summary>
+        <div class="reveal-body"><p>A user pool is a directory that authenticates the users of your app and issues tokens. An identity pool takes a login and exchanges it for temporary AWS credentials through an IAM role. The first answers "who is this?", the second answers "what may they touch in AWS?".</p></div></details>
+      <details class="reveal"><summary>Policy forbids copying directory data to the cloud, yet staff should sign in to AWS with their AD credentials. Which Directory Service option fits, and what does it depend on?</summary>
+        <div class="reveal-body"><p>AD Connector. It forwards every request to the existing domain controllers and stores nothing, so it depends on a working network path to them.</p></div></details>
+      <details class="reveal"><summary>Which STS call does a SAML-federated sign-in use, and what does the role's trust policy name as the principal?</summary>
+        <div class="reveal-body"><p><code>AssumeRoleWithSAML</code>. The trust policy names the SAML identity provider that was registered in IAM in the same account, as a federated principal, not a user or an account.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="sharing">Sharing across accounts</h2>
+    <p>Separate accounts are walls, and real systems need doors. There are three ways to make a door and one condition key that makes doors easier to write. They are not interchangeable.</p>
+
+    <div class="table-wrap"><table>
+      <thead><tr><th>Tool</th><th>What crosses the wall</th><th>Use it for</th></tr></thead>
+      <tbody>
+        <tr><th>Resource-based policy</th><td>One resource opens itself to named principals or accounts.</td><td>Resource types that have a policy of their own, such as S3 buckets, KMS keys, SQS queues and Lambda functions.</td></tr>
+        <tr><th>Cross-account role</th><td>A principal from account A becomes a role in account B for a while.</td><td>Anything in B, including services whose resources have no policy, and administrative work.</td></tr>
+        <tr><th>AWS Resource Access Manager (RAM)</th><td>A resource owned by A becomes usable in B, while A stays the owner.</td><td>Resource types that are shared this way, such as VPC subnets, Transit Gateways and Route 53 Resolver rules.</td></tr>
+        <tr><th><code>aws:PrincipalOrgID</code></th><td>Nothing by itself. It is a condition you add to the first two.</td><td>Saying "anyone in my organization" without listing account IDs.</td></tr>
+      </tbody>
+    </table></div>
+    <p>The first two were covered on the <a href="concepts.html">previous page</a>. The other two are new.</p>
+
+    <h3>AWS RAM</h3>
+    <p>With RAM you create a <strong>resource share</strong>: which resources, shared with whom, with which permissions. "Whom" can be an account, an OU or the whole organization. The resource is not copied. The owning account keeps owning and paying for it, and the other accounts are allowed to use it in specific ways.</p>
+    <ul>
+      <li><strong>Subnets.</strong> A networking account owns the virtual private cloud (VPC) and shares its subnets. Application accounts launch their own instances and databases into those subnets, but cannot change the network. Subnets can be shared only inside the organization.</li>
+      <li><strong>Transit Gateways.</strong> One central network hub that other accounts attach their VPCs to. Module 2 covers the hub itself.</li>
+      <li><strong>Invitations.</strong> Sharing with an account outside the organization sends an invitation that must be accepted. Inside the organization there are no invitations, once sharing with AWS Organizations has been enabled from the management account.</li>
+    </ul>
+    <p>RAM itself has no charge.</p>
+    <div class="callout why"><span class="label">Why</span><p>A bucket can describe who may use it because it has a policy document. A subnet has no such document, so it needs a separate service to express "account B may launch into this". That is the gap RAM fills, and it is why "share a subnet" and "share a bucket" have different answers.</p></div>
+
+    <h3>Saying "my organization" in a policy</h3>
+    <pre data-lang="json"><code>{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowReadFromMyOrganization",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::courtside-league-stats/*",
+      "Condition": {
+        "StringEquals": { <span class="hl">"aws:PrincipalOrgID"</span>: "o-exampleorgid" }
+      }
+    }
+  ]
+}</code></pre>
+    <p><code>"Principal": "*"</code> looks alarming on its own. The condition narrows it to principals whose account belongs to the named organization, and that includes the management account.</p>
+    <p>The reason to prefer this over a list of account IDs is maintenance. An account that joins the organization is covered at once, and an account that leaves loses access at once, without anyone editing the policy. As with all cross-account access, the caller still needs an identity-based policy in their own account that allows the action.</p>
+    <p>To aim at one OU instead of the whole organization, the sibling key <code>aws:PrincipalOrgPaths</code> matches the caller's position in the tree.</p>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Start from the resource type. If it has a resource-based policy, use the policy, with <code>aws:PrincipalOrgID</code> when the audience is the organization. If it is network or infrastructure plumbing without a policy, use RAM. If the other side needs to act <em>as an identity in your account</em> across many services, give them a role to assume.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Use AWS RAM to share the S3 bucket with the other accounts." S3 buckets are shared with a bucket policy. And the reverse: "attach a resource policy to the subnet" describes something that does not exist.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A networking account owns a VPC. Application teams in other accounts of the same organization must launch instances into its subnets. Which tool, and what makes the sharing work without invitations?</summary>
+        <div class="reveal-body"><p>AWS RAM, sharing the subnets with the organization or an OU. Invitations are skipped once sharing with AWS Organizations has been enabled from the management account.</p></div></details>
+      <details class="reveal"><summary><span>Why is <code>aws:PrincipalOrgID</code> better than listing twelve account IDs in a bucket policy?</span></summary>
+        <div class="reveal-body"><p>The policy stays correct as the organization changes. New accounts are included and departed accounts are excluded automatically, so nobody has to remember to edit every policy.</p></div></details>
+      <details class="reveal"><summary>The league office's analytics account needs to read one bucket in the stats account. Role or bucket policy?</summary>
+        <div class="reveal-body"><p>A bucket policy is the simpler door: one resource, one kind of access, and the analysts keep working as themselves in their own account. A role would fit if they needed to do many things inside the stats account.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="root-and-hygiene">Root user and hygiene</h2>
+    <p>Every account has exactly one root user: the identity made of the email address and password the account was created with. It is not an IAM user, and no IAM policy in the account can limit it. What restricts a root user is an organization policy: an SCP (and, for supported resources, an RCP), and only in a member account.</p>
+
+    <div class="table-wrap"><table>
+      <thead><tr><th>Practice</th><th>Reason</th></tr></thead>
+      <tbody>
+        <tr><th>Protect it with MFA</th><td>Without MFA, one leaked password is the whole account. AWS now requires root users to register MFA.</td></tr>
+        <tr><th>Never create root access keys</th><td>A key is a password that lives in files and scripts. A root key cannot be scoped down, so anything that reads it owns the account.</td></tr>
+        <tr><th>Do not use it for daily work</th><td>Everyday administration works through Identity Center with temporary credentials. Root is for the short list below.</td></tr>
+        <tr><th>Keep its email address and phone number current</th><td>They are the recovery path. If nobody can read that mailbox, nobody can recover the account.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Tasks that need the root user</h3>
+    <p>The list is short on purpose. The ones that appear in questions:</p>
+    <ul>
+      <li>Change the root user's own email address, password or access keys, and close the account, when the account is standalone. For a member account, the management account can change the email address and close the account instead.</li>
+      <li>Restore permissions when the only IAM administrator has locked themselves out.</li>
+      <li>Turn on access to the Billing and Cost Management console for IAM identities.</li>
+      <li>Configure an S3 bucket to require MFA for deletes.</li>
+      <li>Edit or delete an S3 bucket policy or an SQS queue policy that denies all principals, which locks out everyone else.</li>
+      <li>Register as a seller in the Reserved Instance Marketplace.</li>
+    </ul>
+
+    <div class="callout new"><span class="label">Newer feature</span>
+      <p>Centralized root access for member accounts launched on 15 November 2024. It answers an awkward question: if every member account has a root user, who looks after fifty root passwords and fifty MFA devices?</p>
+      <p>It has two parts. <strong>Root credentials management</strong> lets the management account, or a delegated administrator, remove the root password, access keys, signing certificates and MFA from member accounts and block their recovery. New accounts are then created with no root credentials at all. <strong>Root sessions</strong> replace signing in as root: a principal with the <code>sts:AssumeRoot</code> permission gets a session of at most fifteen minutes in a member account, scoped to a single task such as deleting a bucket policy that locks everyone out.</p>
+      <p>SCPs still apply during a root session. The management account's own root user is not covered, so it still needs MFA and care.</p>
+    </div>
+
+    <h3>Finding out what is granted and what is used</h3>
+    <p>Least privilege is a loop, not a setting: grant, observe what is used, remove the rest. IAM gives you tools for the observing part, and exam questions ask you to pick the right one.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Tool</th><th>The question it answers</th><th>Scope and cost</th></tr></thead>
+      <tbody>
+        <tr><th>Credential report</th><td>For every IAM user in this account: is there a password, is MFA on, are there access keys, and how old are they?</td><td>One account, as a downloadable file. A fresh report at most every four hours. Free.</td></tr>
+        <tr><th>Last accessed information</th><td>Which services, and for many services which actions, has this user, role or policy tried to use, and when?</td><td>Per identity or policy, with history going back at least 400 days. From the management account you can also view it per OU and account, to decide what an SCP can safely deny. Free.</td></tr>
+        <tr><th>IAM Access Analyzer, external access</th><td>Which of my resources can be reached from outside my account or my organization?</td><td>It reads resource-based policies. You choose the account or the organization as the zone of trust, and you need one analyzer per Region. Free.</td></tr>
+        <tr><th>IAM Access Analyzer, unused access</th><td>Which roles, access keys, passwords and permissions has nobody used for a number of days?</td><td>An account or the whole organization. Charged per IAM user and role analyzed each month.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Two reading aids. Last accessed information counts attempts, including denied ones, so an entry does not prove that access succeeded. And in the console this view used to be the "Access Advisor" tab, a name that older material still uses.</p>
+    <p>Access Analyzer has grown beyond these two finding types. It can also check a policy for errors before you save it and draft a policy from recorded activity, and a newer, paid finding type reports who inside your organization can reach a critical resource.</p>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Create an access key for the root user so that the nightly script can run." Automation gets a role. A root access key is never the right answer.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Name three tasks that require the root user.</summary>
+        <div class="reveal-body"><p>Any three of: changing the root email, password or keys and closing a standalone account; restoring permissions after the only administrator locked themselves out; activating IAM access to the billing console; enabling MFA delete on an S3 bucket; removing an S3 bucket policy or SQS queue policy that denies everyone; registering as a Reserved Instance Marketplace seller.</p></div></details>
+      <details class="reveal"><summary>A bucket policy in a member account denies all principals. The organization has centralized root access and the account has no root credentials. How is the bucket unlocked?</summary>
+        <div class="reveal-body"><p>From the management account or the delegated administrator, a principal allowed to call <code>sts:AssumeRoot</code> starts a root session in the member account, scoped to deleting the bucket policy. It lasts at most fifteen minutes and can do nothing else.</p></div></details>
+      <details class="reveal"><summary>Match the tool: (a) list IAM users without MFA, (b) find buckets shared outside the organization, (c) find roles nobody has used for 90 days.</summary>
+        <div class="reveal-body"><p>(a) Credential report. (b) IAM Access Analyzer external access findings, with the organization as the zone of trust. (c) IAM Access Analyzer unused access findings; for a single role, its last accessed information shows the same thing by hand.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="shared-responsibility">Shared responsibility and infrastructure</h2>
+    <p>Task 1.1 lists two more knowledge items that frame everything above: who is responsible for what, and what "global" and "Regional" mean.</p>
+
+    <h3>Security of the cloud, security in the cloud</h3>
+    <p>AWS secures the cloud itself: buildings, hardware, the network and the software that runs the services. You secure what you put in the cloud and how you configure it. The line between the two is not fixed. It moves up as you choose more managed services, because AWS takes over more of the stack.</p>
+
+    <figure class="diagram ma-fig">
+      <svg viewBox="0 0 760 254" role="img" aria-labelledby="fig-ma-shared-title">
+        <title id="fig-ma-shared-title">Who is responsible for each layer with EC2, with RDS, and with S3 or Lambda: the more managed the service, the more layers belong to AWS</title>
+        <text class="d-title" x="320" y="24" text-anchor="middle">EC2</text>
+        <text class="d-muted" x="320" y="42" text-anchor="middle">you run the server</text>
+        <text class="d-title" x="500" y="24" text-anchor="middle">RDS</text>
+        <text class="d-muted" x="500" y="42" text-anchor="middle">AWS runs the server</text>
+        <text class="d-title" x="675" y="24" text-anchor="middle">S3, Lambda</text>
+        <text class="d-muted" x="675" y="42" text-anchor="middle">no servers to manage</text>
+
+        <text x="228" y="78" text-anchor="end">Data, IAM, encryption options</text>
+        <rect class="d-box-accent" x="240" y="56" width="160" height="34" rx="6"/>
+        <text class="d-accent" x="320" y="78" text-anchor="middle">You</text>
+        <rect class="d-box-accent" x="420" y="56" width="160" height="34" rx="6"/>
+        <text class="d-accent" x="500" y="78" text-anchor="middle">You</text>
+        <rect class="d-box-accent" x="600" y="56" width="150" height="34" rx="6"/>
+        <text class="d-accent" x="675" y="78" text-anchor="middle">You</text>
+
+        <text x="228" y="120" text-anchor="end">Network placement, firewalls</text>
+        <rect class="d-box-accent" x="240" y="98" width="160" height="34" rx="6"/>
+        <text class="d-accent" x="320" y="120" text-anchor="middle">You</text>
+        <rect class="d-box-accent" x="420" y="98" width="160" height="34" rx="6"/>
+        <text class="d-accent" x="500" y="120" text-anchor="middle">You</text>
+        <rect class="d-box-info" x="600" y="98" width="150" height="34" rx="6"/>
+        <text x="675" y="120" text-anchor="middle">AWS</text>
+
+        <text x="228" y="162" text-anchor="end">OS and engine patching</text>
+        <rect class="d-box-accent" x="240" y="140" width="160" height="34" rx="6"/>
+        <text class="d-accent" x="320" y="162" text-anchor="middle">You</text>
+        <rect class="d-box-info" x="420" y="140" width="160" height="34" rx="6"/>
+        <text x="500" y="162" text-anchor="middle">AWS</text>
+        <rect class="d-box-info" x="600" y="140" width="150" height="34" rx="6"/>
+        <text x="675" y="162" text-anchor="middle">AWS</text>
+
+        <text x="228" y="204" text-anchor="end">Hosts, network, facilities</text>
+        <rect class="d-box-info" x="240" y="182" width="160" height="34" rx="6"/>
+        <text x="320" y="204" text-anchor="middle">AWS</text>
+        <rect class="d-box-info" x="420" y="182" width="160" height="34" rx="6"/>
+        <text x="500" y="204" text-anchor="middle">AWS</text>
+        <rect class="d-box-info" x="600" y="182" width="150" height="34" rx="6"/>
+        <text x="675" y="204" text-anchor="middle">AWS</text>
+
+        <rect class="d-box-accent" x="240" y="230" width="14" height="14" rx="3"/>
+        <text class="d-muted" x="260" y="242">You: security in the cloud</text>
+        <rect class="d-box-info" x="440" y="230" width="14" height="14" rx="3"/>
+        <text class="d-muted" x="460" y="242">AWS: security of the cloud</text>
+      </svg>
+      <figcaption>Read it as a staircase. The top row never changes hands: your data, who may access it, and the protection options you choose are yours with every service.</figcaption>
+    </figure>
+
+    <ul>
+      <li><strong>Amazon EC2.</strong> AWS is responsible up to the virtualization layer. You patch the guest operating system, maintain whatever you install, and configure the security groups.</li>
+      <li><strong>Amazon RDS.</strong> AWS patches the operating system and the database engine, inside the maintenance window you choose. You still decide which subnets and security groups the database sits behind, who has database accounts, and whether encryption and backups are configured as you need.</li>
+      <li><strong>Amazon S3 and DynamoDB.</strong> AWS operates everything below the API. You are left with the top row: your data, its permissions and its encryption options.</li>
+      <li><strong>AWS Lambda.</strong> Like the previous line, plus one thing that returns to your side: the function's code and its dependencies. If you attach the function to a VPC, its network settings are yours as well.</li>
+    </ul>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"AWS is responsible for patching the operating system of the company's EC2 instances." No: on EC2 the guest operating system is yours. The same sentence about RDS would be true. Also yours with every service: a bucket policy that makes data public is a customer misconfiguration, never an AWS failure.</p></div>
+
+    <h3>Global, Regional and zonal</h3>
+    <p><strong>IAM is a global service.</strong> Users, roles and policies exist once per account and work in every Region; the console has no Region selector for them. Its management API has a single endpoint, located in us-east-1, which is the reason the Region SCP earlier had to exempt <code>iam:*</code>. The authorization of requests, in contrast, happens in each Region. A change to IAM can therefore take a few seconds to be effective everywhere.</p>
+    <p>AWS Organizations is global in the same way. IAM Identity Center is not: an instance lives in the Region where you enabled it, us-west-2 for you.</p>
+    <p><strong>Regions and Availability Zones.</strong> A Region is a geographic area that contains at least three Availability Zones (AZs). An AZ is one or more data centres with their own power, cooling and networking. AZs in a Region are far enough apart that one flood or power failure should not hit two of them, and close enough (within about 100 km) for synchronous replication. Hence the design rule you will apply in almost every later module: spread a workload across AZs for high availability, and across Regions when the requirement is disaster recovery, data residency or latency for distant users. Edge locations are a separate, larger set of sites that Amazon CloudFront uses to serve content close to users.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Who patches the operating system under an EC2 instance, an RDS database and a Lambda function?</summary>
+        <div class="reveal-body"><p>You patch the guest operating system on EC2. AWS patches it for RDS, in your maintenance window, and for Lambda. The more managed the service, the higher the line between AWS's part and yours.</p></div></details>
+      <details class="reveal"><summary>What is always the customer's responsibility, whatever the service?</summary>
+        <div class="reveal-body"><p>The data, who is allowed to access it (IAM and resource policies), and the protection options chosen for it, such as encryption and exposure to the network.</p></div></details>
+      <details class="reveal"><summary>What does "IAM is global" mean in practice, and where did it matter on this page?</summary>
+        <div class="reveal-body"><p>Identities and policies are not created per Region, and IAM's management endpoint is in us-east-1. It mattered for the Region-restriction SCP: without an exemption, calls to IAM would count as calls outside the allowed Region and be denied.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <p>Three predictions to take into the lab. An administrator in the sandbox account can undo every IAM control in that account, and cannot touch an SCP. Your own sign-in will produce two different roles with the same name pattern, one per account, and only one of them is subject to SCPs. And every guardrail you attach will leave the management account exactly as free as it was.</p>
+    <p>Next come the <a href="decisions.html">decision guides</a>, which compress these pages into choices, and then the <a href="lab.html">lab</a>.</p>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+/* SCP playground. Plain ES5, no dependencies. */
+(function () {
+  "use strict";
+
+  var box = document.getElementById("ma-play");
+  if (!box) { return; }
+
+  /* ma-logic:start */
+  var POLICIES = {
+    full: {
+      name: "FullAWSAccess",
+      allows: function () { return true; },
+      denies: function () { return false; }
+    },
+    region: {
+      name: "DenyOutsideUsWest2",
+      allows: function () { return false; },
+      denies: function (req) { return !req.global && req.region !== "us-west-2"; }
+    },
+    s3del: {
+      name: "DenyS3Delete",
+      allows: function () { return false; },
+      denies: function (req) { return req.action === "s3:DeleteObject" || req.action === "s3:DeleteBucket"; }
+    },
+    allowlist: {
+      name: "AllowOnlyEc2AndS3",
+      allows: function (req) { return req.service === "ec2" || req.service === "s3"; },
+      denies: function () { return false; }
+    }
+  };
+  var POLICY_ORDER = ["full", "region", "s3del", "allowlist"];
+  var LEVELS = [
+    { id: "root", label: "Root", where: "the root" },
+    { id: "ou", label: "Sandbox OU", where: "the Sandbox OU" },
+    { id: "account", label: "Sandbox account", where: "the sandbox account" }
+  ];
+  var REQUESTS = {
+    "ec2-usw2": { action: "ec2:RunInstances", service: "ec2", region: "us-west-2", global: false },
+    "ec2-euw1": { action: "ec2:RunInstances", service: "ec2", region: "eu-west-1", global: false },
+    "s3-del": { action: "s3:DeleteObject", service: "s3", region: "us-west-2", global: false },
+    "ddb-create": { action: "dynamodb:CreateTable", service: "dynamodb", region: "us-west-2", global: false }
+  };
+  var PRESETS = {
+    "region-ou": { attached: { root: ["full"], ou: ["full", "region"], account: ["full"] }, caller: "sandbox", request: "ec2-euw1" },
+    "no-full-ou": { attached: { root: ["full"], ou: ["region"], account: ["full"] }, caller: "sandbox", request: "ec2-usw2" },
+    "allowlist-account": { attached: { root: ["full"], ou: ["full"], account: ["allowlist"] }, caller: "sandbox", request: "ddb-create" },
+    "mgmt": { attached: { root: ["full", "region"], ou: ["full"], account: ["full"] }, caller: "mgmt", request: "ec2-euw1" },
+    "reset": { attached: { root: ["full"], ou: ["full"], account: ["full"] }, caller: "sandbox", request: "ec2-usw2" }
+  };
+
+  function policyNames(ids) {
+    var out = [];
+    var i;
+    for (i = 0; i < ids.length; i++) { out.push(POLICIES[ids[i]].name); }
+    return out.join(" and ");
+  }
+
+  function requestLabel(requestId) {
+    var req = REQUESTS[requestId];
+    return req.action + " in " + req.region;
+  }
+
+  /* attached: { root: [policy ids], ou: [...], account: [...] }
+     caller: "mgmt" or "sandbox"; requestId: a key of REQUESTS. */
+  function evaluate(attached, caller, requestId) {
+    var req = REQUESTS[requestId];
+    var label = requestLabel(requestId);
+    var levels = [];
+    var denyHits = [];
+    var missing = [];
+    var i, j, ids, policy, allowBy, denyBy, state, text;
+
+    if (caller === "mgmt") {
+      for (i = 0; i < LEVELS.length; i++) {
+        levels.push({ id: LEVELS[i].id, label: LEVELS[i].label, state: "skip",
+          text: "Not evaluated. SCPs do not apply to the management account." });
+      }
+      return { verdict: "ALLOWED", kind: "mgmt", levels: levels,
+        why: "SCPs never restrict principals in the management account, wherever the policies are attached. IAM alone decides, and this caller has AdministratorAccess." };
+    }
+
+    for (i = 0; i < LEVELS.length; i++) {
+      ids = attached[LEVELS[i].id] || [];
+      allowBy = [];
+      denyBy = [];
+      for (j = 0; j < POLICY_ORDER.length; j++) {
+        if (ids.indexOf(POLICY_ORDER[j]) === -1) { continue; }
+        policy = POLICIES[POLICY_ORDER[j]];
+        if (policy.denies(req)) { denyBy.push(POLICY_ORDER[j]); }
+        if (policy.allows(req)) { allowBy.push(POLICY_ORDER[j]); }
+      }
+      if (denyBy.length) {
+        state = "deny";
+        text = "Denied by " + policyNames(denyBy) + " (explicit deny).";
+        denyHits.push(policyNames(denyBy) + " at " + LEVELS[i].where);
+      } else if (allowBy.length) {
+        state = "allow";
+        text = "Allowed by " + policyNames(allowBy) + ".";
+      } else {
+        state = "none";
+        text = "Not allowed. No policy attached here allows " + req.action + ".";
+        missing.push(LEVELS[i].where);
+      }
+      levels.push({ id: LEVELS[i].id, label: LEVELS[i].label, state: state, text: text });
+    }
+
+    if (denyHits.length) {
+      return { verdict: "DENIED", kind: "explicit", levels: levels,
+        why: denyHits.join(" and ") + " explicitly " + (denyHits.length > 1 ? "deny " : "denies ") + label +
+          ". An explicit deny anywhere on the path from the root to the account ends the evaluation. AdministratorAccess in IAM cannot override it." };
+    }
+    if (missing.length) {
+      return { verdict: "DENIED", kind: "implicit", levels: levels,
+        why: "No policy attached at " + missing.join(" or at ") + " allows " + req.action +
+          ". An action has to be allowed at every level, so a missing allow at one level is an implicit deny, whatever the other levels say." };
+    }
+    return { verdict: "ALLOWED", kind: "allowed", levels: levels,
+      why: "Every level allows " + req.action + " and no attached policy denies it. The SCPs only let the request through. The permission itself comes from AdministratorAccess in IAM." };
+  }
+  /* ma-logic:end */
+
+  var note = document.getElementById("ma-note");
+  var resultBox = document.getElementById("ma-result");
+  var verdictEl = document.getElementById("ma-verdict");
+  var reqLabelEl = document.getElementById("ma-reqlabel");
+  var whyEl = document.getElementById("ma-why");
+  var traceEl = document.getElementById("ma-trace");
+  var checkboxes = box.querySelectorAll("input[data-ma-level]");
+  var callerRadios = box.querySelectorAll("input[name='ma-caller']");
+  var requestRadios = box.querySelectorAll("input[name='ma-request']");
+  var presetButtons = box.querySelectorAll("button[data-ma-preset]");
+
+  function checkedAt(levelId) {
+    var out = [];
+    var i, j, input;
+    for (j = 0; j < POLICY_ORDER.length; j++) {
+      for (i = 0; i < checkboxes.length; i++) {
+        input = checkboxes[i];
+        if (input.getAttribute("data-ma-level") === levelId &&
+            input.getAttribute("data-ma-policy") === POLICY_ORDER[j] && input.checked) {
+          out.push(POLICY_ORDER[j]);
+        }
+      }
+    }
+    return out;
+  }
+
+  function radioValue(radios, fallback) {
+    var i;
+    for (i = 0; i < radios.length; i++) { if (radios[i].checked) { return radios[i].value; } }
+    return fallback;
+  }
+
+  function setRadio(radios, value) {
+    var i;
+    for (i = 0; i < radios.length; i++) { radios[i].checked = radios[i].value === value; }
+  }
+
+  function setState(el, state) {
+    el.classList.remove("ma-is-allow");
+    el.classList.remove("ma-is-deny");
+    if (state === "allow") { el.classList.add("ma-is-allow"); }
+    if (state === "deny" || state === "none") { el.classList.add("ma-is-deny"); }
+  }
+
+  var CHIP_TEXT = { allow: "allows it", deny: "denies it", none: "no allow here", skip: "not evaluated" };
+  var CHIP_CLASS = { allow: "chip allow", deny: "chip deny", none: "chip deny", skip: "chip" };
+
+  function render() {
+    var attached = { root: checkedAt("root"), ou: checkedAt("ou"), account: checkedAt("account") };
+    var caller = radioValue(callerRadios, "sandbox");
+    var requestId = radioValue(requestRadios, "ec2-usw2");
+    var result = evaluate(attached, caller, requestId);
+    var allowed = result.verdict === "ALLOWED";
+    var i, level, node, chip, li, a, b, callerChips, mgmtNode;
+
+    verdictEl.textContent = result.verdict;
+    verdictEl.className = "ma-verdict " + (allowed ? "ma-is-allow" : "ma-is-deny");
+    reqLabelEl.textContent = requestLabel(requestId);
+    whyEl.textContent = result.why;
+    resultBox.className = "ma-result " + (allowed ? "ma-is-allow" : "ma-is-deny");
+
+    while (traceEl.firstChild) { traceEl.removeChild(traceEl.firstChild); }
+    for (i = 0; i < result.levels.length; i++) {
+      level = result.levels[i];
+      li = document.createElement("li");
+      a = document.createElement("span");
+      a.className = "ma-lvl";
+      a.textContent = level.label;
+      b = document.createElement("span");
+      b.textContent = level.text;
+      li.appendChild(a);
+      li.appendChild(b);
+      traceEl.appendChild(li);
+
+      node = box.querySelector("[data-ma-node='" + level.id + "']");
+      chip = box.querySelector("[data-ma-chip='" + level.id + "']");
+      if (node) { setState(node, level.state); }
+      if (chip) {
+        chip.textContent = CHIP_TEXT[level.state];
+        chip.className = CHIP_CLASS[level.state];
+      }
+    }
+
+    mgmtNode = box.querySelector("[data-ma-node='mgmt']");
+    if (mgmtNode) { setState(mgmtNode, caller === "mgmt" ? "allow" : "skip"); }
+    callerChips = box.querySelectorAll("[data-ma-callerchip]");
+    for (i = 0; i < callerChips.length; i++) {
+      callerChips[i].hidden = callerChips[i].getAttribute("data-ma-callerchip") !== caller;
+    }
+  }
+
+  function applyPreset(name) {
+    var preset = PRESETS[name];
+    var i, input;
+    if (!preset) { return; }
+    for (i = 0; i < checkboxes.length; i++) {
+      input = checkboxes[i];
+      input.checked = preset.attached[input.getAttribute("data-ma-level")]
+        .indexOf(input.getAttribute("data-ma-policy")) !== -1;
+    }
+    setRadio(callerRadios, preset.caller);
+    setRadio(requestRadios, preset.request);
+    note.textContent = "";
+    render();
+  }
+
+  box.addEventListener("change", function (ev) {
+    var input = ev.target;
+    var levelId = input && input.getAttribute ? input.getAttribute("data-ma-level") : null;
+    if (levelId) {
+      note.textContent = "";
+      if (!input.checked && checkedAt(levelId).length === 0) {
+        input.checked = true;
+        note.textContent = "Organizations keeps at least one SCP attached to every root, OU and account, so the last policy at a level cannot be detached. Attach another policy first, then detach this one.";
+      }
+    }
+    render();
+  });
+
+  (function () {
+    var i;
+    for (i = 0; i < presetButtons.length; i++) {
+      presetButtons[i].addEventListener("click", function (ev) {
+        applyPreset(ev.currentTarget.getAttribute("data-ma-preset"));
+      });
+    }
+  })();
+
+  render();
+})();
+</script>
+</body>
+</html>

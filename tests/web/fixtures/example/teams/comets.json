@@ -1,0 +1,47 @@
+{
+  "id": "comets",
+  "name": "Comets",
+  "arena": "Starfield Pavilion",
+  "roster": [
+    {
+      "number": 1,
+      "name": "Rafferty Nkemelu",
+      "position": "G"
+    },
+    {
+      "number": 7,
+      "name": "Bastian Quarles",
+      "position": "G"
+    },
+    {
+      "number": 13,
+      "name": "Odell Fenwright",
+      "position": "F"
+    },
+    {
+      "number": 22,
+      "name": "Leopold Sarkisian-Park",
+      "position": "F"
+    },
+    {
+      "number": 40,
+      "name": "Casimir Ndiaye-Holm",
+      "position": "C"
+    },
+    {
+      "number": 9,
+      "name": "Ezra Valcourt",
+      "position": "G"
+    },
+    {
+      "number": 24,
+      "name": "Niko Halvorsen-Ruiz",
+      "position": "F"
+    },
+    {
+      "number": 52,
+      "name": "Thaddeus Okafor-Lane",
+      "position": "C"
+    }
+  ]
+}

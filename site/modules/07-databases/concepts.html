@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mental model: databases · Module 7 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+/* Page-local styles. Everything is prefixed db- (databases). */
+figure.diagram.db-fig { overflow-x: auto; }
+figure.diagram.db-fig svg { min-width: 600px; }
+
+.db-play { margin: 24px 0; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.db-hint { margin: 0 0 12px; font-size: 14.5px; color: var(--muted); }
+.db-step { margin: 16px 0 8px; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.db-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.db-btns .btn[aria-pressed="true"] { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.db-out { margin-top: 16px; }
+.db-out[hidden] { display: none; }
+.db-scene { margin: 0 0 12px; font-size: 15px; }
+.db-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.db-card { padding: 12px 14px; border: 1.5px solid var(--border-strong); border-radius: 8px; background: var(--surface-2); }
+.db-card.db-yes { border-color: var(--allow); background: var(--allow-soft); }
+.db-card.db-no { border-color: var(--deny); background: var(--deny-soft); }
+.db-card.db-part { border-color: var(--warn); background: var(--warn-soft); }
+.db-card h4 { margin: 0 0 4px; font-size: 14.5px; }
+.db-verdict { display: inline-block; margin: 0 0 6px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.db-card p { margin: 0; font-size: 14px; }
+.db-endpoint { margin: 12px 0 0; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); font-size: 14px; }
+.db-terms dt { font-weight: 650; margin-top: 10px; }
+.db-terms dd { margin: 2px 0 0; }
+@media (max-width: 480px) { .db-play { padding: 14px; } }
+</style>
+</head>
+<body data-root="../../" data-module="m07" data-page="concepts">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 7 · Mental model</p>
+    <h1>Databases: choosing by access pattern, then making it survive</h1>
+    <p class="lede">After this page you can pick a database from the shape of the data and the way it is read, and then predict what each availability, scaling and recovery feature does when something breaks: which endpoint moves, what data you can lose, and what it costs.</p>
+    <ul class="chips"><li class="chip">About 50 min</li><li class="chip accent">Exam task 2.2</li><li class="chip accent">Exam task 3.3</li><li class="chip accent">Exam task 4.3</li><li class="chip">Feeds the lab</li></ul>
+  </div>
+
+  <section>
+    <p>The exam treats databases as two separate decisions, and most wrong answers come from mixing them up. First: <strong>which engine</strong>, decided by the data model and the access pattern. Second: <strong>which feature</strong> of that engine solves the stated problem, decided by whether the problem is a failure, a read load, a connection storm, a mistake, or a distance.</p>
+    <p>Keep one question in your head for every feature on this page: <em>does this protect me from losing the database, or does it help me serve more traffic?</em> Almost every confusable pair splits along that line.</p>
+  </section>
+
+  <section>
+    <h2 id="choosing">Choosing by data model and access pattern</h2>
+    <p>A relational database lets you ask questions you did not plan for: joins, ad-hoc filters, aggregates. It pays for that flexibility with a single writer that scales mostly up, not out. A key-value store makes you plan your questions in advance, and in return scales out almost without limit at a steady latency. Every purpose-built engine is a variation on that trade: give up generality, gain speed or scale for one shape of question.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>The question says</th><th>Points to</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><th>Joins, transactions across tables, existing SQL application, "lift and shift" of MySQL or Oracle</th><td>Amazon RDS (Relational Database Service) or Aurora</td><td>Relational model and ACID (atomic, consistent, isolated, durable) transactions; the application keeps its SQL.</td></tr>
+        <tr><th>Single-digit millisecond at any scale, known access patterns, serverless, spiky traffic</th><td>Amazon DynamoDB</td><td>Data is spread by key across many partitions, so throughput grows by adding partitions, not a bigger server.</td></tr>
+        <tr><th>Microseconds, cache in front of a database, session store, leaderboard</th><td>ElastiCache (or DAX for DynamoDB)</td><td>Memory is faster than disk, and a cache absorbs repeated reads.</td></tr>
+        <tr><th>Analytics over large history, columnar, business intelligence dashboards</th><td>Amazon Redshift</td><td>A warehouse stores columns together, so a query that reads three columns of a billion rows reads only those three.</td></tr>
+        <tr><th>Relationships are the data: friends of friends, fraud rings, recommendations</th><td>Amazon Neptune</td><td>A graph engine follows edges directly instead of joining tables repeatedly.</td></tr>
+        <tr><th>JSON documents, MongoDB compatibility</th><td>Amazon DocumentDB</td><td>Document model with a MongoDB-compatible API.</td></tr>
+        <tr><th>Apache Cassandra workloads</th><td>Amazon Keyspaces</td><td>Serverless, Cassandra Query Language (CQL) compatible.</td></tr>
+        <tr><th>Full-text search, log analytics</th><td>Amazon OpenSearch Service</td><td>Inverted indexes answer "which documents contain this word" quickly.</td></tr>
+        <tr><th>Metrics and sensor readings over time</th><td>Amazon Timestream</td><td>Time-series storage with time-based tiering and functions.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Read the access pattern before the data. "Look up a game by id, at huge scale" is DynamoDB even though games are tabular; "ad-hoc reports joining teams, players and games" is relational even though it is small.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Why does a relational database usually scale reads more easily than writes?</summary>
+        <div class="reveal-body"><p>Reads can be served by copies (replicas), but all writes must go through one primary that owns the authoritative data. Scaling writes means a bigger instance, or sharding, which the engine does not do for you.</p></div></details>
+      <details class="reveal"><summary>A scenario asks for "flexible ad-hoc queries" and "millions of requests per second". What should make you suspicious?</summary>
+        <div class="reveal-body"><p>Those two pull in opposite directions. Look for the constraint the question actually weights (often the scale or the latency), and expect the answer to use two stores: for example DynamoDB for the hot path and an export or warehouse for ad-hoc analysis.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="rds">RDS: availability, read scaling and recovery</h2>
+    <p>RDS runs a database engine you already know (MySQL, PostgreSQL, MariaDB, Oracle, SQL Server, and more recently Db2) on an instance AWS patches, backs up and fails over. You still pick the instance size and the engine version; you do not get operating-system access. Three features are the core of most RDS questions, and they solve three different problems.</p>
+
+    <figure class="diagram db-fig">
+      <svg viewBox="0 0 760 330" role="img" aria-labelledby="fig-db-rds-title">
+        <title id="fig-db-rds-title">Three RDS layouts: a Multi-AZ instance with a hidden synchronous standby, a Multi-AZ cluster with two readable standbys, and a primary with asynchronous read replicas</title>
+        <defs>
+          <marker id="db-ar1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="db-ar1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <text class="d-title" x="125" y="24" text-anchor="middle">Multi-AZ instance</text>
+        <text class="d-title" x="380" y="24" text-anchor="middle">Multi-AZ DB cluster</text>
+        <text class="d-title" x="635" y="24" text-anchor="middle">Read replicas</text>
+
+        <rect class="d-zone" x="20" y="40" width="210" height="270" rx="10"/>
+        <rect class="d-box-accent" x="55" y="70" width="140" height="50" rx="8"/>
+        <text x="125" y="100" text-anchor="middle">Primary (AZ a)</text>
+        <rect class="d-box" x="55" y="190" width="140" height="50" rx="8"/>
+        <text x="125" y="214" text-anchor="middle">Standby (AZ b)</text>
+        <text class="d-muted" x="125" y="231" text-anchor="middle">not readable</text>
+        <path class="d-line-accent" d="M125 120V186" marker-end="url(#db-ar1a)"/>
+        <text class="d-accent" x="134" y="158">synchronous</text>
+        <text class="d-muted" x="125" y="270" text-anchor="middle">One endpoint; DNS moves</text>
+        <text class="d-muted" x="125" y="288" text-anchor="middle">to the standby on failover</text>
+
+        <rect class="d-zone" x="275" y="40" width="210" height="270" rx="10"/>
+        <rect class="d-box-accent" x="310" y="70" width="140" height="50" rx="8"/>
+        <text x="380" y="100" text-anchor="middle">Writer (AZ a)</text>
+        <rect class="d-box-info" x="290" y="190" width="85" height="50" rx="8"/>
+        <text x="332" y="214" text-anchor="middle">Reader</text>
+        <text class="d-muted" x="332" y="231" text-anchor="middle">AZ b</text>
+        <rect class="d-box-info" x="385" y="190" width="85" height="50" rx="8"/>
+        <text x="427" y="214" text-anchor="middle">Reader</text>
+        <text class="d-muted" x="427" y="231" text-anchor="middle">AZ c</text>
+        <path class="d-line-accent" d="M345 120L334 186" marker-end="url(#db-ar1a)"/>
+        <path class="d-line-accent" d="M415 120L426 186" marker-end="url(#db-ar1a)"/>
+        <text class="d-accent" x="380" y="158" text-anchor="middle">semi-sync</text>
+        <text class="d-muted" x="380" y="270" text-anchor="middle">Writer and reader endpoints;</text>
+        <text class="d-muted" x="380" y="288" text-anchor="middle">standbys serve reads</text>
+
+        <rect class="d-zone" x="530" y="40" width="210" height="270" rx="10"/>
+        <rect class="d-box-accent" x="565" y="70" width="140" height="50" rx="8"/>
+        <text x="635" y="100" text-anchor="middle">Primary</text>
+        <rect class="d-box-info" x="545" y="190" width="85" height="50" rx="8"/>
+        <text x="587" y="214" text-anchor="middle">Replica</text>
+        <text class="d-muted" x="587" y="231" text-anchor="middle">same Region</text>
+        <rect class="d-box-info" x="640" y="190" width="85" height="50" rx="8"/>
+        <text x="682" y="214" text-anchor="middle">Replica</text>
+        <text class="d-muted" x="682" y="231" text-anchor="middle">other Region</text>
+        <path class="d-line" d="M615 120L591 186" marker-end="url(#db-ar1)"/>
+        <path class="d-line" d="M655 120L679 186" marker-end="url(#db-ar1)"/>
+        <text class="d-muted" x="635" y="158" text-anchor="middle">async</text>
+        <text class="d-muted" x="635" y="270" text-anchor="middle">Each replica has its own</text>
+        <text class="d-muted" x="635" y="288" text-anchor="middle">endpoint; promotion is manual</text>
+      </svg>
+      <figcaption>The arrow style is the whole story: synchronous copies exist to survive a failure, asynchronous copies exist to serve reads.</figcaption>
+    </figure>
+
+    <h3>Multi-AZ instance: a spare you cannot touch</h3>
+    <p>RDS keeps a standby in a second Availability Zone (AZ) and writes every change to it synchronously: a commit returns only after both copies have it. That is why a failover loses no committed data. The standby serves no traffic, because its only job is to be ready. When the primary, its AZ or its storage fails (or you reboot with failover, or patch), RDS points the instance's DNS name at the standby. Your application keeps the same endpoint and reconnects, typically after a minute or two.</p>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Add Multi-AZ to improve read performance" is wrong for a classic Multi-AZ instance. The standby is not readable, so it adds no read capacity. It also does not protect you from a bad <code>DELETE</code>: the standby faithfully deletes the same rows.</p></div>
+
+    <h3>Multi-AZ DB cluster: two standbys that also read</h3>
+    <p>For MySQL and PostgreSQL, a Multi-AZ DB cluster runs one writer and two reader instances in three AZs. A write commits once at least one reader acknowledges it (semi-synchronous), so failover is faster than the instance form, and the readers serve read traffic through a reader endpoint. Do not confuse it with Aurora: it uses ordinary RDS storage per instance, not Aurora's shared volume.</p>
+
+    <h3>Read replicas: copies for reading</h3>
+    <p>A read replica receives changes asynchronously from the engine's own replication. Asynchronous means the primary does not wait, so replicas add no write latency, but they can lag: a read from a replica may miss a write made a second ago. Each replica has its own endpoint, so the application (or a proxy) must send reads there; nothing redirects queries automatically.</p>
+    <ul>
+      <li><strong>Cross-Region:</strong> a replica can live in another Region, which gives local reads for distant users and a warm copy for disaster recovery.</li>
+      <li><strong>Promotion:</strong> you can promote a replica to a standalone, writable instance. It breaks replication for good, and it is a manual action (or your automation's), not an automatic failover. Anything not yet replicated is lost.</li>
+      <li><strong>Combination:</strong> a replica can itself be Multi-AZ, and a Multi-AZ primary can have replicas. They are independent features.</li>
+    </ul>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Multi-AZ is for availability (synchronous, automatic failover, same endpoint). Read replicas are for read scaling and cross-Region copies (asynchronous, own endpoints, manual promotion).</p></div>
+
+    <h3>Try it: which feature helps?</h3>
+    <div class="db-play" id="db-explorer">
+      <p class="db-hint">Pick a problem at the Courtside league database. The cards show which feature helps, which does not, and what happens to the endpoint your application uses.</p>
+      <p class="db-step">Failures</p>
+      <div class="db-btns" role="group" aria-label="Failure scenarios">
+        <button type="button" class="btn small" data-db-scene="crash" aria-pressed="false">Primary instance fails</button>
+        <button type="button" class="btn small" data-db-scene="az" aria-pressed="false">Whole AZ goes down</button>
+        <button type="button" class="btn small" data-db-scene="region" aria-pressed="false">Whole Region goes down</button>
+        <button type="button" class="btn small" data-db-scene="drop" aria-pressed="false">Someone drops a table</button>
+      </div>
+      <p class="db-step">Load problems</p>
+      <div class="db-btns" role="group" aria-label="Load scenarios">
+        <button type="button" class="btn small" data-db-scene="reports" aria-pressed="false">Reports slow the app</button>
+        <button type="button" class="btn small" data-db-scene="far" aria-pressed="false">Readers in another continent</button>
+        <button type="button" class="btn small" data-db-scene="conns" aria-pressed="false">Lambda exhausts connections</button>
+        <button type="button" class="btn small" data-db-scene="writes" aria-pressed="false">Writes max out the CPU</button>
+      </div>
+      <div class="db-out" id="db-explorer-out" hidden aria-live="polite">
+        <p class="db-scene" id="db-explorer-scene"></p>
+        <div class="db-cards" id="db-explorer-cards"></div>
+        <p class="db-endpoint" id="db-explorer-endpoint"></p>
+      </div>
+    </div>
+
+    <h3>Backups and point-in-time recovery</h3>
+    <p>Automated backups take a daily snapshot and keep transaction logs, so RDS can restore to any second inside the retention window (up to 35 days), usually up to about five minutes before now. Restoring always creates a <strong>new</strong> instance with a new endpoint; it never rewinds the existing one, because RDS cannot know what you want to keep from the current state. Manual snapshots are kept until you delete them, even after the instance is gone, which is why they are the tool for long-term retention.</p>
+    <p>This is the feature that answers "someone dropped a table": Multi-AZ and replicas copy the mistake, while point-in-time recovery goes back to before it.</p>
+
+    <h3>Storage auto scaling</h3>
+    <p>You set a maximum storage size, and RDS grows the volume when free space runs low. It only grows, never shrinks, because shrinking a live volume would mean moving data. Choose it when the question says "unpredictable storage growth" and "avoid running out of space".</p>
+
+    <h3>RDS Proxy</h3>
+    <p>Every database connection costs memory on the server, and a relational engine has a connection limit. Lambda breaks that model: a burst of a thousand concurrent functions opens a thousand connections. RDS Proxy keeps a pool of connections to the database and lends them to clients, so many short-lived clients share few long-lived connections. It also holds client connections open during a failover and reconnects to the new primary itself, which shortens the outage the application sees. It reads database credentials from AWS Secrets Manager and can require IAM authentication from clients. That pairing is what the exam expects; newer proxies can also use IAM end to end, all the way to the database, with no stored secret.</p>
+    <div class="callout trap"><span class="label">Exam trap</span><p>RDS Proxy does not add read capacity and is not a cache. If the database is CPU-bound on queries, a proxy does nothing; if it is out of connections, a read replica does nothing.</p></div>
+
+    <h3>IAM database authentication</h3>
+    <p>For MySQL, MariaDB and PostgreSQL, a client can connect with a short-lived token generated from its IAM credentials instead of a stored password. The token lasts 15 minutes and is only used to open the connection. The reason to choose it: no database password to rotate or leak, and access is granted by IAM policy, so a Lambda function's role decides whether it can connect.</p>
+
+    <h3>Encryption at rest</h3>
+    <p>RDS encrypts the volume, automated backups, snapshots, logs and replicas with an AWS KMS (Key Management Service) key. The choice is made when you create the instance, because encryption is a property of the storage layout. The consequences follow from that:</p>
+    <ul>
+      <li>You cannot switch encryption on for a running unencrypted instance. The path is: snapshot, copy the snapshot with encryption enabled, restore a new instance from the encrypted copy, cut over.</li>
+      <li>Snapshots of an encrypted instance are encrypted. Read replicas match the source: an encrypted primary cannot have an unencrypted replica. A cross-Region replica or snapshot copy uses a KMS key in the destination Region, because KMS keys are Regional.</li>
+      <li>Sharing an encrypted snapshot with another account requires a customer managed key that the other account is allowed to use; the AWS managed key cannot be shared.</li>
+    </ul>
+    <div class="callout new"><span class="label">Newer feature</span><p>RDS Blue/Green Deployments create a synchronised copy (green) of a production database (blue), let you upgrade or change the green side, then switch over in about a minute with the same endpoints. Recognise it as the answer to "upgrade the engine version with minimal downtime".</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Why can a Multi-AZ failover promise no data loss while promoting a read replica cannot?</summary>
+        <div class="reveal-body"><p>The Multi-AZ standby is written synchronously, so every committed transaction is already there. A replica is asynchronous, so whatever was in flight when the primary died may never arrive.</p></div></details>
+      <details class="reveal"><summary>An auditor needs an encrypted copy of an unencrypted production database. What are the steps, and why can you not just tick a box?</summary>
+        <div class="reveal-body"><p>Take a snapshot, copy it with encryption on, restore from the encrypted copy. Encryption is fixed at storage creation, so the only way to get encrypted storage is to write the data into new storage.</p></div></details>
+      <details class="reveal"><summary>A Lambda API gets "too many connections" errors at peak. Which feature, and why not a bigger instance?</summary>
+        <div class="reveal-body"><p>RDS Proxy, because it pools and reuses connections. A bigger instance raises the limit a little, but every new burst of functions would hit it again.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="aurora">Aurora: the storage is the cluster</h2>
+    <p>Aurora is AWS's own MySQL- and PostgreSQL-compatible engine. The difference from RDS is architectural: instances do not own storage. All instances in a cluster read and write one shared, distributed volume that keeps six copies of your data across three AZs. A write succeeds when four of the six copies acknowledge it, and a read needs three. That quorum is why Aurora tolerates losing an entire AZ (two copies) without stopping writes, and losing an AZ plus one more copy without losing data.</p>
+
+    <figure class="diagram db-fig">
+      <svg viewBox="0 0 760 340" role="img" aria-labelledby="fig-db-aurora-title">
+        <title id="fig-db-aurora-title">An Aurora cluster: a writer and two replicas in three AZs share one storage volume with six copies; the cluster endpoint points to the writer and the reader endpoint spreads across replicas</title>
+        <defs>
+          <marker id="db-ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="db-ar2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-box-accent" x="90" y="16" width="200" height="40" rx="8"/>
+        <text x="190" y="41" text-anchor="middle">Cluster endpoint (writes)</text>
+        <rect class="d-box-info" x="440" y="16" width="230" height="40" rx="8"/>
+        <text x="555" y="41" text-anchor="middle">Reader endpoint (reads)</text>
+
+        <rect class="d-zone" x="30" y="80" width="220" height="240" rx="10"/>
+        <text class="d-muted" x="44" y="100">AZ a</text>
+        <rect class="d-zone" x="270" y="80" width="220" height="240" rx="10"/>
+        <text class="d-muted" x="284" y="100">AZ b</text>
+        <rect class="d-zone" x="510" y="80" width="220" height="240" rx="10"/>
+        <text class="d-muted" x="524" y="100">AZ c</text>
+
+        <rect class="d-box-accent" x="80" y="112" width="120" height="44" rx="8"/>
+        <text x="140" y="139" text-anchor="middle">Writer</text>
+        <rect class="d-box-info" x="320" y="112" width="120" height="44" rx="8"/>
+        <text x="380" y="139" text-anchor="middle">Replica</text>
+        <rect class="d-box-info" x="560" y="112" width="120" height="44" rx="8"/>
+        <text x="620" y="139" text-anchor="middle">Replica</text>
+
+        <path class="d-line-accent" d="M150 56L142 108" marker-end="url(#db-ar2a)"/>
+        <path class="d-line" d="M520 56L404 108" marker-end="url(#db-ar2)"/>
+        <path class="d-line" d="M590 56L612 108" marker-end="url(#db-ar2)"/>
+
+        <rect class="d-box" x="40" y="196" width="680" height="110" rx="10"/>
+        <text class="d-title" x="380" y="218" text-anchor="middle">One shared cluster volume</text>
+        <rect class="d-box-allow" x="60" y="240" width="80" height="40" rx="6"/>
+        <text x="100" y="265" text-anchor="middle">copy 1</text>
+        <rect class="d-box-allow" x="150" y="240" width="80" height="40" rx="6"/>
+        <text x="190" y="265" text-anchor="middle">copy 2</text>
+        <rect class="d-box-allow" x="300" y="240" width="80" height="40" rx="6"/>
+        <text x="340" y="265" text-anchor="middle">copy 3</text>
+        <rect class="d-box-allow" x="390" y="240" width="80" height="40" rx="6"/>
+        <text x="430" y="265" text-anchor="middle">copy 4</text>
+        <rect class="d-box-allow" x="540" y="240" width="80" height="40" rx="6"/>
+        <text x="580" y="265" text-anchor="middle">copy 5</text>
+        <rect class="d-box-allow" x="630" y="240" width="80" height="40" rx="6"/>
+        <text x="670" y="265" text-anchor="middle">copy 6</text>
+        <path class="d-line" d="M140 156V196M380 156V196M620 156V196"/>
+        <text class="d-muted" x="380" y="298" text-anchor="middle">Write needs 4 of 6, read needs 3 of 6</text>
+      </svg>
+      <figcaption>Replicas read the same volume the writer writes, so there is no copy to ship and replica lag is usually tens of milliseconds.</figcaption>
+    </figure>
+
+    <h3>Replicas, failover and endpoints</h3>
+    <p>An Aurora cluster has one writer and up to 15 Aurora Replicas. Because replicas share the volume, each replica is both a read scaler and a failover target: when the writer fails, Aurora promotes a replica (you set priority tiers to choose which), which usually completes in well under a minute because no data has to catch up. With no replicas, Aurora must create a new writer instance, which takes longer.</p>
+    <dl class="db-terms">
+      <dt>Cluster (writer) endpoint</dt><dd>Always points to the current writer. After failover it moves to the promoted replica, so writers never change configuration.</dd>
+      <dt>Reader endpoint</dt><dd>Spreads connections across the replicas. It balances connections, not individual queries.</dd>
+      <dt>Custom endpoint</dt><dd>A group of instances you choose, for example the two large replicas for the analytics team so their reports do not touch the replicas serving the app.</dd>
+      <dt>Instance endpoint</dt><dd>One specific instance. Useful for diagnosis; fragile for applications, because it does not follow failover.</dd>
+    </dl>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>In Aurora, a replica is both the read scaler and the standby. In RDS, those are two different features (read replica and Multi-AZ standby).</p></div>
+
+    <h3>Aurora Serverless v2</h3>
+    <p>Instead of a fixed instance size, a Serverless v2 instance has a capacity range measured in Aurora Capacity Units (ACUs) and scales within it in small steps as load changes. You pay for the capacity used per second. It fits spiky or unpredictable load, development databases, and many small tenant databases. It is still Aurora: same storage, same endpoints, and you can mix Serverless v2 and provisioned instances in one cluster.</p>
+
+    <h3>Global Database</h3>
+    <p>Aurora Global Database replicates at the storage layer from one primary Region to secondary Regions, typically with under a second of lag, without using the database engine's replication. Secondary Regions serve local reads. In a Regional disaster you fail over to a secondary, which becomes the new primary: the recovery point objective (RPO, how much data you can lose) is about a second and the recovery time objective (RTO, how long you are down) is about a minute. Choose it for "cross-Region disaster recovery with RPO in seconds" for a relational workload.</p>
+
+    <h3>Cloning and Backtrack</h3>
+    <p><strong>Cloning</strong> creates a new cluster that points at the same storage pages and copies a page only when one side changes it (copy-on-write). A clone of a large production database appears in minutes and costs almost nothing until it diverges, which makes it the answer for "test against production data quickly". <strong>Backtrack</strong> (Aurora MySQL only) rewinds the existing cluster in place to an earlier time within a window you configure, without a restore. It is faster than point-in-time recovery for "undo the bad deploy from ten minutes ago", but it rewinds the whole cluster, and point-in-time recovery still exists for anything else.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>RDS (MySQL or PostgreSQL)</th><th>Aurora</th></tr></thead>
+      <tbody>
+        <tr><th>Storage</th><td>A volume per instance; replicas hold their own copy</td><td>One shared volume, six copies over three AZs, grows automatically</td></tr>
+        <tr><th>Read replicas</th><td>Asynchronous engine replication; seconds of lag possible</td><td>Share storage; lag usually milliseconds; up to 15</td></tr>
+        <tr><th>Failover</th><td>To the Multi-AZ standby</td><td>To a replica (any of them, by priority tier)</td></tr>
+        <tr><th>Cross-Region</th><td>Cross-Region read replica</td><td>Global Database (storage-level, faster)</td></tr>
+        <tr><th>Undo a mistake</th><td>Point-in-time restore to a new instance</td><td>Same, plus Backtrack in place (MySQL) and fast clones</td></tr>
+        <tr><th>Cost</th><td>Lower entry price</td><td>Higher per instance, but replicas need no extra storage copy</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout new"><span class="label">Newer feature</span><p>Aurora DSQL is a serverless, distributed SQL database with active-active writes across Regions. Aurora PostgreSQL Limitless Database shards writes across many instances behind one endpoint. Both postdate the exam; recognise the names and the problem they solve (scaling or distributing relational writes).</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Why does an Aurora replica make failover faster than a classic RDS read replica would?</summary>
+        <div class="reveal-body"><p>The Aurora replica already reads the same storage the writer wrote, so promotion is a role change, not a data catch-up. An RDS read replica holds its own asynchronous copy, may be behind, and becomes a separate standalone database when promoted.</p></div></details>
+      <details class="reveal"><summary>The scout team's heavy reports slow down the replicas the app uses. Which endpoint feature fixes it?</summary>
+        <div class="reveal-body"><p>A custom endpoint over dedicated replicas for the scouts, so their connections never land on the app's replicas.</p></div></details>
+      <details class="reveal"><summary>Backtrack or point-in-time restore: which keeps the same endpoint, and why?</summary>
+        <div class="reveal-body"><p>Backtrack, because it rewinds the existing cluster in place. A point-in-time restore always builds a new cluster, so you get a new endpoint and must repoint the application.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="dynamodb">DynamoDB: design for the question you will ask</h2>
+    <p>You have used DynamoDB, so focus on why it behaves the way it does. A table is split into partitions. DynamoDB hashes each item's <strong>partition key</strong> to pick its partition, and within a partition, items with the same partition key are stored sorted by the <strong>sort key</strong>. That gives you two cheap operations: get an item by its full key, and query a range of sort keys under one partition key. Everything else (filtering on other attributes, scanning) reads more data than it returns and costs accordingly. An item is at most 400 KB.</p>
+
+    <figure class="diagram db-fig">
+      <svg viewBox="0 0 760 300" role="img" aria-labelledby="fig-db-ddb-title">
+        <title id="fig-db-ddb-title">The Games table keyed by team and game date, with a global secondary index keyed by date that re-sorts the same items</title>
+        <defs>
+          <marker id="db-ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <text class="d-title" x="180" y="24" text-anchor="middle">Base table: Games</text>
+        <text class="d-muted" x="180" y="42" text-anchor="middle">PK teamId, SK gameDate</text>
+        <rect class="d-zone" x="20" y="56" width="320" height="100" rx="10"/>
+        <text class="d-muted" x="34" y="76">Partition: falcons</text>
+        <rect class="d-box" x="34" y="86" width="140" height="28" rx="6"/>
+        <text class="d-mono" x="104" y="105" text-anchor="middle">2026-03-02</text>
+        <rect class="d-box" x="186" y="86" width="140" height="28" rx="6"/>
+        <text class="d-mono" x="256" y="105" text-anchor="middle">2026-03-09</text>
+        <text class="d-muted" x="180" y="144" text-anchor="middle">sorted by gameDate</text>
+        <rect class="d-zone" x="20" y="170" width="320" height="100" rx="10"/>
+        <text class="d-muted" x="34" y="190">Partition: comets</text>
+        <rect class="d-box" x="34" y="200" width="140" height="28" rx="6"/>
+        <text class="d-mono" x="104" y="219" text-anchor="middle">2026-03-02</text>
+        <rect class="d-box" x="186" y="200" width="140" height="28" rx="6"/>
+        <text class="d-mono" x="256" y="219" text-anchor="middle">2026-03-05</text>
+        <text class="d-muted" x="180" y="258" text-anchor="middle">sorted by gameDate</text>
+
+        <path class="d-line-accent" d="M350 160H418" marker-end="url(#db-ar3)"/>
+        <text class="d-accent" x="384" y="150" text-anchor="middle">async</text>
+
+        <text class="d-title" x="580" y="24" text-anchor="middle">GSI: GamesByDate</text>
+        <text class="d-muted" x="580" y="42" text-anchor="middle">PK gameDate, SK teamId</text>
+        <rect class="d-zone" x="420" y="56" width="320" height="100" rx="10"/>
+        <text class="d-muted" x="434" y="76">Partition: 2026-03-02</text>
+        <rect class="d-box-info" x="434" y="86" width="140" height="28" rx="6"/>
+        <text class="d-mono" x="504" y="105" text-anchor="middle">comets</text>
+        <rect class="d-box-info" x="586" y="86" width="140" height="28" rx="6"/>
+        <text class="d-mono" x="656" y="105" text-anchor="middle">falcons</text>
+        <text class="d-muted" x="580" y="144" text-anchor="middle">"all games on a date": one query</text>
+        <rect class="d-zone" x="420" y="170" width="320" height="100" rx="10"/>
+        <text class="d-muted" x="434" y="190">Partition: 2026-03-05</text>
+        <rect class="d-box-info" x="434" y="200" width="140" height="28" rx="6"/>
+        <text class="d-mono" x="504" y="219" text-anchor="middle">comets</text>
+        <text class="d-muted" x="580" y="258" text-anchor="middle">own capacity, eventually consistent</text>
+      </svg>
+      <figcaption>A secondary index is the same items stored again under different keys, so a new question gets its own cheap query.</figcaption>
+    </figure>
+
+    <h3>Partition keys and hot partitions</h3>
+    <p>Each partition has a throughput ceiling. If most traffic hits one key (every client reading the championship game), that one partition limits you no matter how much table capacity you bought. Choose a partition key with many distinct values that are accessed evenly, and add a suffix to spread a hot key when you must. Adaptive capacity softens this, but does not remove it.</p>
+
+    <h3>Capacity modes</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>On-demand</th><th>Provisioned (with auto scaling)</th></tr></thead>
+      <tbody>
+        <tr><th>You decide</th><td>Nothing; pay per request</td><td>Read and write capacity units, with a target utilisation for auto scaling</td></tr>
+        <tr><th>Best for</th><td>Unknown, spiky or new workloads; tables idle most of the time</td><td>Steady, predictable traffic, where it is cheaper per request</td></tr>
+        <tr><th>Weak spot</th><td>Higher price per request at sustained high load</td><td>Auto scaling reacts in minutes, so a sudden spike can throttle</td></tr>
+      </tbody>
+    </table></div>
+    <p>Reserved capacity discounts apply only to provisioned mode, which is another reason "steady and cost-sensitive" points there.</p>
+
+    <h3>Secondary indexes</h3>
+    <p>In any database, an index is a second copy of some of the data, sorted by a different key, so that a question about that key goes straight to the answer instead of reading everything. The price is paid on writes: every write to the data also updates every index that covers it.</p>
+    <p>DynamoDB has two kinds, and almost every difference between them follows from one fact: <strong>where the copy is stored</strong>. A local secondary index (LSI) keeps the table's partition key, so its entries live in the same partition as the items they point to. A global secondary index (GSI) has its own partition key, so its entries land on different partitions: in effect it is a second table that DynamoDB keeps in sync for you.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Global secondary index (GSI)</th><th>Local secondary index (LSI)</th></tr></thead>
+      <tbody>
+        <tr><th>Where it lives</th><td>Its own partitions, like a separate table</td><td>Inside the table's partitions, next to the items</td></tr>
+        <tr><th>Keys</th><td>Any partition key and sort key</td><td>Same partition key as the table, different sort key</td></tr>
+        <tr><th>When</th><td>Add or remove any time (it is built beside the table)</td><td>Only at table creation (it is part of each partition's layout)</td></tr>
+        <tr><th>Consistency</th><td>Eventually consistent only: the copy to other partitions is asynchronous</td><td>Strongly consistent reads available: the entry is written in the same place as the item</td></tr>
+        <tr><th>Write capacity</th><td>A separate budget. In provisioned mode you set capacity on the table and on each GSI.</td><td>The table's budget. Index writes are taken from the table's own capacity; there is nothing separate to set.</td></tr>
+        <tr><th>When writes throttle</th><td>Possibly because of the GSI, even while the table has spare capacity: raise the GSI's capacity</td><td>Because the table is out of capacity: raise the table's</td></tr>
+        <tr><th>Limit to remember</th><td>Up to 20 per table by default</td><td>Up to 5; all items with one partition key value, plus their LSI entries, must fit in 10 GB</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Writes to the table are throttled, but its consumed write capacity is well below what is provisioned."</strong> Look for a GSI with too little write capacity. Every table write that changes an indexed attribute must also be written to the GSI; when the GSI cannot keep up, DynamoDB throttles the writes to the table. Raising the table's capacity does not help; raising the GSI's does.</p></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>New access pattern on an existing table, or a different partition key: GSI. Same partition key, another sort order, and you need strong consistency, decided at creation: LSI.</p></div>
+
+    <h3>Consistency and transactions</h3>
+    <p>Each item is stored three times across AZs. A default read is eventually consistent: it may come from a copy that has not received the latest write, and costs half as much. A strongly consistent read asks the leader copy, so it sees every acknowledged write, costs a full read unit, and is not available on GSIs or across Regions (except with the newer multi-Region strong consistency below, which postdates the exam). Transactions (<code>TransactWriteItems</code>, <code>TransactGetItems</code>) make up to 100 items succeed or fail together, at twice the capacity cost, because DynamoDB runs a prepare and a commit for each item.</p>
+
+    <h3>DAX, Streams and TTL</h3>
+    <dl class="db-terms">
+      <dt>DAX (DynamoDB Accelerator)</dt><dd>An in-memory, write-through cache cluster that speaks the DynamoDB API, so reads drop from milliseconds to microseconds with almost no code change (swap the client). It serves eventually consistent reads only; strongly consistent reads pass through to DynamoDB, because a cache cannot promise the latest write.</dd>
+      <dt>DynamoDB Streams</dt><dd>An ordered log of item changes, kept for 24 hours, that can trigger Lambda. Use it to react to changes: update an aggregate, send a notification, replicate elsewhere.</dd>
+      <dt>TTL (time to live)</dt><dd>Set an attribute with an expiry time and DynamoDB deletes the item in the background at no write cost, usually within a few days of expiry. Expired items can still appear in reads until deleted, so filter them if it matters. Deletions appear in the stream, so you can archive them.</dd>
+    </dl>
+
+    <h3>Global tables and backups</h3>
+    <p>Global tables replicate a table to other Regions, and every replica accepts writes (active-active). Replication is asynchronous, usually within a second, and concurrent writes to the same item resolve by last writer wins. Choose it for "multi-Region, low-latency reads and writes, survive a Region loss" on a key-value workload. Point-in-time recovery restores the table to any second in the last 35 days (the window is now configurable from 1 to 35 days), into a <strong>new</strong> table. On-demand backups are kept until you delete them, and AWS Backup can copy them across Regions and accounts.</p>
+    <div class="callout new"><span class="label">Newer feature</span><p>DynamoDB global tables can now be configured for multi-Region strong consistency, where a write is replicated to another Region before it returns, so a strongly consistent read in any Region sees it. It trades write latency for zero RPO. Recognition level only.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>The league wants "all games on a given date" from a table keyed by team. Why is a GSI right, and why not an LSI?</summary>
+        <div class="reveal-body"><p>The new question needs a different partition key (the date). An LSI must keep the table's partition key and can only be added at creation; a GSI can use any key and can be added now.</p></div></details>
+      <details class="reveal"><summary>Why can DAX not serve a strongly consistent read?</summary>
+        <div class="reveal-body"><p>A cache holds a copy taken earlier. A strongly consistent read promises the latest acknowledged write, which only DynamoDB's leader copy can guarantee.</p></div></details>
+      <details class="reveal"><summary>A new game-stats table has unknown and bursty traffic. Which capacity mode, and what would make you switch later?</summary>
+        <div class="reveal-body"><p>On-demand, because you cannot predict capacity. Switch to provisioned with auto scaling once traffic is steady and predictable, where it is cheaper.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="caching">ElastiCache and caching strategies</h2>
+    <p>ElastiCache runs managed in-memory engines. Memory answers in well under a millisecond, and a cache that absorbs repeated reads lets a smaller database serve more users. The cost is a new question you must answer: how stale may the cached data be?</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Redis OSS or Valkey</th><th>Memcached</th></tr></thead>
+      <tbody>
+        <tr><th>Data types</th><td>Strings, hashes, lists, sets, sorted sets, streams</td><td>Simple key-value strings</td></tr>
+        <tr><th>Availability</th><td>Replicas with automatic failover, Multi-AZ</td><td>No replication; a lost node loses its keys</td></tr>
+        <tr><th>Persistence and backup</th><td>Snapshots and restore</td><td>None</td></tr>
+        <tr><th>Scaling</th><td>Cluster mode shards data across node groups</td><td>Add nodes; multithreaded per node</td></tr>
+        <tr><th>Pick when</th><td>Sessions that must survive a node loss, leaderboards, pub/sub, anything needing durability or structure</td><td>A plain, disposable cache where simplicity and multithreading matter</td></tr>
+      </tbody>
+    </table></div>
+
+    <figure class="diagram db-fig">
+      <svg viewBox="0 0 760 270" role="img" aria-labelledby="fig-db-cache-title">
+        <title id="fig-db-cache-title">Lazy loading reads the cache, falls back to the database on a miss and fills the cache; write-through writes the database and the cache together</title>
+        <defs>
+          <marker id="db-ar4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="db-ar4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <text class="d-title" x="185" y="24" text-anchor="middle">Lazy loading (cache-aside)</text>
+        <rect class="d-box-accent" x="20" y="100" width="100" height="48" rx="8"/>
+        <text x="70" y="129" text-anchor="middle">App</text>
+        <rect class="d-box-info" x="250" y="44" width="110" height="48" rx="8"/>
+        <text x="305" y="73" text-anchor="middle">Cache</text>
+        <rect class="d-box" x="250" y="160" width="110" height="48" rx="8"/>
+        <text x="305" y="189" text-anchor="middle">Database</text>
+        <path class="d-line-accent" d="M120 112L246 72" marker-end="url(#db-ar4a)"/>
+        <text class="d-accent" x="150" y="78">1 read</text>
+        <path class="d-line" d="M120 140L246 180" marker-end="url(#db-ar4)"/>
+        <text class="d-muted" x="140" y="186">2 on miss</text>
+        <path class="d-line" d="M70 100V58H246" marker-end="url(#db-ar4)"/>
+        <text class="d-muted" x="96" y="52">3 app fills cache</text>
+        <text class="d-muted" x="185" y="238" text-anchor="middle">Only requested data cached; can be stale</text>
+
+        <text class="d-title" x="575" y="24" text-anchor="middle">Write-through</text>
+        <rect class="d-box-accent" x="410" y="100" width="100" height="48" rx="8"/>
+        <text x="460" y="129" text-anchor="middle">App</text>
+        <rect class="d-box-info" x="630" y="44" width="110" height="48" rx="8"/>
+        <text x="685" y="73" text-anchor="middle">Cache</text>
+        <rect class="d-box" x="630" y="160" width="110" height="48" rx="8"/>
+        <text x="685" y="189" text-anchor="middle">Database</text>
+        <path class="d-line-accent" d="M510 140L626 180" marker-end="url(#db-ar4a)"/>
+        <text class="d-accent" x="520" y="186">1 write</text>
+        <path class="d-line-accent" d="M510 112L626 72" marker-end="url(#db-ar4a)"/>
+        <text class="d-accent" x="532" y="78">2 write</text>
+        <text class="d-muted" x="575" y="238" text-anchor="middle">Always fresh; caches data nobody reads</text>
+      </svg>
+      <figcaption>Most real systems combine both: write-through for freshness, a TTL so unread keys expire, and lazy loading to refill after a node is replaced.</figcaption>
+    </figure>
+
+    <p><strong>Lazy loading</strong> caches only what is read, so the cache stays small and a failed node only means extra misses. Its costs: the first read of each key is slow (three trips), and data can be stale until the key expires. <strong>Write-through</strong> updates the cache on every write, so reads are never stale, at the price of a slower write path and a cache full of items nobody may ever read. A <strong>TTL</strong> on every key caps staleness and frees memory; that is why the exam treats "add a TTL" as the fix for both strategies' weak spots.</p>
+
+    <h3>Two classic uses</h3>
+    <ul>
+      <li><strong>Session store:</strong> keep user sessions in Redis or Valkey so any web server behind the load balancer can serve any user. This is the answer to "remove sticky sessions" and "users are logged out when an instance is replaced".</li>
+      <li><strong>Leaderboard:</strong> a sorted set keeps members ordered by score, so "top ten Courtside scorers" is one command that does not sort on every read.</li>
+    </ul>
+    <div class="callout new"><span class="label">Newer feature</span><p>ElastiCache Serverless removes node sizing. Valkey is an open-source fork of Redis that ElastiCache supports at a lower price; treat it as a drop-in for Redis OSS on the exam.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Sessions must survive a cache node failure. Why does that rule out Memcached?</summary>
+        <div class="reveal-body"><p>Memcached has no replication, so a node's keys vanish with it. Redis OSS or Valkey with a replica and automatic failover keeps them.</p></div></details>
+      <details class="reveal"><summary>DAX or ElastiCache in front of DynamoDB?</summary>
+        <div class="reveal-body"><p>DAX when you want microsecond DynamoDB reads with no code change beyond the client. ElastiCache when you cache something DynamoDB-specific code cannot express, such as computed results or data from several sources, and accept writing the cache logic yourself.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="purpose-built">Purpose-built engines at recognition level</h2>
+    <p>For these, the exam rarely goes deeper than "which service fits this description". Learn the one distinguishing phrase for each.</p>
+    <dl class="db-terms">
+      <dt>Amazon Redshift</dt><dd>Data warehouse: columnar storage and parallel query for analytics over large structured history. Redshift Spectrum queries data in S3 from Redshift without loading it. Contrast with Athena, which is serverless SQL directly over S3 with no warehouse to run: Athena for occasional queries on files, Redshift for heavy, frequent BI on loaded data.</dd>
+      <dt>Amazon DocumentDB</dt><dd>JSON document database with MongoDB compatibility. The phrase: "migrate a MongoDB workload to a managed service".</dd>
+      <dt>Amazon Neptune</dt><dd>Graph database. The phrase: "relationships", "social network", "fraud detection across connected accounts", "knowledge graph".</dd>
+      <dt>Amazon Keyspaces</dt><dd>Managed, serverless Apache Cassandra-compatible. The phrase: "Cassandra" or "CQL".</dd>
+      <dt>Amazon OpenSearch Service</dt><dd>Search and log analytics. The phrase: "full-text search", "search the product catalogue", often fed from DynamoDB Streams or a log pipeline.</dd>
+      <dt>Amazon Timestream</dt><dd>Time-series database. The phrase: "IoT sensor readings", "metrics over time". Timestream for LiveAnalytics closed to new customers in June 2025; AWS points new workloads to Timestream for InfluxDB.</dd>
+      <dt>Amazon MemoryDB</dt><dd>A durable, Redis-compatible primary database: in-memory speed, but every write is stored in a Multi-AZ transaction log. The phrase: "Redis as the system of record, not just a cache".</dd>
+      <dt>Amazon QLDB</dt><dd>Quantum Ledger Database, an immutable, cryptographically verifiable journal. AWS ended support for it in July 2025. Older questions may still name it for "verifiable history of every change"; in current designs, the recommended replacement is Aurora PostgreSQL with audit tables.</dd>
+    </dl>
+    <div class="callout trap"><span class="label">Exam trap</span><p>MemoryDB vs ElastiCache: both speak Redis. If the data must not be lost when nodes fail, because it is the only copy, MemoryDB. If it is a cache in front of another database, ElastiCache.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Why is a columnar store faster for "average points per game by team over ten seasons"?</summary>
+        <div class="reveal-body"><p>The query touches two or three columns of many rows. Columnar storage reads only those columns, compresses them well, and skips the rest of each row entirely.</p></div></details>
+      <details class="reveal"><summary>Which engine for "find scouts connected to agents connected to players within three hops"?</summary>
+        <div class="reveal-body"><p>Neptune. The question is a graph traversal, which a relational engine would answer with repeated self-joins.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="migration">Migration: DMS and the Schema Conversion Tool</h2>
+    <p>Moving a database has two separate problems: converting the <strong>schema and code</strong> (tables, types, stored procedures) and moving the <strong>data</strong> while the source stays live. AWS has a tool for each.</p>
+    <ul>
+      <li><strong>AWS Database Migration Service (DMS)</strong> moves data. A replication instance reads from the source and writes to the target, with an initial full load followed by change data capture (CDC), which streams ongoing changes so the source can keep serving traffic until a short cutover. DMS also feeds non-database targets such as S3 and Kinesis.</li>
+      <li><strong>AWS Schema Conversion Tool (SCT)</strong> converts schema and code from one engine to another, and reports what it could not convert automatically.</li>
+    </ul>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Homogeneous</th><th>Heterogeneous</th></tr></thead>
+      <tbody>
+        <tr><th>Example</th><td>On-premises MySQL to RDS for MySQL or Aurora MySQL</td><td>Oracle to Aurora PostgreSQL; SQL Server to MySQL</td></tr>
+        <tr><th>Schema</th><td>Same engine, so no conversion needed (native tools also work)</td><td>Must convert: SCT (or DMS Schema Conversion)</td></tr>
+        <tr><th>Data</th><td>DMS, or native dump and replication</td><td>DMS</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Different engines: SCT for the schema, then DMS for the data. Same engine: DMS alone, or native tools. "Minimal downtime" means DMS with CDC.</p></div>
+    <div class="callout new"><span class="label">Newer feature</span><p>DMS Schema Conversion offers SCT's conversion inside the DMS console as a managed service, without installing the desktop tool. Treat it as the same job as SCT.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Why can DMS alone not move an Oracle database with stored procedures to PostgreSQL?</summary>
+        <div class="reveal-body"><p>DMS moves rows; it does not rewrite procedural code or engine-specific types. The schema and code conversion is SCT's job.</p></div></details>
+      <details class="reveal"><summary>What lets the source keep taking writes during a DMS migration?</summary>
+        <div class="reveal-body"><p>Change data capture: after the full load, DMS reads the source's change log and replays changes on the target until you cut over.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="in-the-lab">In the lab</h2>
+    <p>The lab builds the Courtside data tier so each idea on this page becomes something you can watch happen.</p>
+    <ul>
+      <li><strong>League database</strong> (teams, players, games) in Aurora Serverless v2 or a small RDS instance. You force a failover and watch the writer endpoint move while the application reconnects, which shows the difference between an endpoint and an instance.</li>
+      <li><strong>RDS Proxy</strong> in front of a Lambda API, so a burst of invocations shares a few connections and the failover pause shrinks.</li>
+      <li><strong>Live scoreboard</strong> in DynamoDB keyed by team, with a GSI for "games by date", so you design keys for questions instead of tables for entities.</li>
+      <li><strong>Leaderboard</strong> in Redis or Valkey using a sorted set, so you see why a data structure beats a cache of query results.</li>
+    </ul>
+    <div class="callout cost"><span class="label">Cost</span><p>Database instances are the cost risk: they bill every hour they exist, whether used or not. Prefer Aurora Serverless v2 with a low minimum or the smallest RDS class, and delete the cluster, proxy and cache at the end of each session. DynamoDB on-demand costs almost nothing at lab scale.</p></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  var box = document.getElementById("db-explorer");
+  if (!box) { return; }
+  var out = document.getElementById("db-explorer-out");
+  var sceneEl = document.getElementById("db-explorer-scene");
+  var cardsEl = document.getElementById("db-explorer-cards");
+  var endEl = document.getElementById("db-explorer-endpoint");
+
+  var SCENES = {
+    crash: {
+      text: "The primary instance of the league database fails at 21:00 during a game.",
+      cards: [
+        ["Multi-AZ", "yes", "Helps", "RDS fails over to the synchronous standby automatically. No committed data is lost."],
+        ["Read replica", "part", "Partly", "You could promote it by hand, but it is a separate database, may be behind, and does not happen automatically."],
+        ["RDS Proxy", "part", "Adds to it", "Holds client connections during the failover, so the app sees a shorter pause."]
+      ],
+      endpoint: "The instance endpoint stays the same; its DNS record now points to the old standby, usually within a minute or two."
+    },
+    az: {
+      text: "The Availability Zone hosting the primary loses power.",
+      cards: [
+        ["Multi-AZ", "yes", "Helps", "The standby lives in another AZ, which is the whole point of the feature."],
+        ["Read replica", "part", "Partly", "A replica in another AZ can be promoted manually, with possible data loss from replication lag."],
+        ["Point-in-time recovery", "part", "Last resort", "Restoring builds a new instance from backups. It works, but slowly, and Multi-AZ already solved this."]
+      ],
+      endpoint: "Same endpoint, new AZ. Applications that cache DNS for too long reconnect late, which is why short DNS caching matters."
+    },
+    region: {
+      text: "The whole Region is unavailable for hours.",
+      cards: [
+        ["Multi-AZ", "no", "Does not help", "Both copies are in the same Region."],
+        ["Cross-Region read replica", "yes", "Helps", "Promote it in the surviving Region. You accept the replication lag as data loss."],
+        ["Aurora Global Database", "yes", "Helps more", "Storage-level replication with about a second of RPO and managed failover."]
+      ],
+      endpoint: "A different Region means a different endpoint. The application or a DNS record (for example Route 53) must be switched to it."
+    },
+    drop: {
+      text: "A junior developer runs DROP TABLE players on production.",
+      cards: [
+        ["Multi-AZ", "no", "Does not help", "The standby applies the same drop synchronously."],
+        ["Read replica", "no", "Does not help", "The drop replicates to every replica within seconds."],
+        ["Point-in-time recovery", "yes", "Helps", "Restore to the second before the drop. Aurora MySQL Backtrack can rewind in place instead."]
+      ],
+      endpoint: "A restore creates a new instance with a new endpoint; copy the table back or repoint the application. Backtrack keeps the endpoint."
+    },
+    reports: {
+      text: "The scouts' season reports make the scoreboard API slow.",
+      cards: [
+        ["Read replica", "yes", "Helps", "Send report queries to a replica so they use its CPU, not the primary's. Slight lag is fine for reports."],
+        ["Multi-AZ instance", "no", "Does not help", "The standby is not readable."],
+        ["Multi-AZ DB cluster", "part", "Partly", "Its two readable standbys can take report queries through the reader endpoint."]
+      ],
+      endpoint: "The report tool must use the replica's own endpoint (or the reader endpoint). The primary endpoint keeps serving the API."
+    },
+    far: {
+      text: "Fans in another continent read game results with high latency.",
+      cards: [
+        ["Cross-Region read replica", "yes", "Helps", "Reads are served near the users, at the cost of some replication lag."],
+        ["Multi-AZ", "no", "Does not help", "Every copy stays in the same Region, so the far users are no closer."],
+        ["Aurora Global Database", "yes", "Helps", "Secondary Regions serve local reads with lag usually under a second."]
+      ],
+      endpoint: "Users in the far Region read from the local replica's endpoint; writes still travel to the primary Region."
+    },
+    conns: {
+      text: "A burst of Lambda invocations hits the connection limit and requests fail.",
+      cards: [
+        ["RDS Proxy", "yes", "Helps", "Pools and reuses a small number of database connections for many functions."],
+        ["Read replica", "no", "Does not help", "The problem is connections, not query load, and writes still go to the primary."],
+        ["Bigger instance", "part", "Partly", "Raises the limit a little; the next bigger burst hits it again, and it costs more every hour."]
+      ],
+      endpoint: "The functions connect to the proxy endpoint instead of the database endpoint. The proxy connects to the database."
+    },
+    writes: {
+      text: "Game-event writes keep the primary CPU at 100%.",
+      cards: [
+        ["Read replica", "no", "Does not help", "Every replica must replay the same writes; it only offloads reads."],
+        ["Multi-AZ", "no", "Does not help", "Synchronous replication adds slightly to write latency, never capacity."],
+        ["Scale up, or rethink the store", "yes", "Helps", "Use a larger instance class, or move the write-heavy events to DynamoDB, which scales writes out by partition."]
+      ],
+      endpoint: "Scaling up keeps the endpoint but needs a brief restart (shorter with Multi-AZ, since the standby is changed first)."
+    }
+  };
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) { n.className = cls; }
+    if (text) { n.textContent = text; }
+    return n;
+  }
+
+  function show(id) {
+    var s = SCENES[id];
+    if (!s) { return; }
+    var btns = box.querySelectorAll("[data-db-scene]");
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].setAttribute("aria-pressed", btns[i].getAttribute("data-db-scene") === id ? "true" : "false");
+    }
+    sceneEl.textContent = s.text;
+    cardsEl.innerHTML = "";
+    for (var j = 0; j < s.cards.length; j++) {
+      var c = s.cards[j];
+      var card = el("div", "db-card db-" + c[1]);
+      card.appendChild(el("h4", null, c[0]));
+      card.appendChild(el("span", "db-verdict", c[2]));
+      card.appendChild(el("p", null, c[3]));
+      cardsEl.appendChild(card);
+    }
+    endEl.textContent = "Endpoint: " + s.endpoint;
+    out.hidden = false;
+    try { SAA.store.set("m07-explorer", id); } catch (e) {}
+  }
+
+  box.addEventListener("click", function (ev) {
+    var t = ev.target;
+    while (t && t !== box && !(t.getAttribute && t.getAttribute("data-db-scene"))) { t = t.parentNode; }
+    if (t && t !== box) { show(t.getAttribute("data-db-scene")); }
+  });
+
+  var last = null;
+  try { last = SAA.store.get("m07-explorer", null); } catch (e) {}
+  if (last && SCENES[last]) { show(last); }
+})();
+</script>
+</body>
+</html>

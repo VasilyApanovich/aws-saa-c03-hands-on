@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheat sheet · Module 9 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the cheat sheet. Prefix: cs- */
+  .cs-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 12px; }
+  .cs-tools p { margin: 0; font-size: 13px; color: var(--muted); }
+  .cs-abbr { margin: 0 0 16px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .cs-abbr b { color: var(--text); font-weight: 650; }
+
+  .cs-grid { column-count: 2; column-gap: 14px; }
+  .cs-card {
+    display: inline-block; width: 100%; margin: 0 0 14px; padding: 12px 14px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    font-size: 13.5px; line-height: 1.45;
+    break-inside: avoid; page-break-inside: avoid; -webkit-column-break-inside: avoid;
+  }
+  .cs-card h2 { margin: 0 0 8px; padding: 0; font-size: 12.5px; line-height: 1.3; letter-spacing: .07em; text-transform: uppercase; color: var(--accent-text); }
+  .cs-card p { margin: 0 0 6px; }
+  .cs-card > :last-child { margin-bottom: 0; }
+  .cs-card ul, .cs-card ol { margin: 0 0 6px; padding-left: 18px; }
+  .cs-card li { margin: 3px 0; }
+  .cs-card code { font-size: .86em; padding: 1px 3px; }
+  .cs-card table { font-size: 12.5px; }
+  .cs-card th, .cs-card td { padding: 4px 6px; }
+  .cs-card thead th { font-size: 10.5px; }
+  .cs-card tbody th { white-space: normal; font-weight: 650; }
+  .cs-card tbody tr:last-child > th { border-bottom: 0; }
+  .cs-card .table-wrap { margin: 0 0 6px; }
+  .cs-note { font-size: 12px; color: var(--muted); }
+  .cs-yes { color: var(--allow); font-weight: 650; }
+  .cs-no { color: var(--deny); font-weight: 650; }
+
+  .cs-kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; margin: 0; }
+  .cs-kv dt { font-family: var(--mono); font-size: 11.5px; white-space: nowrap; align-self: baseline; }
+  .cs-kv dd { margin: 0; }
+  .cs-num dt { font-family: var(--font); font-size: 13px; font-weight: 700; color: var(--accent-text); text-align: right; }
+
+  .cs-card.cs-new { border-left: 4px solid var(--new); }
+  .cs-card.cs-new h2 { color: var(--new); }
+  .cs-card.cs-trap { border-left: 4px solid var(--deny); }
+  .cs-card.cs-trap h2 { color: var(--deny); }
+
+  @media (max-width: 720px) {
+    .cs-grid { column-count: 1; }
+    .cs-kv dt { white-space: normal; }
+  }
+
+  @media print {
+    @page { margin: 7mm; }
+    .cs-noprint { display: none !important; }
+    .page-head .lede, .page-head .chips { display: none; }
+    .page-head .eyebrow { font-size: 6.5pt; margin: 0; }
+    h1 { font-size: 13pt; margin: 0 0 3pt; }
+    .cs-abbr { font-size: 5.8pt; line-height: 1.25; margin: 0 0 4pt; }
+    .cs-grid { column-count: 3; column-gap: 6pt; }
+    .cs-card { font-size: 6.5pt; line-height: 1.24; margin: 0 0 4pt; padding: 4pt 6pt; border-radius: 3pt; }
+    .cs-card h2 { font-size: 6.3pt; margin: 0 0 2pt; }
+    .cs-card p { margin: 0 0 2pt; }
+    .cs-card ul, .cs-card ol { margin: 0 0 2pt; padding-left: 10pt; }
+    .cs-card li { margin: .8pt 0; }
+    .cs-card code { padding: 0 1.5pt; }
+    .cs-card table { font-size: 6.1pt; }
+    .cs-card th, .cs-card td { padding: 1.5pt 3pt; }
+    .cs-card thead th { font-size: 5.4pt; letter-spacing: 0; }
+    .cs-card .table-wrap { margin: 0 0 2pt; overflow: visible; }
+    .cs-card .chip { font-size: 5.4pt; padding: 0 3pt; }
+    .cs-note { font-size: 5.9pt; }
+    /* definition lists run inline in print: one entry per line */
+    .cs-kv { display: block; }
+    .cs-kv dt, .cs-kv dd { display: inline; }
+    .cs-kv dt { font-size: 6pt; white-space: normal; }
+    .cs-kv dt::after { content: "\00a0\00a0"; }
+    .cs-kv dd::after { content: ""; display: block; margin-bottom: .8pt; }
+    .cs-num dt { font-size: 6.5pt; text-align: left; }
+  }
+</style>
+</head>
+<body data-root="../../" data-module="m09" data-page="cheatsheet">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 9 · Cheat sheet</p>
+    <h1>Data protection and threat detection on one page</h1>
+    <p class="lede">Everything from Module 9 worth rereading the night before the exam. No explanations here; follow anything surprising back to the mental-model page.</p>
+    <ul class="chips"><li class="chip">About 5 min</li><li class="chip">Reference</li><li class="chip accent">Exam tasks 1.2, 1.3</li><li class="chip">Domain 1 · 30% of the exam</li></ul>
+  </div>
+
+  <section class="wide">
+    <div class="cs-tools cs-noprint">
+      <button class="btn small" type="button" id="cs-print">Print this page</button>
+      <p>Laid out to print on one sheet: three columns, light theme.</p>
+    </div>
+
+    <p class="cs-abbr"><b>Abbreviations.</b> <b>KMS</b> Key Management Service · <b>HSM</b> hardware security module · <b>ACM</b> AWS Certificate Manager · <b>WAF</b> web application firewall · <b>DDoS</b> distributed denial of service · <b>CVE</b> Common Vulnerabilities and Exposures · <b>PII</b> personally identifiable information · <b>WORM</b> write once, read many · <b>SSE</b> server-side encryption · <b>CMK</b> customer managed key · <b>TLS</b> Transport Layer Security · <b>FIPS</b> Federal Information Processing Standard (140 certifies HSMs) · <b>PKCS #11</b>, <b>JCE</b>, <b>CNG</b> standard crypto interfaces (C/C++, Java, Windows) · <b>TDE</b> Transparent Data Encryption (Oracle, SQL Server) · <b>EKS</b> Elastic Kubernetes Service · <b>SOC</b> System and Organization Controls · <b>PCI</b> Payment Card Industry · <b>BAA</b> Business Associate Addendum (HIPAA)</p>
+
+    <div class="cs-grid">
+
+      <article class="cs-card">
+        <h2 id="keys">KMS key types</h2>
+        <dl class="cs-kv">
+          <dt>AWS owned</dt><dd>Invisible, free, no policy, no audit. SSE-S3, DynamoDB default.</dd>
+          <dt>AWS managed</dt><dd><code>aws/s3</code>, <code>aws/ebs</code>… Read-only policy, yearly rotation, <span class="cs-no">no cross-account</span>.</dd>
+          <dt>Customer managed</dt><dd>Your key policy, grants, rotation, disable, delete. Monthly fee. <span class="cs-yes">Cross-account OK</span>.</dd>
+          <dt>Custom key store</dt><dd>KMS key backed by your CloudHSM cluster (or an external key store).</dd>
+        </dl>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="kms-rules">KMS rules</h2>
+        <ul>
+          <li>Every key has a key policy; IAM alone cannot grant key use unless the key policy delegates to the account.</li>
+          <li>Cross-account: key policy allows the other account <em>and</em> IAM in that account allows <code>kms:Decrypt</code>.</li>
+          <li><code>Encrypt</code> takes up to 4 KB. Bigger data: <code>GenerateDataKey</code>, encrypt locally, store the encrypted data key beside the data (envelope encryption).</li>
+          <li>Grants: temporary, programmatic delegation used by services such as EBS.</li>
+          <li>Deletion: scheduled with a waiting period; disable first if unsure.</li>
+          <li>Multi-Region keys: same ID and material, independent policy per Region.</li>
+          <li>Imported material: no automatic rotation; you keep a copy.</li>
+          <li>S3 Bucket Keys cut KMS request cost for SSE-KMS.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="service-encryption">Encrypting services</h2>
+        <ul>
+          <li><strong>S3:</strong> SSE-S3 on by default for new objects (since January 2023; the 2022 exam may still treat encryption as opt-in); SSE-KMS for key control and audit; DSSE-KMS for two layers; SSE-C means you send the key per request.</li>
+          <li><strong>EBS:</strong> "encryption by default" is a per-Region account setting. Unencrypted to encrypted: snapshot, copy with encryption, new volume.</li>
+          <li><strong>RDS:</strong> choose at creation. Existing: snapshot, encrypted copy, restore. Read replicas follow the primary.</li>
+          <li><strong>EKS:</strong> envelope encryption of Kubernetes Secrets with a KMS key (an opt-in in the exam's era). On Kubernetes 1.28 and later EKS encrypts all API data this way by default with an AWS owned key; bring a customer managed key for your own key policy and audit trail.</li>
+          <li><strong>In transit:</strong> TLS via ACM on ALB, CloudFront, API Gateway; <code>aws:SecureTransport</code> deny in bucket policies.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="cloudhsm">CloudHSM signals</h2>
+        <p>"Single tenant", "dedicated HSM", "we control the keys, AWS cannot", "PKCS#11 / JCE / CNG for our app", "offload TLS or Oracle TDE".</p>
+        <p class="cs-note">You run users, cluster size and high availability (at least two HSMs in different AZs).</p>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="acm">ACM</h2>
+        <ul>
+          <li>Public certificates: free, auto-renew while in use and DNS validation still resolves.</li>
+          <li>Imported certificates: <span class="cs-no">no auto-renewal</span>; you reimport.</li>
+          <li>Public certificates cannot be exported (the exam's view). Since 2025, paid exportable public certificates can be requested for EC2 or on-premises use.</li>
+          <li>Regional. CloudFront needs the certificate in <strong>us-east-1</strong>.</li>
+          <li>Attach to ALB, NLB (TLS), CloudFront, API Gateway, not directly to EC2.</li>
+          <li>Private CA for internal certificates; paid.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="secrets">Secrets</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th></th><th>Secrets Manager</th><th>Parameter Store</th></tr></thead>
+          <tbody>
+            <tr><th>Encrypted</th><td>Always, KMS</td><td><code>SecureString</code>, KMS</td></tr>
+            <tr><th>Rotation</th><td class="cs-yes">Built in</td><td class="cs-no">No</td></tr>
+            <tr><th>Replica Regions</th><td>Yes</td><td>No</td></tr>
+            <tr><th>Price</th><td>Per secret per month</td><td>Standard tier free</td></tr>
+            <tr><th>Use for</th><td>DB passwords, API keys</td><td>Config, flags, paths</td></tr>
+          </tbody>
+        </table></div>
+        <p class="cs-note">Must rotate: Secrets Manager, since rotation is built in. Only needs encrypting, cheaply: Parameter Store <code>SecureString</code>.</p>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="edge">Edge and network protection</h2>
+        <dl class="cs-kv">
+          <dt>WAF</dt><dd>L7 rules, managed rule groups, rate-based rules, geo match. CloudFront, ALB, API Gateway REST, AppSync, Cognito. <span class="cs-no">Not NLB</span>.</dd>
+          <dt>Shield Std</dt><dd>Free, automatic, L3/L4.</dd>
+          <dt>Shield Adv</dt><dd>Paid, yearly commitment. Response team, cost protection, WAF included on protected resources.</dd>
+          <dt>Firewall Mgr</dt><dd>Org-wide WAF, Shield, SG, Network Firewall policies. Needs Organizations.</dd>
+          <dt>Network FW</dt><dd>In the VPC route path; stateful, domain lists, IPS signatures.</dd>
+          <dt>SG</dt><dd>Allow-only, stateful, per ENI.</dd>
+        </dl>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="detect">Which service found it</h2>
+        <dl class="cs-kv">
+          <dt>GuardDuty</dt><dd>Threats from CloudTrail, VPC Flow Logs, DNS. No agents for foundational detection; optional Runtime Monitoring adds one.</dd>
+          <dt>Inspector</dt><dd>CVEs and network reachability: EC2, ECR, Lambda.</dd>
+          <dt>Macie</dt><dd>PII and sensitive data in S3.</dd>
+          <dt>Config</dt><dd>Configuration history, rules, conformance packs, SSM remediation.</dd>
+          <dt>Security Hub</dt><dd>Aggregates findings; checks <em>your</em> resources against standards.</dd>
+          <dt>Detective</dt><dd>Graph investigation of a finding.</dd>
+          <dt>Artifact</dt><dd>On-demand reports (SOC, PCI) and agreements (BAA) about <em>AWS</em>, for your auditors. Checks nothing of yours.</dd>
+        </dl>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="cloudtrail">CloudTrail</h2>
+        <ul>
+          <li>Event history: management events, 90 days, free.</li>
+          <li>Trail to S3 for longer retention; optional CloudWatch Logs.</li>
+          <li>Data events (S3 objects, Lambda invokes): off by default, extra cost.</li>
+          <li>Organization trail covers every member account.</li>
+          <li>Log file integrity validation: digest files prove logs were not changed.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="immutable">Immutability and residency</h2>
+        <ul>
+          <li><strong>Object Lock governance:</strong> users with bypass permission can override.</li>
+          <li><strong>Object Lock compliance:</strong> nobody, not root, until retention ends. Requires versioning.</li>
+          <li><strong>Legal hold:</strong> no end date, removable by permitted users.</li>
+          <li><strong>Backup Vault Lock:</strong> immutable recovery points, governance or compliance mode.</li>
+          <li><strong>Residency:</strong> data stays in the Region you choose; enforce with SCPs on <code>aws:RequestedRegion</code>.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card cs-trap">
+        <h2 id="traps">Fast traps</h2>
+        <ul>
+          <li>GuardDuty detects; it never blocks.</li>
+          <li><code>aws/ebs</code>-encrypted snapshot cannot be shared cross-account.</li>
+          <li>CloudFront certificate in the wrong Region.</li>
+          <li>No in-place encryption of an RDS instance.</li>
+          <li>Security Hub does not detect threats itself.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card cs-new">
+        <h2 id="newer">Newer features (recognition only)</h2>
+        <ul>
+          <li>Security Lake: central security data lake in an open schema.</li>
+          <li>Verified Access: VPN-less access to internal apps by identity and device.</li>
+          <li>Inspector code scanning of Lambda code and repositories.</li>
+          <li>Post-quantum TLS options in KMS, ACM and Secrets Manager endpoints.</li>
+          <li>Configurable rotation period and on-demand rotation for KMS keys.</li>
+        </ul>
+      </article>
+
+    </div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  "use strict";
+  /* Print in the light theme whatever the screen theme is, then restore it.
+     Covers both the button and the browser's own Print command. */
+  var root = document.documentElement;
+  var saved = null;
+  var switched = false;
+
+  function toLight() {
+    if (switched) return;
+    saved = root.getAttribute("data-theme");
+    root.setAttribute("data-theme", "light");
+    switched = true;
+  }
+  function restore() {
+    if (!switched) return;
+    if (saved === null) root.removeAttribute("data-theme");
+    else root.setAttribute("data-theme", saved);
+    switched = false;
+  }
+
+  window.addEventListener("beforeprint", toLight);
+  window.addEventListener("afterprint", restore);
+
+  var btn = document.getElementById("cs-print");
+  if (btn) {
+    btn.addEventListener("click", function () {
+      window.print();
+    });
+  }
+})();
+</script>
+</body>
+</html>

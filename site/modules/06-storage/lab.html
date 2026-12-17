@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab: the game-film archive · Module 6 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  .lab-map { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin: 18px 0; padding: 0; list-style: none; }
+  .lab-map li { margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14.5px; }
+  .lab-map b { display: block; }
+  .lab-map span { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body data-root="../../" data-module="m06" data-page="lab">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 6 · Lab</p>
+    <h1>The game-film archive</h1>
+    <p class="lede">Give Courtside a film archive in S3 that keeps every version, tiers itself on a schedule you write, copies itself to a second Region, and holds signed contracts that even an administrator cannot casually delete. Then break replication and Object Lock on purpose and read the evidence S3 gives you.</p>
+    <ul class="chips">
+      <li class="chip">About 2 h 10, plus stretch</li>
+      <li class="chip accent">Exam tasks 1.3, 2.2, 3.1, 4.1</li>
+      <li class="chip" data-steps-counter>0 steps done</li>
+    </ul>
+  </div>
+
+  <section>
+    <div class="callout checkpoint"><span class="label">Verified</span><p>This lab has been run end to end on a real account.</p></div>
+
+    <h2 id="what-you-build">What you build</h2>
+    <p>Two platform stacks in two Regions. <code>Courtside-Film</code> in <code>us-west-2</code> holds the archive bucket, the contracts bucket, the upload indexer and the <code>GET /api/film</code> route. <code>Courtside-FilmReplica</code> in <code>us-east-1</code> holds the replica bucket. Both stay deployed after today; neither bills by the hour.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 380" role="img" aria-labelledby="fig-l06-title"><title id="fig-l06-title">lab06.py upload writes stand-in films to the versioned archive bucket in us-west-2. An event notification invokes the indexer function, which writes the film index table. The film API function behind the shared HTTP API reads that table for the film panel. Cross-Region Replication, using the replication role, copies film to the replica bucket in us-east-1. A separate contracts bucket uses Object Lock in governance mode.</title>
+        <defs>
+          <marker id="l06-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead"/></marker>
+          <marker id="l06-arrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead-accent"/></marker>
+        </defs>
+        <rect x="150" y="10" width="440" height="360" rx="12" class="d-zone"/>
+        <text x="164" y="32" class="d-muted">us-west-2 · Courtside-Film</text>
+        <rect x="606" y="10" width="146" height="200" rx="12" class="d-zone"/>
+        <text x="618" y="32" class="d-muted">us-east-1</text>
+
+        <rect x="10" y="70" width="124" height="56" rx="8" class="d-box"/>
+        <text x="72" y="94" text-anchor="middle" class="d-title">lab06.py</text>
+        <text x="72" y="113" text-anchor="middle" class="d-muted">upload</text>
+        <rect x="10" y="250" width="124" height="56" rx="8" class="d-box"/>
+        <text x="72" y="274" text-anchor="middle" class="d-title">Film panel</text>
+        <text x="72" y="293" text-anchor="middle" class="d-muted">Courtside site</text>
+
+        <rect x="170" y="54" width="180" height="90" rx="8" class="d-box-accent"/>
+        <text x="260" y="80" text-anchor="middle" class="d-title">Film archive</text>
+        <text x="260" y="100" text-anchor="middle" class="d-muted">versioned, SSE-S3</text>
+        <text x="260" y="120" text-anchor="middle" class="d-muted">lifecycle (you write)</text>
+
+        <rect x="400" y="54" width="170" height="50" rx="8" class="d-box-accent"/>
+        <text x="485" y="84" text-anchor="middle" class="d-title">Indexer function</text>
+        <rect x="400" y="140" width="170" height="50" rx="8" class="d-box-accent"/>
+        <text x="485" y="170" text-anchor="middle" class="d-title">Film index table</text>
+        <rect x="400" y="226" width="170" height="50" rx="8" class="d-box-accent"/>
+        <text x="485" y="256" text-anchor="middle" class="d-title">Film API function</text>
+        <rect x="170" y="250" width="180" height="56" rx="8" class="d-box"/>
+        <text x="260" y="274" text-anchor="middle" class="d-title">Shared HTTP API</text>
+        <text x="260" y="293" text-anchor="middle" class="d-muted">Lab 0 · GET /api/film</text>
+
+        <rect x="170" y="318" width="400" height="42" rx="8" class="d-box-deny"/>
+        <text x="370" y="344" text-anchor="middle" class="d-title">Contracts bucket · Object Lock, governance, 1 day</text>
+
+        <rect x="620" y="54" width="120" height="90" rx="8" class="d-box-accent"/>
+        <text x="680" y="88" text-anchor="middle" class="d-title">Replica</text>
+        <text x="680" y="108" text-anchor="middle" class="d-muted">bucket</text>
+        <text x="680" y="126" text-anchor="middle" class="d-muted">FilmReplica</text>
+
+        <path d="M134 98 H166" class="d-line" marker-end="url(#l06-arrow)"/>
+        <path d="M350 80 H396" class="d-line-accent" marker-end="url(#l06-arrow-a)"/>
+        <text x="373" y="72" text-anchor="middle" class="d-muted">event</text>
+        <path d="M485 104 V136" class="d-line-accent" marker-end="url(#l06-arrow-a)"/>
+        <path d="M485 222 V194" class="d-line-accent" marker-end="url(#l06-arrow-a)"/>
+        <path d="M396 252 H354" class="d-line" marker-end="url(#l06-arrow)"/>
+        <path d="M166 278 H138" class="d-line" marker-end="url(#l06-arrow)"/>
+        <path d="M350 130 C 420 130, 560 210, 600 170 S 640 160, 660 148" class="d-line-accent" fill="none" marker-end="url(#l06-arrow-a)"/>
+        <text x="680" y="186" text-anchor="middle" class="d-accent">replication</text>
+      </svg>
+      <figcaption>Accent boxes are this lab; plain boxes were built earlier. Everything here is a platform piece: nothing in this lab is a session stack.</figcaption>
+    </figure>
+
+    <ul class="lab-map">
+      <li><b>Part 0 · Start of every sitting</b><span>5 min · sign in, ready check</span></li>
+      <li><b>Part 1 · The archive goes up</b><span>25 min · two Regions, deploy order, events</span></li>
+      <li><b>Part 2 · Lifecycle rules you write</b><span>20 min · classes, minimum durations</span></li>
+      <li><b>Part 3 · Delete a film, bring it back</b><span>15 min · versions, delete markers</span></li>
+      <li><b>Part 4 · Replication that copies nothing</b><span>25 min · CRR, replication status, the role</span></li>
+      <li><b>Part 5 · The administrator who cannot delete</b><span>20 min · Object Lock, bypass, legal hold</span></li>
+      <li><b>Stretch X1 · Storage classes by hand</b><span>Stretch · 15 min · what reading each needs</span></li>
+      <li><b>Stretch X2 · The silent indexer</b><span>Stretch · 15 min · resource-based policy</span></li>
+      <li><b>Stretch X3 · Presigned URLs</b><span>Stretch · 10 min</span></li>
+      <li><b>Stretch X4 · Batch Replication</b><span>Stretch · 20 min · the FAILED versions</span></li>
+      <li><b>Part 6 · Wrap up</b><span>10 min · what stays, what it costs</span></li>
+    </ul>
+
+    <div class="callout cost"><span class="label">Cost</span>
+      <p><strong>Platform stacks, idle:</strong> <code>Courtside-Film</code> and <code>Courtside-FilmReplica</code> store a few megabytes of stand-in film (twice: source and replica), a few kilobytes of contracts, and a dozen items in an on-demand table. At this scale S3 storage costs cents a month at most, and Lambda, the route, the table and the roles cost nothing while nobody uses them. What would change that: real video (gigabytes per game, then storage and the per-gigabyte transfer replication pays between Regions dominate), keeping every old version forever (the lifecycle rule you write in Part 2 stops that in the source; lifecycle rules are not replicated, so <code>Courtside-FilmReplica</code> has its own rule that expires old replica versions after 30 days), and Glacier classes, whose minimum storage durations bill even if you delete early.</p>
+      <p><strong>Session stacks, per hour:</strong> none. Nothing in this lab bills by the hour.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="part-0">Part 0 · Start of every sitting</h2>
+    <ol class="steps">
+      <li class="step" id="p0-s1">
+        <h3>Sign in and check where you are</h3>
+        <pre data-lang="bash"><code>cd ~/Developer/aws-learning
+aws login --profile default
+aws login --profile sandbox
+source .venv/bin/activate
+aws sts get-caller-identity --profile sandbox --query Account --output text
+python tools/courtside.py ready 06</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>&lt;sandbox-id&gt;
+Is the platform ready for lab 06?
+  ok    lab00  Courtside-Scores  …
+  …
+Ready.</code></pre></div>
+        <p>This lab needs only the shared API from Lab 0 (and the CDK bootstrap in <code>us-east-1</code> that Lab 0 Part 1 did). If <code>ready</code> lists a missing stack, run the catch-up command it prints and come back.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-1">Part 1 · The archive goes up</h2>
+    <ol class="steps">
+      <li class="step" id="p1-s1">
+        <h3>Read the two stacks before you deploy them</h3>
+        <p>Open <code>infra/lib/lab06/film-stack.ts</code>, <code>infra/lib/lab06/replica-stack.ts</code>, <code>infra/lib/lab06/names.ts</code> and <code>infra/lib/lab06/register.ts</code>. Find these four things:</p>
+        <ul>
+          <li><strong>The replica's name is computed, not looked up.</strong> <code>names.ts</code> builds <code>courtside-film-replica-&lt;account&gt;-us-east-1</code>. A bucket ARN is just <code>arn:aws:s3:::&lt;name&gt;</code>, with no Region and no account in it, so the source stack in <code>us-west-2</code> can write the destination into its replication rule without reading anything from the other Region.</li>
+          <li><strong>Deploy order is the only link.</strong> <code>register.ts</code> says <code>Courtside-Film</code> depends on <code>Courtside-FilmReplica</code>. No value crosses the Region boundary; the dependency only makes CDK deploy the replica first, so the destination exists and is versioned when S3 is handed the replication rule.</li>
+          <li><strong>Two policies come from files you will edit:</strong> the lifecycle rules (<code>infra/policies/lab06/film-lifecycle.json</code>, Part 2) and the replication role's permissions (<code>infra/policies/lab06/replication-role.permissions.json</code>, Part 4).</li>
+          <li><strong>The indexer's permissions come from CDK helpers.</strong> <code>film.grantRead(indexer)</code> generates an IAM statement allowing <code>s3:GetObject*</code>, <code>s3:GetBucket*</code> and <code>s3:List*</code> on the archive; <code>addEventNotification</code> writes the bucket's notification configuration and the function's resource-based policy that lets <code>s3.amazonaws.com</code> invoke it, for this bucket only.</li>
+        </ul>
+        <div class="callout why"><span class="label">Why two policies for one call</span><p>S3 invoking the indexer is a call from one service to another. The function's <em>resource-based policy</em> decides whether S3 may invoke it; the function's <em>execution role</em> decides what the code may then do. Stretch X2 removes the first one and shows how quiet that failure is.</p></div>
+      </li>
+      <li class="step" id="p1-s2">
+        <h3>Deploy both stacks</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-FilmReplica Courtside-Film --profile sandbox)</code></pre>
+        <p>About five minutes, one stack after the other. CDK lists the IAM changes (the indexer's and the API function's roles, the replication role, the Batch Replication role used in Stretch X4, and two small custom-resource roles) and asks you to confirm. While it runs, predict: the replication role you just deployed is the starter version of <code>replication-role.permissions.json</code>. Read that file. Will S3 be able to write anything into the replica?</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code> ✅  Courtside-FilmReplica
+…
+ ✅  Courtside-Film
+
+Outputs:
+Courtside-Film.BatchReplicationRoleArn = arn:aws:iam::&lt;sandbox-id&gt;:role/courtside-film-batch-replication
+Courtside-Film.ContractsBucket = courtside-contracts-&lt;sandbox-id&gt;-us-west-2
+Courtside-Film.FilmBucket = courtside-film-&lt;sandbox-id&gt;-us-west-2
+Courtside-Film.FilmUrl = https://&lt;api-id&gt;.execute-api.us-west-2.amazonaws.com/api/film
+Courtside-Film.IndexTable = courtside-film-index
+Courtside-Film.IndexerFunction = courtside-film-indexer
+Courtside-Film.ReplicaBucket = courtside-film-replica-&lt;sandbox-id&gt;-us-east-1
+Courtside-Film.ReplicationRoleName = courtside-film-replication</code></pre></div>
+        <div class="callout trap"><span class="label">Exam trap</span><p>Replication requires versioning on <em>both</em> buckets. S3 checks the configuration it is given when you save it, but it does not test the role: a role that cannot write to the destination is accepted, and every object then fails later, one by one. Keep the two failure points apart: what S3 refuses when you write the rule, and what fails silently at replication time.</p></div>
+      </li>
+      <li class="step" id="p1-s3">
+        <h3>Upload some film and watch the panel light up</h3>
+        <pre data-lang="bash"><code>python tools/lab06.py upload
+python tools/lab06.py check index
+python tools/courtside.py open</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Uploading 6 stand-in film(s) to s3://courtside-film-&lt;sandbox-id&gt;-us-west-2/film/
+  uploaded  film/g001.film  &lt;n&gt; KB  version &lt;version-id&gt;
+  …
+  waiting: the indexer to record them (up to 60 s)…
+Indexed. The film panel shows them on its next refresh (or reload the page).</code></pre></div>
+        <p>Each "film" is 160 to 320 KB of filler for one game from the season schedule, with the teams and the date as user metadata (<code>x-amz-meta-home</code> and so on). Open the address <code>open</code> printed: the <strong>Game film</strong> panel, which said "Not built yet: Lab 6 adds this", lists six games with their size, upload time and a version count of 1.</p>
+        <div class="callout why"><span class="label">Why the indexer asks S3 instead of trusting the event</span><p>S3 event notifications are delivered at least once and not necessarily in order. Read <code>src/lab06/indexer/handler.py</code>: for each event it lists the versions of that one key and writes what S3 says now. A duplicate or late event then changes nothing, and a delete-marker removal (Part 3) shows up correctly even though the event only says "something was removed".</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-2">Part 2 · Lifecycle rules you write</h2>
+    <p class="lab-part">You write the archive's lifecycle configuration in the JSON the S3 API and the exam use. The stack loads the file (<code>infra/lib/lab06/lifecycle.ts</code> translates it to CloudFormation's spelling of the same rules), so the rules are part of the template. If you set them with the CLI (<code>put-bucket-lifecycle-configuration</code>) instead, the next deploy that touched the bucket could quietly replace them with whatever the template says.</p>
+    <ol class="steps">
+      <li class="step" id="p2-s1">
+        <h3>Write the rules</h3>
+        <p>Open <code>infra/policies/lab06/film-lifecycle.json</code>. It already has one rule, which aborts multipart uploads that stall for 7 days. Add a second rule, <code>film-tiering</code>, for keys under <code>film/</code>, that meets the league's requirements:</p>
+        <ol>
+          <li>Film is watched in the week after a game, now and then during the season, and almost never after it: current versions move to <code>STANDARD_IA</code> 30 days after upload, and to S3 Glacier Flexible Retrieval (<code>GLACIER</code>) after 180 days.</li>
+          <li>When a film is replaced or deleted, its old version is kept 30 days (time to notice a mistake), then removed.</li>
+          <li>A delete marker with no versions left behind it is removed too.</li>
+        </ol>
+        <p>The element names you need: <code>Transitions</code> (each with <code>Days</code> and <code>StorageClass</code>), <code>NoncurrentVersionExpiration</code> (with <code>NoncurrentDays</code>) and <code>Expiration</code> (with <code>ExpiredObjectDeleteMarker</code>).</p>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>One rule can hold all three actions. Its filter is <code>"Filter": { "Prefix": "film/" }</code>. Both transitions go in the same <code>Transitions</code> list. <code>Days</code> always counts from the object's creation, not from the previous transition.</p></div></details>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="json"><code>{
+  "ID": "film-tiering",
+  "Status": "Enabled",
+  "Filter": { "Prefix": "film/" },
+  "Transitions": [
+    { "Days": 30, "StorageClass": "STANDARD_IA" },
+    { "Days": 180, "StorageClass": "GLACIER" }
+  ],
+  "NoncurrentVersionExpiration": { "NoncurrentDays": 30 },
+  "Expiration": { "ExpiredObjectDeleteMarker": true }
+}</code></pre><p>This goes in the <code>Rules</code> list after the existing rule. The full file is <code>infra/policies/lab06-solutions/film-lifecycle.json</code>. Copy it into your own file: every deploy of <code>Courtside-Film</code> builds from <code>infra/policies/lab06/</code>, so an answer that lives only in the solutions folder disappears on the next plain deploy. If you would rather run this lab on all its worked answers from now on, <code>python tools/courtside.py solutions 06 on</code> makes every later deploy use them.</p></div></details>
+        <div class="callout rule"><span class="label">Rule to keep</span><p>S3 will not move an object to Standard-IA or One Zone-IA sooner than 30 days after it is created, and a single rule may not move an object out of a class before that class's minimum storage duration has passed: Standard-IA's is 30 days, so the Glacier step must be at least 30 days after the IA step. Glacier Instant Retrieval and Glacier Flexible Retrieval have 90-day minimums and Deep Archive 180; leaving early is billed as if you had stayed. Lifecycle also moves objects only down the classes, never back up. This lab's translator stops synth, with a message, on anything S3 would refuse when the rule is saved: IA sooner than 30 days, a step sooner than the previous class's minimum, a move back up, two conditions in a <code>Filter</code> without <code>And</code>, a number or <code>true</code> written in quotes.</p></div>
+      </li>
+      <li class="step" id="p2-s2">
+        <h3>Deploy and read the rules back from S3</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Film --profile sandbox)
+eval "$(python tools/lab06.py env)"
+aws s3api get-bucket-lifecycle-configuration --bucket "$FILM_BUCKET" \
+  --query 'Rules[].ID' --output text --profile sandbox
+python tools/lab06.py check lifecycle</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>abort-stalled-uploads	film-tiering
+
+Part 2 · the lifecycle rules are in place
+        2 rule(s) on the bucket: abort-stalled-uploads, film-tiering
+  PASS  Film moves to STANDARD_IA after 30 days  …
+  PASS  Film moves to GLACIER after 180 days  …
+  PASS  Old (noncurrent) versions expire 30 days after they are replaced  …
+  PASS  Delete markers left with no versions behind them are removed
+  PASS  Stalled multipart uploads are aborted after 7 days  …
+
+All checks pass.</code></pre></div>
+        <p>The deploy takes about a minute. Run the <code>get-bucket-lifecycle-configuration</code> command once more without <code>--query</code> to see the whole document S3 stores. Notice <code>TransitionDefaultMinimumObjectSize</code>: since September 2024, by default, S3 Lifecycle does not transition objects smaller than 128 KB at all, because a transition request per tiny object costs more than it saves. That is why the stand-in films are 160 KB or more.</p>
+        <div class="callout trap"><span class="label">What you will not see today</span><p>Lifecycle runs on AWS's schedule, not yours. Rules are evaluated about once a day and the actions are queued and carried out asynchronously, so nothing in this sitting will move. In about 30 days, <code>aws s3api list-object-versions --bucket "$FILM_BUCKET" --prefix film/ --query 'Versions[].[Key,StorageClass]' --output text --profile sandbox</code> should start showing <code>STANDARD_IA</code>; the page cannot promise you the day. What you can prove today is that the rules are in place, which you just did.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-3">Part 3 · Delete a film, bring it back</h2>
+    <p class="lab-part">Versioning is why the archive bucket exists in this form. A delete in a versioned bucket does not remove data: it puts a <em>delete marker</em> on top, and the marker becomes what a plain GET sees.</p>
+    <ol class="steps">
+      <li class="step" id="p3-s1">
+        <h3>Delete g003's film</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab06.py env)"
+aws s3api delete-object --bucket "$FILM_BUCKET" --key film/g003.film --profile sandbox
+aws s3api head-object --bucket "$FILM_BUCKET" --key film/g003.film --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>{
+    "DeleteMarker": true,
+    "VersionId": "&lt;marker-version-id&gt;"
+}
+
+An error occurred (404) when calling the HeadObject operation: Not Found</code></pre></div>
+        <p>Look at the panel (it refreshes every 20 seconds): g003 is gone, and the footer says one film is hidden behind a delete marker. The indexer saw an <code>ObjectRemoved:DeleteMarkerCreated</code> event, asked S3, and recorded the film as hidden.</p>
+      </li>
+      <li class="step" id="p3-s2">
+        <h3>See what S3 really holds</h3>
+        <pre data-lang="bash"><code>python tools/lab06.py versions --game g003
+aws s3api list-object-versions --bucket "$FILM_BUCKET" --prefix film/g003.film \
+  --query '{versions: Versions[].[VersionId,IsLatest,Size], markers: DeleteMarkers[].[VersionId,IsLatest]}' --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>s3://courtside-film-&lt;sandbox-id&gt;-us-west-2/film/g003.film
+  marker   &lt;marker-version-id&gt;           &lt;time&gt;  latest
+  version  &lt;version-id&gt;                  &lt;time&gt;          &lt;n&gt; B
+{
+    "versions": [
+        [
+            "&lt;version-id&gt;",
+            false,
+            &lt;n&gt;
+        ]
+    ],
+    "markers": [
+        [
+            "&lt;marker-version-id&gt;",
+            true
+        ]
+    ]
+}</code></pre></div>
+        <p>The film's data is untouched. The marker has its own version id, has no data, and is the latest entry for the key, which is why a GET without a version id answers 404.</p>
+      </li>
+      <li class="step" id="p3-s3">
+        <h3>Bring it back: write the command yourself</h3>
+        <p>Undeleting is deleting the delete marker. Write the S3 API <code>delete-object</code> command that removes exactly the marker (and nothing else). The first line below puts the marker's version id into <code>MARKER</code>.</p>
+        <pre data-lang="bash"><code>MARKER=$(aws s3api list-object-versions --bucket "$FILM_BUCKET" --prefix film/g003.film \
+  --query 'DeleteMarkers[?IsLatest].VersionId' --output text --profile sandbox)
+echo "$MARKER"
+YOUR S3API COMMAND HERE</code></pre>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>A delete that names a version id is a permanent delete of that one version. Name the marker's version id, and the marker is gone for good while the film's real version is untouched. Never run it with the film's own version id: that would delete the film for real, with no way back.</p></div></details>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="bash"><code>aws s3api delete-object --bucket "$FILM_BUCKET" --key film/g003.film --version-id "$MARKER" --profile sandbox</code></pre><p>S3 answers <code>"DeleteMarker": true</code> and the marker's version id: what you permanently deleted was a marker.</p></div></details>
+        <pre data-lang="bash"><code>python tools/lab06.py check versions</code></pre>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p>g003 is back on the panel within 20 seconds, still with one version. <code>check versions</code> passes: no film is hidden, and the API lists what S3 holds.</p></div>
+        <div class="callout trap"><span class="label">Exam trap</span><p>Versioning protects against overwrites and plain deletes, not against a permanent delete by version id from someone allowed to do it. The exam's answers for that are MFA delete (only the root user can turn it on, with the CLI), Object Lock (Part 5), or replication to a bucket the deleter cannot touch. Versioning can be suspended but never turned off again once it has been on.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-4">Part 4 · Replication that copies nothing</h2>
+    <p class="lab-part">The archive has had a replication rule since Part 1. Every film you uploaded should already be in <code>us-east-1</code>. Go and look.</p>
+    <ol class="steps">
+      <li class="step" id="p4-s1">
+        <h3>The symptom: an empty replica</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab06.py env)"
+aws s3api get-bucket-replication --bucket "$FILM_BUCKET" \
+  --query 'ReplicationConfiguration.Rules[].[ID,Status,Filter.Prefix,Destination.Bucket]' --output text --profile sandbox
+aws s3 ls "s3://$REPLICA_BUCKET/film/" --region us-east-1 --profile sandbox
+echo "exit $?"</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>film-to-us-east-1	Enabled	film/	arn:aws:s3:::courtside-film-replica-&lt;sandbox-id&gt;-us-east-1
+exit 1</code></pre></div>
+        <p>The rule is enabled and names the right bucket, the films have been in the source for half an hour, and the replica lists nothing (the CLI's <code>s3 ls</code> exits 1 when there is nothing to list). No error appeared anywhere: the uploads succeeded.</p>
+        <p><strong>Where AWS tells you why:</strong> every object in a source bucket that a replication rule covers carries a replication status. Read it:</p>
+        <pre data-lang="bash"><code>aws s3api head-object --bucket "$FILM_BUCKET" --key film/g001.film \
+  --query '[VersionId,ReplicationStatus]' --output text --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>&lt;version-id&gt;	FAILED</code></pre></div>
+        <p>Source objects show <code>PENDING</code>, <code>COMPLETED</code> or <code>FAILED</code>; replicas show <code>REPLICA</code>. <code>PENDING</code> means "not yet", and also covers temporary trouble such as a Region being unavailable: S3 keeps trying. <code>FAILED</code> means S3 tried and was refused for something that will not fix itself, such as missing permissions on the role, the key, or the bucket.</p>
+      </li>
+      <li class="step" id="p4-s2">
+        <h3>Diagnose: what may the role do?</h3>
+        <pre data-lang="bash"><code>aws iam get-role-policy --role-name "$REPLICATION_ROLE" --policy-name replication \
+  --query 'PolicyDocument.Statement[].[Sid,Resource]' --output text --profile sandbox
+aws iam simulate-principal-policy \
+  --policy-source-arn "arn:aws:iam::${ACCOUNT_ID}:role/$REPLICATION_ROLE" \
+  --action-names s3:GetObjectVersionForReplication s3:ReplicateObject \
+  --resource-arns "arn:aws:s3:::$FILM_BUCKET/film/g001.film" "arn:aws:s3:::$REPLICA_BUCKET/film/g001.film" \
+  --query 'EvaluationResults[].[EvalActionName, ResourceSpecificResults[].[EvalResourceName,EvalResourceDecision]]' --output text --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>ReadTheReplicationRulesAndListTheSource	arn:aws:s3:::courtside-film-&lt;sandbox-id&gt;-us-west-2
+ReadEachSourceVersionForReplication	arn:aws:s3:::courtside-film-&lt;sandbox-id&gt;-us-west-2/*
+s3:GetObjectVersionForReplication
+arn:aws:s3:::courtside-film-&lt;sandbox-id&gt;-us-west-2/film/g001.film	&lt;decision&gt;
+arn:aws:s3:::courtside-film-replica-&lt;sandbox-id&gt;-us-east-1/film/g001.film	&lt;decision&gt;
+s3:ReplicateObject
+arn:aws:s3:::courtside-film-&lt;sandbox-id&gt;-us-west-2/film/g001.film	&lt;decision&gt;
+arn:aws:s3:::courtside-film-replica-&lt;sandbox-id&gt;-us-east-1/film/g001.film	&lt;decision&gt;</code></pre></div>
+        <p>The simulator evaluates each action against each resource: each action prints on its own line, followed by one line per resource with its decision (<code>allowed</code>, <code>implicitDeny</code> when no statement allows it, or <code>explicitDeny</code>). Two of the four pairs are meaningless (reading for replication from the replica, writing a replica into the source); look at the other two.</p>
+        <div class="callout trap"><span class="label">Reading the simulator</span><p>With more than one <code>--resource-arns</code>, the top-level <code>EvalResourceName</code> and <code>EvalDecision</code> only summarise each action across all of them: the resource shows as a pattern such as <code>arn:aws:s3:::${BucketName}/${KeyName}</code>. The answer per resource is in <code>ResourceSpecificResults</code>, which is what the query above reads.</p></div>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>Replication is two halves: S3, acting as the role, reads each new version from the source, then writes it into the destination. Which half does the policy cover? Which <code>Resource</code> never appears in it?</p></div></details>
+        <details class="reveal"><summary>Answer</summary><div class="reveal-body"><p>The starter policy lets the role read the replication configuration, list the source and read each source version, but has no statement on the destination. <code>s3:ReplicateObject</code> on <code>arn:aws:s3:::&lt;replica&gt;/*</code> is <code>implicitDeny</code>, so every write into the replica was refused and every film went to <code>FAILED</code>. S3 never checked this when the rule was saved: it only needs to be able to pass the role.</p></div></details>
+      </li>
+      <li class="step" id="p4-s3">
+        <h3>Fix it: write the missing statement</h3>
+        <p>Add a third statement to <code>infra/policies/lab06/replication-role.permissions.json</code> that lets the role write replicas, replicate delete markers and replicate tags into the destination. The placeholder <code>__REPLICA_BUCKET__</code> is replaced with the replica's name at synth, just as <code>__FILM_BUCKET__</code> is. Then deploy, and give IAM a moment:</p>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Film --profile sandbox)
+sleep 20
+python tools/lab06.py upload --force
+python tools/lab06.py check replication</code></pre>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="json"><code>{
+  "Sid": "WriteReplicasIntoTheDestination",
+  "Effect": "Allow",
+  "Action": ["s3:ReplicateObject", "s3:ReplicateDelete", "s3:ReplicateTags"],
+  "Resource": "arn:aws:s3:::__REPLICA_BUCKET__/*"
+}</code></pre><p>The whole file is in <code>infra/policies/lab06-solutions/replication-role.permissions.json</code>. Copy it into your own file: every deploy of <code>Courtside-Film</code> builds from <code>infra/policies/lab06/</code>, so an answer that lives only in the solutions folder disappears on the next plain deploy. If you would rather run this lab on all its worked answers from now on, <code>python tools/courtside.py solutions 06 on</code> makes every later deploy use them.</p></div></details>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Part 4 · replication to us-east-1 works
+  PASS  A replication rule is enabled  (film-to-us-east-1: Enabled)
+  PASS  The newest film version replicated (film/g006.film)  (ReplicationStatus COMPLETED)
+  PASS  The same version is in the us-east-1 replica  (ReplicationStatus REPLICA)
+
+All checks pass.</code></pre></div>
+        <p>Why <code>upload --force</code>? <code>FAILED</code> is final for that version. Fixing the role does not make S3 retry: only new writes replicate. <code>--force</code> writes a new version of each film; those replicate within seconds to a few minutes (the check waits up to two minutes). The panel now shows 2 versions for every film. If the check still says <code>FAILED</code>, the role's new statement had not reached S3 yet: wait a minute, then run the <code>upload --force</code> and the check again.</p>
+        <pre data-lang="bash"><code>aws s3 ls "s3://$REPLICA_BUCKET/film/" --region us-east-1 --profile sandbox
+aws s3api head-object --bucket "$FILM_BUCKET" --key film/g001.film \
+  --query '[VersionId,ReplicationStatus]' --output text --profile sandbox</code></pre>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p>The replica lists six films. The newest version of <code>film/g001.film</code> says <code>COMPLETED</code>, and in the replica the same version id says <code>REPLICA</code>: replication keeps version ids. The first versions you uploaded are still <code>FAILED</code>, and will stay so. Stretch X4 replicates them with Batch Replication, the tool AWS gives you for objects that existed before replication worked.</p></div>
+        <div class="callout trap"><span class="label">Exam trap</span><p>What replication does not copy: objects that were in the bucket before the rule (use Batch Replication), versions that failed, permanent deletes by version id (never replicated, so a malicious delete in the source cannot reach the replica), and delete markers unless the rule says so. This rule has <code>DeleteMarkerReplication</code> disabled, so the g003 delete in Part 3 would never have reached <code>us-east-1</code>. Also: S3 Lifecycle will not transition or expire a version whose replication status is <code>PENDING</code> or <code>FAILED</code>.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-5">Part 5 · The administrator who cannot delete</h2>
+    <p class="lab-part">The league keeps signed player contracts in their own bucket with Object Lock: every new version is locked in <em>governance</em> mode for 1 day by default. You are signed in with <code>AdministratorAccess</code>.</p>
+    <ol class="steps">
+      <li class="step" id="p5-s1">
+        <h3>Store a contract</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab06.py env)"
+aws s3api get-object-lock-configuration --bucket "$CONTRACTS_BUCKET" --profile sandbox
+printf 'Falcons #3 Arlo Pennington: two seasons, signed.\n' &gt; fal-03.txt
+aws s3 cp fal-03.txt "s3://$CONTRACTS_BUCKET/contracts/falcons/fal-03.txt" --checksum-algorithm CRC32 --profile sandbox
+aws s3api get-object-retention --bucket "$CONTRACTS_BUCKET" --key contracts/falcons/fal-03.txt --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>{
+    "ObjectLockConfiguration": {
+        "ObjectLockEnabled": "Enabled",
+        "Rule": {
+            "DefaultRetention": {
+                "Mode": "GOVERNANCE",
+                "Days": 1
+            }
+        }
+    }
+}
+upload: ./fal-03.txt to s3://courtside-contracts-&lt;sandbox-id&gt;-us-west-2/contracts/falcons/fal-03.txt
+{
+    "Retention": {
+        "Mode": "GOVERNANCE",
+        "RetainUntilDate": "&lt;this time tomorrow&gt;"
+    }
+}</code></pre></div>
+        <p>You set no retention on the upload; the bucket's default did it. S3 requires an integrity checksum on uploads to a bucket with Object Lock, which is what <code>--checksum-algorithm CRC32</code> sends.</p>
+      </li>
+      <li class="step" id="p5-s2">
+        <h3>Break: try to delete it</h3>
+        <pre data-lang="bash"><code>V=$(aws s3api list-object-versions --bucket "$CONTRACTS_BUCKET" --prefix contracts/falcons/fal-03.txt \
+  --query 'Versions[0].VersionId' --output text --profile sandbox)
+aws s3api delete-object --bucket "$CONTRACTS_BUCKET" --key contracts/falcons/fal-03.txt --profile sandbox
+aws s3api delete-object --bucket "$CONTRACTS_BUCKET" --key contracts/falcons/fal-03.txt --version-id "$V" --profile sandbox</code></pre>
+        <p><strong>Symptom:</strong> the first delete "works" (<code>"DeleteMarker": true</code>), the second is refused with <code>AccessDenied</code>, and its message mentions Object Lock. You are an administrator with <code>s3:*</code>.</p>
+        <details class="reveal"><summary>Why did the first delete succeed?</summary><div class="reveal-body"><p>A delete without a version id never removes data in a versioned bucket; it adds a delete marker. Object Lock protects <em>versions</em>, so it has no reason to stop a marker. The contract is still there, under the marker. Only the second command, a permanent delete of the locked version, meets the lock.</p></div></details>
+        <p><strong>Where AWS tells you why:</strong> the version's retention, and the identity you are using.</p>
+        <pre data-lang="bash"><code>aws s3api get-object-retention --bucket "$CONTRACTS_BUCKET" --key contracts/falcons/fal-03.txt \
+  --version-id "$V" --profile sandbox
+aws sts get-caller-identity --query Arn --output text --profile sandbox</code></pre>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>Governance mode can be overridden, but only when two things are true at once: the caller has a particular permission, and the request explicitly asks to override. Your administrator role covers the first. Read the options of the CLI's <code>delete-object</code> help for the second.</p></div></details>
+        <details class="reveal"><summary>Answer</summary><div class="reveal-body"><p>To delete or shorten a governance-mode lock you need <code>s3:BypassGovernanceRetention</code> (included in <code>AdministratorAccess</code>) <em>and</em> the request header <code>x-amz-bypass-governance-retention: true</code>, which the CLI sends with <code>--bypass-governance-retention</code>. Permission without the header is refused, so nobody bypasses a lock by accident. The S3 console sends the header by default, which is why this break uses the CLI.</p></div></details>
+        <p><strong>Fix it yourself:</strong> repeat the permanent delete with the override.</p>
+        <pre data-lang="bash"><code>YOUR S3API COMMAND HERE</code></pre>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="bash"><code>aws s3api delete-object --bucket "$CONTRACTS_BUCKET" --key contracts/falcons/fal-03.txt \
+  --version-id "$V" --bypass-governance-retention --profile sandbox</code></pre></div></details>
+        <p>The delete marker from the first command is still there (markers are not locked). It is harmless and goes with the teardown.</p>
+      </li>
+      <li class="step" id="p5-s3">
+        <h3>Then a legal hold, which no retention setting lifts</h3>
+        <pre data-lang="bash"><code>printf 'Comets #7: one season, under league review.\n' &gt; com-07.txt
+aws s3 cp com-07.txt "s3://$CONTRACTS_BUCKET/contracts/comets/com-07.txt" --checksum-algorithm CRC32 --profile sandbox
+aws s3api put-object-legal-hold --bucket "$CONTRACTS_BUCKET" --key contracts/comets/com-07.txt \
+  --legal-hold Status=ON --profile sandbox
+W=$(aws s3api list-object-versions --bucket "$CONTRACTS_BUCKET" --prefix contracts/comets/com-07.txt \
+  --query 'Versions[0].VersionId' --output text --profile sandbox)
+aws s3api delete-object --bucket "$CONTRACTS_BUCKET" --key contracts/comets/com-07.txt \
+  --version-id "$W" --bypass-governance-retention --profile sandbox
+aws s3api get-object-legal-hold --bucket "$CONTRACTS_BUCKET" --key contracts/comets/com-07.txt \
+  --version-id "$W" --profile sandbox</code></pre>
+        <p>The delete with the bypass is refused this time. <code>get-object-legal-hold</code> shows <code>"Status": "ON"</code>. A legal hold is independent of retention: the bypass header overrides governance retention, not holds, and the hold would outlive the retention date too. Only someone with <code>s3:PutObjectLegalHold</code> switching it off releases the version:</p>
+        <pre data-lang="bash"><code>aws s3api put-object-legal-hold --bucket "$CONTRACTS_BUCKET" --key contracts/comets/com-07.txt \
+  --version-id "$W" --legal-hold Status=OFF --profile sandbox
+aws s3api delete-object --bucket "$CONTRACTS_BUCKET" --key contracts/comets/com-07.txt \
+  --version-id "$W" --bypass-governance-retention --profile sandbox
+rm -f fal-03.txt com-07.txt
+python tools/lab06.py check lock</code></pre>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p><code>check lock</code> passes: the default retention is governance, no legal hold is left on, a fresh locked probe refuses a plain permanent delete, and the same delete with the bypass succeeds.</p></div>
+        <div class="callout why"><span class="label">Why not compliance mode</span><p>In compliance mode nobody can delete a locked version or shorten its retention before the date, not an administrator and not the root user; the only early way out is closing the account. That is the point for regulated records, and it is exactly why a lab that must be able to tear itself down uses governance: a compliance lock set by mistake would hold your sandbox's bucket hostage until its date. Use governance to test retention settings, then compliance when the rule really is "no one, ever".</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x1">Stretch X1 · Storage classes by hand</h2>
+    <p class="lab-part">Optional. Put one tiny object in each of three classes under <code>classes/</code> (outside <code>film/</code>, so it is neither indexed nor replicated) and see what reading each one needs. Glacier Instant Retrieval and Glacier Flexible Retrieval bill a 90-day minimum, and IA classes bill objects as at least 128 KB: for three tiny objects that is a fraction of a cent.</p>
+    <ol class="steps">
+      <li class="step" id="x1-s1">
+        <h3>Write, then try to read</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab06.py env)"
+printf 'storage class test\n' &gt; class-test.txt
+aws s3 cp class-test.txt "s3://$FILM_BUCKET/classes/ia.txt" --storage-class STANDARD_IA --profile sandbox
+aws s3 cp class-test.txt "s3://$FILM_BUCKET/classes/glacier-ir.txt" --storage-class GLACIER_IR --profile sandbox
+aws s3 cp class-test.txt "s3://$FILM_BUCKET/classes/glacier.txt" --storage-class GLACIER --profile sandbox
+aws s3api get-object --bucket "$FILM_BUCKET" --key classes/glacier-ir.txt --profile sandbox out-ir.txt
+aws s3api get-object --bucket "$FILM_BUCKET" --key classes/glacier.txt --profile sandbox out-glacier.txt</code></pre>
+        <p>Standard-IA and Glacier Instant Retrieval read straight away (you pay a per-gigabyte retrieval fee instead of waiting). The Glacier Flexible Retrieval read fails with <code>InvalidObjectState</code>: the object is archived. Ask for a temporary copy and watch the request:</p>
+        <pre data-lang="bash"><code>aws s3api restore-object --bucket "$FILM_BUCKET" --key classes/glacier.txt \
+  --restore-request '{"Days": 1, "GlacierJobParameters": {"Tier": "Standard"}}' --profile sandbox
+aws s3api head-object --bucket "$FILM_BUCKET" --key classes/glacier.txt \
+  --query '[StorageClass,Restore]' --output text --profile sandbox
+rm -f class-test.txt out-ir.txt out-glacier.txt</code></pre>
+        <p><code>Restore</code> says <code>ongoing-request="true"</code>. A Standard-tier restore takes hours, so check again tomorrow, when it shows an expiry date and the GET works. The storage class stays <code>GLACIER</code>: a restore makes a temporary copy, it does not move the object.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x2">Stretch X2 · The silent indexer</h2>
+    <p class="lab-part">Optional. This break is injected through the API, because S3 will not even save a notification configuration whose function it may not invoke, so no deploy can produce it.</p>
+    <ol class="steps">
+      <li class="step" id="x2-s1">
+        <h3>Break it and upload</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab06.py env)"
+python tools/lab06.py break silent-indexer
+python tools/lab06.py upload --game g007</code></pre>
+        <p><strong>Symptom:</strong> the upload succeeds, then the tool waits a minute and says the film was not indexed. The panel never shows g007. Nothing errored anywhere you can see.</p>
+        <pre data-lang="bash"><code>aws logs tail "/aws/lambda/$INDEXER_FN" --since 5m --profile sandbox
+aws lambda get-policy --function-name "$INDEXER_FN" --profile sandbox</code></pre>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>The logs have nothing from the last five minutes: the function never ran, so its code and its execution role are not the problem. Who decides whether S3 may call the function at all? <code>get-policy</code> answers <code>ResourceNotFoundException</code> when a function has no resource-based policy.</p></div></details>
+        <details class="reveal"><summary>Answer</summary><div class="reveal-body"><p>The statement that let <code>s3.amazonaws.com</code> invoke the function, for this bucket, was removed. S3 calls the function asynchronously and nothing reports the refusal to the uploader. Events from the gap are not redelivered. One more consequence: S3 checks every destination each time the notification configuration is saved, so while the permission is missing, a deploy that changes the bucket's notifications fails with <code>Unable to validate the following destination configurations</code>. Fix this before you deploy again.</p></div></details>
+        <p><strong>Fix it yourself:</strong> write the Lambda <code>add-permission</code> command that lets S3 invoke <code>$INDEXER_FN</code>, only for events from <code>$FILM_BUCKET</code> in account <code>$ACCOUNT_ID</code>. Then write g007 again:</p>
+        <pre data-lang="bash"><code>YOUR LAMBDA COMMAND HERE
+python tools/lab06.py upload --game g007 --force
+python tools/lab06.py check index</code></pre>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="bash"><code>aws lambda add-permission --function-name "$INDEXER_FN" --statement-id s3-invoke-film \
+  --action lambda:InvokeFunction --principal s3.amazonaws.com \
+  --source-arn "arn:aws:s3:::$FILM_BUCKET" --source-account "$ACCOUNT_ID" --profile sandbox</code></pre><p><code>--source-account</code> matters because bucket names are global: without it, a bucket with the same name in another account (after you deleted yours) could invoke your function. Or run <code>python tools/lab06.py restore silent-indexer</code>, which puts back the original statement.</p></div></details>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x3">Stretch X3 · Presigned URLs</h2>
+    <p class="lab-part">Optional. The archive is private (Block Public Access on, no bucket policy for anyone else). A presigned URL lends one person your permission to GET one object for a while, without an AWS identity of their own.</p>
+    <ol class="steps">
+      <li class="step" id="x3-s1">
+        <h3>Sign, use, expire</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab06.py env)"
+URL=$(aws s3 presign "s3://$FILM_BUCKET/film/g001.film" --expires-in 120 --profile sandbox)
+curl -s -o /dev/null -w '%{http_code}\n' "$URL"
+curl -s -o /dev/null -w '%{http_code}\n' "https://$FILM_BUCKET.s3.us-west-2.amazonaws.com/film/g001.film"
+sleep 125
+curl -s -o /dev/null -w '%{http_code}\n' "$URL"</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>200
+403
+403</code></pre></div>
+        <p>The URL carries your signature, so it can do exactly what you could do, for at most the time you chose. Signed with temporary credentials, such as the ones your sign-in gives the CLI, it also dies when those credentials expire, whatever <code>--expires-in</code> said. Signing never calls AWS: <code>presign</code> works offline, and a URL for something you may not read is still produced; it just answers 403.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x4">Stretch X4 · Batch Replication for the FAILED versions</h2>
+    <p class="lab-part">Optional, with a small per-job and per-object S3 Batch Operations charge. The first versions you uploaded in Part 1 are still <code>FAILED</code>. Batch Replication re-runs replication for existing objects you choose by replication status. <code>Courtside-Film</code> already created its role, <code>courtside-film-batch-replication</code>; read its policy in <code>infra/policies/lab06/batch-replication.permissions.json</code>.</p>
+    <ol class="steps">
+      <li class="step" id="x4-s1">
+        <h3>Replicate everything that failed</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab06.py env)"
+JOB=$(aws s3control create-job --account-id "$ACCOUNT_ID" --region us-west-2 \
+  --operation '{"S3ReplicateObject": {}}' --report '{"Enabled": false}' --priority 1 \
+  --role-arn "$BATCH_ROLE_ARN" --no-confirmation-required \
+  --manifest-generator "{\"S3JobManifestGenerator\": {\"SourceBucket\": \"arn:aws:s3:::$FILM_BUCKET\", \"EnableManifestOutput\": false, \"Filter\": {\"EligibleForReplication\": true, \"ObjectReplicationStatuses\": [\"FAILED\"]}}}" \
+  --query JobId --output text --profile sandbox)
+echo "$JOB"
+aws s3control describe-job --account-id "$ACCOUNT_ID" --job-id "$JOB" --region us-west-2 \
+  --query 'Job.[Status,ProgressSummary.NumberOfTasksSucceeded,ProgressSummary.NumberOfTasksFailed]' --output text --profile sandbox</code></pre>
+        <p>Repeat the last command every minute or so until the status is <code>Complete</code> (a few minutes: S3 first builds the list of objects). Then list the replica's versions: the old versions arrive with their original version ids.</p>
+        <pre data-lang="bash"><code>aws s3api list-object-versions --bucket "$REPLICA_BUCKET" --prefix film/g001.film --region us-east-1 \
+  --query 'Versions[].[VersionId,LastModified]' --output text --profile sandbox</code></pre>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-6">Part 6 · Wrap up</h2>
+    <ol class="steps">
+      <li class="step" id="p6-s1">
+        <h3>Prove the archive is healthy</h3>
+        <pre data-lang="bash"><code>python tools/lab06.py restore silent-indexer
+python tools/lab06.py check all</code></pre>
+        <p><code>restore silent-indexer</code> changes nothing if S3 may already invoke the indexer. <code>check all</code> runs every part's check: the route and the index, the lifecycle rules, no hidden film, a replicated newest version with its replica in <code>us-east-1</code>, and the contracts lock. Lab 9's stretch part re-encrypts this archive and relies on replication working.</p>
+      </li>
+      <li class="step" id="p6-s2">
+        <h3>Confirm nothing bills by the hour</h3>
+        <pre data-lang="bash"><code>python tools/courtside.py status</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>…
+Nothing is billing by the hour. Only the platform is up.</code></pre></div>
+        <p>This lab deployed no session stack. If <code>status</code> lists one from a stretch part of another lab, run <code>python tools/courtside.py off</code>.</p>
+      </li>
+      <li class="step" id="p6-s3">
+        <h3>What stays, and what it costs</h3>
+        <p><strong>Stays:</strong> <code>Courtside-Film</code> (the archive with its films and versions, its lifecycle and replication rules, the indexer, the index table, <code>GET /api/film</code>, the contracts bucket) and <code>Courtside-FilmReplica</code> (the replicas). The film panel stays live. Idle, all of it costs well under a cent a month: about 3 MB of film per copy of each version, kept in two Regions (S3 Standard is priced per gigabyte-month, so a few megabytes is a rounding error), plus the one-time cross-Region transfer of those megabytes and a dozen table items; the functions, route and roles cost nothing. The noncurrent versions you created expire 30 days after they were replaced, except those still <code>FAILED</code> (Lifecycle leaves those alone; Stretch X4 fixes them).</p>
+        <p><strong>If you ever tear the platform down:</strong> <code>python tools/courtside.py teardown</code> runs <code>python tools/lab06.py cleanup</code> first. It switches off any legal hold and deletes every contract version with the governance bypass, because CDK's automatic emptying of buckets does not send the bypass header and the stack could not delete the contracts bucket otherwise. The archive and the replica empty themselves.</p>
+      </li>
+      <li class="step" id="p6-s4">
+        <h3>Say it back</h3>
+        <div class="check-yourself">
+          <h3>Check yourself</h3>
+          <details class="reveal"><summary>You delete an object in a versioned bucket without a version id. What changes, and how do you undo it?</summary>
+            <div class="reveal-body"><p>S3 adds a delete marker that becomes the latest version, so a plain GET answers 404; no data is removed. Delete the marker by its version id and the previous version is current again.</p></div></details>
+          <details class="reveal"><summary>Replication is enabled and every source object says FAILED. Name a cause, and say what fixing it does for the objects already FAILED.</summary>
+            <div class="reveal-body"><p>The replication role lacks <code>s3:ReplicateObject</code> on the destination (or KMS permissions, or the destination's versioning was suspended). Fixing it helps only new writes; FAILED versions stay FAILED until you write them again or run Batch Replication.</p></div></details>
+          <details class="reveal"><summary>An administrator with s3:* cannot delete a governance-locked version. What two things are needed, and what still blocks it if a legal hold is on?</summary>
+            <div class="reveal-body"><p><code>s3:BypassGovernanceRetention</code> and the <code>x-amz-bypass-governance-retention: true</code> header. A legal hold still blocks it until someone with <code>s3:PutObjectLegalHold</code> turns the hold off; the bypass does not apply to holds.</p></div></details>
+          <details class="reveal"><summary>If the archive held 1 KB files, why would the rule you wrote never move them, and should you change that?</summary>
+            <div class="reveal-body"><p>By default S3 Lifecycle does not transition objects smaller than 128 KB. You could add an <code>ObjectSizeGreaterThan</code> filter to allow smaller ones, but IA bills each object as at least 128 KB and every transition is a request, so for tiny objects the move costs more than it saves.</p></div></details>
+          <details class="reveal"><summary>How did a stack in us-west-2 name a bucket in us-east-1 without any cross-Region reference?</summary>
+            <div class="reveal-body"><p>The replica's name is computed from the account id and the Region, and a bucket ARN contains only the name. The two stacks share no values, only a deploy-order dependency so the destination exists first.</p></div></details>
+        </div>
+      </li>
+    </ol>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

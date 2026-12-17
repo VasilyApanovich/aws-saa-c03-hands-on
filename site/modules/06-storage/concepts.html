@@ -1,0 +1,883 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mental model: storage · Module 6 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+/* Page-local styles. Everything is prefixed st- (storage). */
+figure.diagram.st-fig { overflow-x: auto; }
+figure.diagram.st-fig svg { min-width: 600px; }
+
+.st-play { margin: 24px 0; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.st-hint { margin: 0 0 12px; font-size: 14.5px; color: var(--muted); }
+.st-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 24px; }
+.st-choices { min-width: 0; margin: 0; padding: 0; border: 0; }
+.st-choices legend { padding: 0; margin: 14px 0 8px; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.st-choices label { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 6px; font-size: 14.5px; line-height: 1.4; cursor: pointer; }
+.st-choices input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
+.st-result { margin-top: 18px; padding: 14px 16px; background: var(--allow-soft); border: 1.5px solid var(--allow); border-radius: 8px; }
+.st-result-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 8px; }
+.st-class { font-size: 18px; font-weight: 800; }
+.st-result p { margin: 0 0 8px; font-size: 14.5px; }
+.st-result ul { margin: 0; padding-left: 20px; font-size: 14px; }
+.st-result li { margin: 0 0 4px; }
+
+@media (max-width: 480px) {
+  .st-play { padding: 14px; }
+}
+</style>
+</head>
+<body data-root="../../" data-module="m06" data-page="concepts">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 6 · Mental model</p>
+    <h1>Storage: objects, blocks, files and the paths between them</h1>
+    <p class="lede">After this page you can pick the right storage family for a workload, choose an S3 storage class from its access pattern and its minimum duration, and predict what versioning, replication, encryption and Object Lock will do before you turn them on. You can also say which service moves data into AWS for a given network and timeline.</p>
+    <ul class="chips"><li class="chip">About 70 min</li><li class="chip accent">Exam task 1.3</li><li class="chip accent">Exam task 3.1</li><li class="chip accent">Exam task 4.1</li><li class="chip">Feeds the lab</li></ul>
+  </div>
+
+  <section>
+    <p>Storage questions on the exam look like a list of features, but most of them turn on three questions you can ask of any workload. How does the application address its data: by name, by block offset, or by path? How often will it read the data, and how fast must the answer come back? What must never happen to the data: loss, change, deletion, or exposure? Each section below adds the mechanisms that answer one of those questions.</p>
+    <p>The running example is Courtside's game-film archive. Coaches upload film after each game, scouts watch recent film often and old film rarely, the league office keeps signed contracts that nobody may alter, and an auditor checks that it all stays that way.</p>
+  </section>
+
+  <section class="wide">
+    <h2 id="families">Object, block and file</h2>
+    <p>AWS sells three storage shapes. They differ in the interface the application uses, and the interface decides almost everything else: who can share the data, how it scales, and what it costs.</p>
+
+    <figure class="diagram st-fig">
+      <svg viewBox="0 0 760 300" role="img" aria-labelledby="fig-st-families-title">
+        <title id="fig-st-families-title">Three storage shapes: object storage addressed by key over HTTPS, block storage attached to one instance, and file storage shared by many clients over a network file protocol</title>
+        <defs>
+          <marker id="st-arr-1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <text class="d-title" x="125" y="26" text-anchor="middle">Object (S3)</text>
+        <text class="d-title" x="380" y="26" text-anchor="middle">Block (EBS)</text>
+        <text class="d-title" x="635" y="26" text-anchor="middle">File (EFS, FSx)</text>
+
+        <rect class="d-box" x="45" y="46" width="160" height="40" rx="8"/>
+        <text x="125" y="71" text-anchor="middle">Any client, anywhere</text>
+        <path class="d-line" d="M125 86V126" marker-end="url(#st-arr-1)"/>
+        <text class="d-mono" x="135" y="111">GET /films/g12.mp4</text>
+        <rect class="d-box-accent" x="35" y="128" width="180" height="92" rx="8"/>
+        <text x="125" y="152" text-anchor="middle">Bucket</text>
+        <text class="d-mono" x="125" y="174" text-anchor="middle">key → whole object</text>
+        <text class="d-mono" x="125" y="194" text-anchor="middle">+ metadata</text>
+
+        <rect class="d-box" x="300" y="46" width="160" height="40" rx="8"/>
+        <text x="380" y="71" text-anchor="middle">One EC2 instance</text>
+        <path class="d-line" d="M380 86V126" marker-end="url(#st-arr-1)"/>
+        <text class="d-mono" x="390" y="111">read block 4096</text>
+        <rect class="d-box-accent" x="290" y="128" width="180" height="92" rx="8"/>
+        <text x="380" y="152" text-anchor="middle">Volume</text>
+        <text class="d-mono" x="380" y="174" text-anchor="middle">fixed-size blocks</text>
+        <text class="d-mono" x="380" y="194" text-anchor="middle">same AZ only</text>
+
+        <rect class="d-box" x="537" y="46" width="52" height="40" rx="8"/>
+        <text x="563" y="71" text-anchor="middle">EC2</text>
+        <rect class="d-box" x="595" y="46" width="52" height="40" rx="8"/>
+        <text x="621" y="71" text-anchor="middle">EC2</text>
+        <rect class="d-box" x="653" y="46" width="80" height="40" rx="8"/>
+        <text x="693" y="71" text-anchor="middle">On-prem</text>
+        <path class="d-line" d="M563 86V126" marker-end="url(#st-arr-1)"/>
+        <path class="d-line" d="M621 86V126" marker-end="url(#st-arr-1)"/>
+        <path class="d-line" d="M693 86V126" marker-end="url(#st-arr-1)"/>
+        <rect class="d-box-accent" x="545" y="128" width="180" height="92" rx="8"/>
+        <text x="635" y="152" text-anchor="middle">File system</text>
+        <text class="d-mono" x="635" y="174" text-anchor="middle">/films/2026/g12.mp4</text>
+        <text class="d-mono" x="635" y="194" text-anchor="middle">NFS or SMB, locks</text>
+
+        <text class="d-muted" x="125" y="248" text-anchor="middle">Replace whole objects,</text>
+        <text class="d-muted" x="125" y="266" text-anchor="middle">effectively unlimited capacity</text>
+        <text class="d-muted" x="380" y="248" text-anchor="middle">Lowest latency, in-place edits,</text>
+        <text class="d-muted" x="380" y="266" text-anchor="middle">a disk for one machine</text>
+        <text class="d-muted" x="635" y="248" text-anchor="middle">Shared directory tree,</text>
+        <text class="d-muted" x="635" y="266" text-anchor="middle">many readers and writers</text>
+      </svg>
+      <figcaption>The interface decides who can share the data: an object store serves anyone with permission, a volume serves one instance, a file system serves many clients at once.</figcaption>
+    </figure>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Object</th><th>Block</th><th>File</th></tr></thead>
+      <tbody>
+        <tr><th>How you address data</th><td>A key in a flat namespace, over HTTPS API calls</td><td>A block offset on a device the operating system formats</td><td>A path in a directory tree, over NFS (Network File System) or SMB (Server Message Block)</td></tr>
+        <tr><th>Change part of the data</th><td>No. You write a new object (or a new version)</td><td>Yes, any block in place</td><td>Yes, any byte range, with file locking</td></tr>
+        <tr><th>Who can use it</th><td>Any client with network access and permission</td><td>One instance in the same Availability Zone (AZ), with narrow exceptions</td><td>Thousands of clients at once, including on-premises ones</td></tr>
+        <tr><th>Capacity</th><td>Grows without provisioning</td><td>You provision a size and pay for it, used or not</td><td>EFS grows on its own; FSx is provisioned</td></tr>
+        <tr><th>Typical use</th><td>Media, backups, data lakes, static websites</td><td>Boot disks, databases on EC2</td><td>Shared content, home directories, lift-and-shift applications</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout why"><span class="label">Why</span><p>Object storage scales without limit because it gives up two things a disk offers: partial updates and a real directory tree. Without them, S3 can spread objects across many machines and store each one independently. Every time you need those two things, you pay for them with a block or file service that has a size, a location and a server behind it.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A legacy application on three EC2 instances expects a shared POSIX directory. Why is S3 the wrong first answer?</summary>
+        <div class="reveal-body"><p>The application addresses data by path and may edit files in place and rely on locks. S3 is addressed by key and replaces whole objects. A file service (EFS for Linux) gives the shared directory without rewriting the application.</p></div></details>
+      <details class="reveal"><summary>Why can an EBS volume not be mounted by an instance in another AZ?</summary>
+        <div class="reveal-body"><p>A volume is a network block device replicated inside one AZ to keep latency low. To move it, you take a snapshot (stored regionally) and create a new volume from it in the other AZ.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="s3-model">How S3 is put together</h2>
+    <p>Amazon Simple Storage Service (S3) has two kinds of thing. A <strong>bucket</strong> is a container with a globally unique name that lives in one Region. An <strong>object</strong> is a blob of bytes plus metadata, stored under a <strong>key</strong>. The key <code>films/2026/falcons-vs-comets.mp4</code> looks like a path, but S3 has no folders. The console shows prefixes as folders because people expect them; to S3 the slash is just a character.</p>
+    <p>That flat design explains two things you will meet later. Prefixes matter for performance, because request-rate limits apply per prefix, so spreading keys across prefixes raises the total rate your application can reach. And "moving a folder" is really copying every object to a new key and deleting the old one.</p>
+
+    <h3>Consistency</h3>
+    <p>Since December 2020, S3 gives strong read-after-write consistency for all objects in all Regions, at no extra cost. After a successful write or delete, the next read or list sees it. Older study material that says "eventually consistent for overwrites" is out of date.</p>
+    <div class="callout trap"><span class="label">Exam trap</span><p>An answer that adds a database or a delay "to work around S3 eventual consistency" is solving a problem S3 no longer has. Strong consistency covers a single object; it is not a lock. Two writers can still overwrite each other, and the last write wins.</p></div>
+
+    <h3>Durability and availability are different promises</h3>
+    <p>Durability is the chance that S3 still has your object a year from now. Every class except the one-zone ones stores data across at least three AZs, which is why all of them are designed for eleven nines of durability. Availability is the chance that a request succeeds right now, and it varies by class. A cheaper class usually means lower availability or slower retrieval, rarely a higher chance of loss. The exception is One Zone-IA, which can lose data if its AZ is destroyed.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Why does renaming a "folder" with a million objects take a long time and cost money?</summary>
+        <div class="reveal-body"><p>There is no folder. Each object must be copied to a new key (one request each) and the old one deleted, because the key is the object's only name.</p></div></details>
+      <details class="reveal"><summary>A scout uploads a report and immediately lists the bucket. Will the new key appear?</summary>
+        <div class="reveal-body"><p>Yes. S3 list operations are strongly consistent after a successful write.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="classes">Storage classes</h2>
+    <p>Every object has a storage class. The class trades the price of keeping a gigabyte against the price and speed of reading it back. The cheaper it is to store, the more you pay or wait to read, and the longer AWS expects you to keep it.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Class</th><th>Built for</th><th>First byte</th><th>Minimum storage duration</th><th>AZs</th></tr></thead>
+      <tbody>
+        <tr><th>S3 Standard</th><td>Frequently read data</td><td>Milliseconds</td><td>None</td><td>3 or more</td></tr>
+        <tr><th>S3 Intelligent-Tiering</th><td>Unknown or changing access patterns</td><td>Milliseconds for the automatic tiers; optional archive tiers are slower</td><td>None (a small per-object monitoring fee instead)</td><td>3 or more</td></tr>
+        <tr><th>S3 Standard-IA</th><td>Infrequent access (about monthly) that must still be fast</td><td>Milliseconds, plus a per-GB retrieval fee</td><td>30 days</td><td>3 or more</td></tr>
+        <tr><th>S3 One Zone-IA</th><td>Infrequent, re-creatable data</td><td>Milliseconds, plus a retrieval fee</td><td>30 days</td><td>1</td></tr>
+        <tr><th>S3 Glacier Instant Retrieval</th><td>Rarely read (about quarterly) but needed instantly</td><td>Milliseconds, higher retrieval fee</td><td>90 days</td><td>3 or more</td></tr>
+        <tr><th>S3 Glacier Flexible Retrieval</th><td>Archives read once or twice a year</td><td>Expedited 1–5 minutes, Standard 3–5 hours, Bulk 5–12 hours</td><td>90 days</td><td>3 or more</td></tr>
+        <tr><th>S3 Glacier Deep Archive</th><td>Long-term retention, compliance archives</td><td>Standard within 12 hours, Bulk within 48 hours</td><td>180 days</td><td>3 or more</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout why"><span class="label">Why</span><p>A minimum storage duration exists because the low monthly price assumes the data stays. Delete or transition an object early and you are billed for the remaining days anyway. That is why a colder class is a bad fit for data that lives only a week, even if nobody reads it. The infrequent-access and Glacier Instant Retrieval classes also bill small objects as if they were 128 KB, so they suit large objects better than many tiny ones.</p></div>
+
+    <h3>Intelligent-Tiering, the class for "we do not know"</h3>
+    <p>Intelligent-Tiering watches each object and moves it between access tiers on its own: frequent, then infrequent after 30 days without access, then archive instant access after 90 days. A read moves the object back to the frequent tier with no retrieval fee. You can also opt in to asynchronous archive tiers, which then behave like Glacier Flexible Retrieval and Deep Archive. Objects smaller than 128 KB are not monitored and always stay in the frequent tier.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Known pattern, choose the class yourself or write a lifecycle rule. Unknown or changing pattern, choose Intelligent-Tiering, because it removes the risk of paying retrieval fees on data you guessed wrong about.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Infrequently accessed, must be available in milliseconds, cannot be lost if an AZ fails" is Standard-IA, not One Zone-IA. One Zone-IA is right only when the data can be re-created, such as thumbnails or a secondary copy.</p></div>
+
+    <h3>Storage class picker</h3>
+    <div class="st-play" id="st-picker">
+      <p class="st-hint">Describe the data. The picker names a class and shows the reasoning, including the minimum duration you would be billed for.</p>
+      <div class="st-controls">
+        <fieldset class="st-choices">
+          <legend>How often is it read?</legend>
+          <label><input type="radio" name="st-freq" value="frequent" checked> Daily or more</label>
+          <label><input type="radio" name="st-freq" value="monthly"> About monthly</label>
+          <label><input type="radio" name="st-freq" value="quarterly"> About quarterly</label>
+          <label><input type="radio" name="st-freq" value="yearly"> Once a year or less</label>
+          <label><input type="radio" name="st-freq" value="unknown"> Unknown or changing</label>
+        </fieldset>
+        <fieldset class="st-choices">
+          <legend>How fast must a read return?</legend>
+          <label><input type="radio" name="st-speed" value="ms" checked> Milliseconds</label>
+          <label><input type="radio" name="st-speed" value="hours"> Minutes to a few hours</label>
+          <label><input type="radio" name="st-speed" value="days"> Within a day or two</label>
+        </fieldset>
+        <fieldset class="st-choices">
+          <legend>How long is it kept?</legend>
+          <label><input type="radio" name="st-keep" value="short" checked> Less than 30 days</label>
+          <label><input type="radio" name="st-keep" value="mid"> 30 to 90 days</label>
+          <label><input type="radio" name="st-keep" value="long"> 90 to 180 days</label>
+          <label><input type="radio" name="st-keep" value="vlong"> More than 180 days</label>
+        </fieldset>
+        <fieldset class="st-choices">
+          <legend>Resilience needed</legend>
+          <label><input type="radio" name="st-res" value="multi" checked> Must survive an AZ loss</label>
+          <label><input type="radio" name="st-res" value="one"> Re-creatable; one AZ is fine</label>
+        </fieldset>
+      </div>
+      <div class="st-result" id="st-result" aria-live="polite">
+        <div class="st-result-head"><span class="chip allow">Suggested class</span><span class="st-class" id="st-class">S3 Standard</span></div>
+        <p id="st-why">Frequent reads make retrieval fees the dominant cost, so the class with no retrieval fee wins.</p>
+        <ul id="st-notes"></ul>
+      </div>
+    </div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Game film older than a year is watched maybe once a season, but a coach expects it to start playing at once. Which class, and why not Glacier Flexible Retrieval?</summary>
+        <div class="reveal-body"><p>Glacier Instant Retrieval. It keeps millisecond reads with archive-level storage pricing. Glacier Flexible Retrieval would make the coach wait minutes to hours, because objects must be restored before they can be read.</p></div></details>
+      <details class="reveal"><summary>Nightly scratch exports are deleted after 7 days and never read. Why is Standard-IA more expensive than Standard here?</summary>
+        <div class="reveal-body"><p>Standard-IA bills a 30-day minimum. Each export would be charged for 30 days while it exists for 7, which wipes out the lower per-GB price.</p></div></details>
+      <details class="reveal"><summary>When is Intelligent-Tiering a poor choice?</summary>
+        <div class="reveal-body"><p>For millions of tiny objects (under 128 KB they are never tiered, so they gain nothing), or when the access pattern is known and a simple lifecycle rule would do the same job without a monitoring fee.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="lifecycle">Lifecycle rules</h2>
+    <p>A lifecycle configuration is a set of rules on a bucket. Each rule selects objects by prefix, tags or size, then does one of two things after a number of days: <strong>transition</strong> them to a colder class, or <strong>expire</strong> them. Rules can act on current versions, on noncurrent versions (once versioning is on), and on incomplete multipart uploads.</p>
+
+    <figure class="diagram st-fig">
+      <svg viewBox="0 0 760 250" role="img" aria-labelledby="fig-st-lifecycle-title">
+        <title id="fig-st-lifecycle-title">Lifecycle transitions flow one way, from Standard toward Deep Archive, with the minimum storage duration of each class</title>
+        <defs>
+          <marker id="st-arr-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="st-arr-3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-deny" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-box-allow" x="10" y="70" width="120" height="64" rx="8"/>
+        <text class="d-title" x="70" y="97" text-anchor="middle">Standard</text>
+        <text class="d-muted" x="70" y="118" text-anchor="middle">no minimum</text>
+
+        <rect class="d-box" x="160" y="70" width="120" height="64" rx="8"/>
+        <text class="d-title" x="220" y="97" text-anchor="middle">Standard-IA</text>
+        <text class="d-muted" x="220" y="118" text-anchor="middle">30 days</text>
+
+        <rect class="d-box" x="310" y="70" width="130" height="64" rx="8"/>
+        <text class="d-title" x="375" y="97" text-anchor="middle">Glacier Instant</text>
+        <text class="d-muted" x="375" y="118" text-anchor="middle">90 days, ms reads</text>
+
+        <rect class="d-box-info" x="470" y="70" width="130" height="64" rx="8"/>
+        <text class="d-title" x="535" y="97" text-anchor="middle">Glacier Flexible</text>
+        <text class="d-muted" x="535" y="118" text-anchor="middle">90 days, restore</text>
+
+        <rect class="d-box-info" x="630" y="70" width="120" height="64" rx="8"/>
+        <text class="d-title" x="690" y="97" text-anchor="middle">Deep Archive</text>
+        <text class="d-muted" x="690" y="118" text-anchor="middle">180 days, restore</text>
+
+        <path class="d-line-accent" d="M130 102H158" marker-end="url(#st-arr-2)"/>
+        <path class="d-line-accent" d="M280 102H308" marker-end="url(#st-arr-2)"/>
+        <path class="d-line-accent" d="M440 102H468" marker-end="url(#st-arr-2)"/>
+        <path class="d-line-accent" d="M600 102H628" marker-end="url(#st-arr-2)"/>
+        <path class="d-line-accent" d="M70 70V40H688V68" marker-end="url(#st-arr-2)"/>
+        <text class="d-accent" x="380" y="32" text-anchor="middle">a rule may skip classes on the way down</text>
+
+        <path class="d-line-deny" d="M535 134V176H72V136" marker-end="url(#st-arr-3)"/>
+        <text class="d-deny" x="300" y="196" text-anchor="middle">no lifecycle rule moves data back up</text>
+        <text class="d-muted" x="300" y="220" text-anchor="middle">to go warmer you restore a copy or rewrite the object</text>
+      </svg>
+      <figcaption>Transitions only go colder. Coming back up is a restore or a copy, which costs requests and, for the Glacier archive classes, waiting time.</figcaption>
+    </figure>
+
+    <p>Two constraints come from billing, not from technology. Lifecycle will not move an object into Standard-IA or One Zone-IA until it has been in S3 for at least 30 days, because AWS assumes new data is still hot. And a rule that transitions to Glacier Flexible Retrieval and then expires after 30 days still bills 90 days, because the minimum duration applies wherever the object ends up.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Always add a rule that aborts incomplete multipart uploads after a few days. Abandoned parts are invisible in a normal listing, yet they are stored and billed.</p></div>
+    <div class="callout cost"><span class="label">Cost</span><p>Every transition is a request with a per-object price. Transitioning millions of small objects can cost more than it saves, which is one reason lifecycle rules can filter by object size.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Write the rule for the film archive in words: watched heavily for a month, occasionally for a year, kept seven years.</summary>
+        <div class="reveal-body"><p>Transition to Standard-IA at 30 days, to Glacier Instant Retrieval or Flexible Retrieval at 365 days (depending on whether a coach must stream it at once), optionally to Deep Archive later, and expire at about 2,555 days.</p></div></details>
+      <details class="reveal"><summary>An object was restored from Glacier Flexible Retrieval. Where does the restored copy live, and for how long?</summary>
+        <div class="reveal-body"><p>A temporary copy is readable for the number of days you asked for in the restore request, while the object itself stays in its archive class. To make it permanently warm, copy it onto itself with a new storage class.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="versioning">Versioning and MFA delete</h2>
+    <p>With versioning on, every write to a key creates a new version with its own version ID, and nothing is overwritten. A plain DELETE does not remove data either: it adds a <strong>delete marker</strong>, a zero-byte version that becomes current, so a normal GET returns 404. Delete the marker and the previous version becomes current again. Only a DELETE that names a specific version ID removes data for good.</p>
+    <p>A bucket has three states: unversioned (the default), enabled, and suspended. You can never return a bucket to unversioned, because existing versions would have nowhere to go. Suspending stops new versions but keeps the old ones.</p>
+    <div class="callout cost"><span class="label">Cost</span><p>Every version is a full object you pay for. Pair versioning with a lifecycle rule that expires noncurrent versions after some days, or the bucket grows with every overwrite.</p></div>
+    <p><strong>MFA delete</strong> adds a second factor to the two most destructive operations: permanently deleting a version and changing the versioning state. Only the root user can enable it, and only through the API or CLI, not the console. That is deliberate: the setting exists to protect against a compromised administrator, so an administrator alone cannot turn it off.</p>
+    <div class="callout trap"><span class="label">Exam trap</span><p>Versioning protects against accidental overwrite and delete, not against someone with permission to delete versions. When the question says "even administrators must not be able to delete", the answer is Object Lock in compliance mode, not versioning or MFA delete.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A junior developer runs a recursive delete on the film prefix of a versioned bucket. What happened to the data, and how do you recover it?</summary>
+        <div class="reveal-body"><p>Nothing was removed. Each key got a delete marker as its current version. Deleting those markers (by version ID) restores the previous versions as current.</p></div></details>
+      <details class="reveal"><summary>Why can you suspend versioning but not disable it?</summary>
+        <div class="reveal-body"><p>The bucket already holds multiple versions per key. Returning to unversioned would require S3 to pick one and discard the rest, so S3 only lets you stop creating new ones.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="replication">Replication</h2>
+    <p>Replication copies new objects from a source bucket to one or more destination buckets, asynchronously. Cross-Region Replication (CRR) targets another Region, for disaster recovery, lower-latency reads elsewhere, or data-residency copies. Same-Region Replication (SRR) stays in the Region, typically to collect logs into one bucket or to keep a copy in another account. Both need versioning on both buckets, because replication works on versions, and both need an IAM role that S3 assumes to read and write.</p>
+
+    <figure class="diagram st-fig">
+      <svg viewBox="0 0 760 290" role="img" aria-labelledby="fig-st-repl-title">
+        <title id="fig-st-repl-title">What S3 replication copies and what it does not</title>
+        <defs>
+          <marker id="st-arr-4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-allow" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-zone" x="10" y="20" width="230" height="250" rx="10"/>
+        <text class="d-muted" x="24" y="42">us-west-2</text>
+        <rect class="d-box-accent" x="30" y="56" width="190" height="56" rx="8"/>
+        <text class="d-title" x="125" y="80" text-anchor="middle">Source bucket</text>
+        <text class="d-muted" x="125" y="99" text-anchor="middle">versioning on</text>
+
+        <rect class="d-zone" x="520" y="20" width="230" height="250" rx="10"/>
+        <text class="d-muted" x="534" y="42">us-east-1 (CRR)</text>
+        <rect class="d-box-accent" x="540" y="56" width="190" height="56" rx="8"/>
+        <text class="d-title" x="635" y="80" text-anchor="middle">Destination bucket</text>
+        <text class="d-muted" x="635" y="99" text-anchor="middle">versioning on</text>
+
+        <path class="d-line-allow" d="M220 84H538" marker-end="url(#st-arr-4)"/>
+        <text class="d-muted" x="380" y="74" text-anchor="middle">IAM role, asynchronous</text>
+
+        <rect class="d-box-allow" x="260" y="126" width="240" height="64" rx="8"/>
+        <text class="d-allow" x="380" y="148" text-anchor="middle">Replicated</text>
+        <text x="380" y="166" text-anchor="middle">new objects and their metadata, tags</text>
+        <text x="380" y="182" text-anchor="middle">delete markers only if you opt in</text>
+
+        <rect class="d-box-deny" x="260" y="200" width="240" height="64" rx="8"/>
+        <text class="d-deny" x="380" y="222" text-anchor="middle">Not replicated</text>
+        <text x="380" y="240" text-anchor="middle">objects that existed before the rule,</text>
+        <text x="380" y="256" text-anchor="middle">version deletes, lifecycle actions</text>
+      </svg>
+      <figcaption>Replication is a forward-only copy of new writes. It is not a backup of deletions, and it does not reach back in time without a separate batch job.</figcaption>
+    </figure>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Item</th><th>Replicated?</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><th>Objects written after the rule exists</th><td>Yes</td><td>The rule watches new writes.</td></tr>
+        <tr><th>Objects that existed before</th><td>No, unless you run S3 Batch Replication</td><td>Replication is event-driven; old objects produce no event.</td></tr>
+        <tr><th>Delete markers</th><td>Only if you enable delete marker replication</td><td>Some teams want the copy to mirror deletes; others want it to survive them.</td></tr>
+        <tr><th>Deletes of a specific version</th><td>Never</td><td>So that a malicious or mistaken permanent delete in the source cannot destroy the copy.</td></tr>
+        <tr><th>Objects encrypted with SSE-KMS</th><td>Only if you opt in and grant key access</td><td>The role needs to decrypt with the source key and encrypt with a destination key.</td></tr>
+        <tr><th>Replicas from another rule (chaining A to B to C)</th><td>No</td><td>To avoid replication loops. Configure A to C directly.</td></tr>
+        <tr><th>Lifecycle actions</th><td>No</td><td>Each bucket has its own lifecycle; the destination can use a colder class.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Two options appear in questions. <strong>S3 Replication Time Control</strong> is designed to replicate 99.99% of objects within 15 minutes, backed by an SLA of 99.9% within 15 minutes, with metrics, for when a recovery point objective needs a number. And the destination can be in another account, with an option to change object ownership to the destination owner, which keeps a backup copy outside the reach of the source account's administrators.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Versioning protects a bucket from its users. Replication protects a Region (or an account) from disaster. Neither alone gives you both.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>You add a CRR rule to a bucket that already holds 40 TB. What is in the destination an hour later?</summary>
+        <div class="reveal-body"><p>Only objects written in that hour. The 40 TB of existing objects needs S3 Batch Replication.</p></div></details>
+      <details class="reveal"><summary>Someone permanently deletes a version in the source bucket. Does the replica lose it too?</summary>
+        <div class="reveal-body"><p>No. Version-specific deletes are never replicated, so the destination keeps it.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="encryption">Encryption</h2>
+    <h3>First, the general idea</h3>
+    <p>Encryption turns data plus a <em>key</em> into ciphertext that is useless without the key. Stored data is exposed in two places, and each has its own protection:</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Protects against</th><th>How</th></tr></thead>
+      <tbody>
+        <tr><th>In transit</th><td>Someone reading the network between client and service</td><td>TLS (HTTPS)</td></tr>
+        <tr><th>At rest</th><td>Someone who gets the disks or the storage layer underneath</td><td>Encrypting the stored bytes</td></tr>
+      </tbody>
+    </table></div>
+    <p>Two questions then separate every encryption option, in AWS or anywhere else:</p>
+    <ul>
+      <li><strong>Where does encryption happen?</strong> <em>Server-side encryption</em> (SSE): you send plaintext over TLS, the service encrypts it before writing it to disk and decrypts it when someone reads it. <em>Client-side encryption</em>: you encrypt before uploading, and the service only ever stores ciphertext.</li>
+      <li><strong>Who holds the key?</strong> Answering this needs one more idea, envelope encryption.</li>
+    </ul>
+    <p><strong>Envelope encryption</strong> uses two levels of keys. Each object is encrypted with its own <em>data key</em>. The data key is itself encrypted ("wrapped") by a higher-level <em>wrapping key</em> and stored next to the object. Bulk data never travels to a key service; only the small data key is wrapped and unwrapped. Whoever holds the wrapping key decides who can read anything. <a href="../09-data-protection/concepts.html#kms">Module 9</a> covers this in depth for KMS.</p>
+    <div class="callout why"><span class="label">Why</span><p>With server-side encryption, the service decrypts for anyone it lets read. A principal with <code>s3:GetObject</code> gets plaintext, so encryption at rest adds nothing against your own users: it protects the physical storage layer. An option only adds a real control when using the key needs a permission of its own, which is what SSE-KMS gives you.</p></div>
+    <h3>The S3 options: who holds the wrapping key</h3>
+    <p>The question S3 encryption options answer is: who holds the key, and who can see that it was used? Since January 2023 every new object is encrypted at rest by default with SSE-S3, so "is it encrypted" is no longer the question. "Who controls and audits the key" is.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>SSE-S3</th><th>SSE-KMS</th><th>SSE-C</th><th>Client-side</th></tr></thead>
+      <tbody>
+        <tr><th>Who manages the key</th><td>S3, entirely</td><td>AWS Key Management Service (KMS), with an AWS managed key or your customer managed key</td><td>You, sending it with every request</td><td>You, before upload</td></tr>
+        <tr><th>Audit of key use</th><td>No per-use record</td><td>Every use is a KMS call in CloudTrail</td><td>Your own systems</td><td>Your own systems</td></tr>
+        <tr><th>Separate permission to decrypt</th><td>No: S3 read access is enough</td><td>Yes: the caller also needs <code>kms:Decrypt</code> on the key</td><td>Yes: the caller must have the key</td><td>Yes: the caller must have the key</td></tr>
+        <tr><th>AWS sees plaintext</th><td>Yes, at the service</td><td>Yes, at the service</td><td>Yes, briefly; S3 discards the key</td><td>Never</td></tr>
+        <tr><th>Points to it</th><td>"Encrypt with least effort"</td><td>"Audit key usage", "separation of duties", "rotate and control the key"</td><td>"Company manages keys outside AWS" with server-side encryption</td><td>"Data must be encrypted before it leaves the premises"</td></tr>
+      </tbody>
+    </table></div>
+    <p>How SSE-KMS uses KMS on each request: on upload, S3 calls KMS <code>GenerateDataKey</code> and gets the data key back twice, in plaintext and wrapped. It encrypts the object with the plaintext copy, discards it, and stores the wrapped copy with the object. On download, S3 sends the wrapped key to KMS <code>Decrypt</code>; KMS checks the caller's permission on the key, logs the call in CloudTrail, and returns the plaintext data key. SSE-S3 follows the same pattern with a wrapping key that S3 holds internally, so there is no second permission check and no per-use log.</p>
+    <p>SSE-KMS has a cost and a throughput side. Each object upload and download is a KMS request, which is billed and counts against the KMS request quota in the Region. An <strong>S3 Bucket Key</strong> fixes this: S3 gets a bucket-level key from KMS for a period and derives data keys from it locally, cutting KMS calls dramatically.</p>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Uploads to an SSE-KMS bucket are being throttled at high request rates" points to KMS quotas, and the fix is S3 Bucket Keys (or a quota increase), not more S3 prefixes.</p></div>
+    <p>To force encryption in transit, a bucket policy denies any request where <code>aws:SecureTransport</code> is false. To force a specific key, deny <code>PutObject</code> unless the request names that key, or simply set the bucket's default encryption to that key.</p>
+    <div class="callout new"><span class="label">Newer feature</span><p>Default SSE-S3 encryption for all new objects (January 2023) and dual-layer server-side encryption with KMS keys (DSSE-KMS, 2023) arrived after the exam was written. Since April 2026, SSE-C is also disabled by default on new buckets (and on existing buckets with no SSE-C objects), so using it today means turning it back on; the exam still treats SSE-C as an ordinary option. Recognise them; questions written in 2022 may still treat default encryption as something you must turn on.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>An auditor has <code>s3:GetObject</code> on the contracts bucket but gets AccessDenied. The objects use SSE-KMS with a customer managed key. Why?</summary>
+        <div class="reveal-body"><p>Reading an SSE-KMS object also requires <code>kms:Decrypt</code> on the key, granted by the key policy or by IAM if the key policy allows that. That second permission is the whole point of choosing SSE-KMS.</p></div></details>
+      <details class="reveal"><summary>Why does SSE-C require HTTPS?</summary>
+        <div class="reveal-body"><p>The key travels in the request headers. Over plain HTTP it would be exposed, so S3 rejects SSE-C requests that are not over HTTPS.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="access">Access control</h2>
+    <p>S3 access follows the IAM evaluation logic from Module 1: an explicit deny wins, and otherwise a request needs an allow from an identity-based policy or a resource-based policy (for cross-account access, from both sides). S3 adds a few layers on top. Read them from the outside in.</p>
+
+    <figure class="diagram st-fig">
+      <svg viewBox="0 0 760 270" role="img" aria-labelledby="fig-st-access-title">
+        <title id="fig-st-access-title">Layers that decide an S3 request: Block Public Access first, then explicit denies, then allows from IAM, bucket or access point policies, with ACLs disabled under Object Ownership</title>
+        <defs>
+          <marker id="st-arr-5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-box" x="10" y="100" width="110" height="56" rx="8"/>
+        <text class="d-title" x="65" y="124" text-anchor="middle">Request</text>
+        <text class="d-muted" x="65" y="143" text-anchor="middle">signed or anon</text>
+        <path class="d-line" d="M120 128H148" marker-end="url(#st-arr-5)"/>
+
+        <rect class="d-box-deny" x="150" y="90" width="150" height="76" rx="8"/>
+        <text class="d-title" x="225" y="116" text-anchor="middle">Block Public</text>
+        <text class="d-title" x="225" y="134" text-anchor="middle">Access</text>
+        <text class="d-muted" x="225" y="154" text-anchor="middle">account + bucket</text>
+        <path class="d-line" d="M300 128H328" marker-end="url(#st-arr-5)"/>
+
+        <rect class="d-box-deny" x="330" y="90" width="130" height="76" rx="8"/>
+        <text class="d-title" x="395" y="116" text-anchor="middle">Explicit</text>
+        <text class="d-title" x="395" y="134" text-anchor="middle">deny?</text>
+        <text class="d-muted" x="395" y="154" text-anchor="middle">any policy, SCP</text>
+        <path class="d-line" d="M460 128H488" marker-end="url(#st-arr-5)"/>
+
+        <rect class="d-box-allow" x="490" y="40" width="260" height="176" rx="8"/>
+        <text class="d-title" x="620" y="64" text-anchor="middle">An allow from</text>
+        <text x="620" y="92" text-anchor="middle">IAM identity policy</text>
+        <text x="620" y="116" text-anchor="middle">bucket policy</text>
+        <text x="620" y="140" text-anchor="middle">access point policy</text>
+        <text x="620" y="164" text-anchor="middle">presigned URL (signer's rights)</text>
+        <text class="d-muted" x="620" y="196" text-anchor="middle">ACLs: disabled by default</text>
+        <text class="d-muted" x="380" y="246" text-anchor="middle">Public access blocked or explicit deny: the request fails, whatever the allows say.</text>
+      </svg>
+      <figcaption>Block Public Access sits above every policy: it can stop a public grant that a bucket policy or ACL tries to make.</figcaption>
+    </figure>
+
+    <h3>Block Public Access</h3>
+    <p>Four settings that block public ACLs and public bucket policies, set at the account level, the bucket level, or both. The stricter setting wins. Since April 2023 it is on for every new bucket. It exists because a single mistaken policy was the most common cause of S3 data leaks, so AWS added a switch that overrides the policy itself.</p>
+
+    <h3>Bucket policies, ACLs and Object Ownership</h3>
+    <p>A <strong>bucket policy</strong> is a JSON resource-based policy: it can grant other accounts, require conditions such as a VPC endpoint (<code>aws:SourceVpce</code>) or an organization (<code>aws:PrincipalOrgID</code>), and deny insecure transport. <strong>ACLs</strong> are the older, coarser mechanism: per-bucket and per-object grants to accounts or predefined groups, with no conditions. Their worst side effect is ownership: an object uploaded by another account used to belong to that account, so the bucket owner could not read it.</p>
+    <p><strong>Object Ownership</strong> fixes that. Its default setting, Bucket owner enforced, disables ACLs completely and makes the bucket owner own every object. Then all access is decided by policies you can read in one place.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Keep ACLs disabled and express access in policies. The exam answer for "another account uploads objects the bucket owner cannot read" is Object Ownership set to Bucket owner enforced.</p></div>
+
+    <h3>Access points</h3>
+    <p>The general problem first: one shared data store, many consumers. A database used by ten applications gives each one its own login or view with only the rights it needs, so a change for one application cannot widen another's access. A bucket on its own has one place for such rules, the bucket policy: one JSON document per bucket, at most 20 KB. Shared by twenty teams, it fills with statements like "team X may read prefix Y, only from VPC Z", and every team's change edits the same file.</p>
+    <p>An <strong>access point</strong> is a named entry point to one bucket, one per consumer. The data is not copied: every access point leads to the same objects. Only the rules differ.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Each access point has</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><th>Its own name, ARN and hostname</th><td>Applications call the access point (<code>arn:aws:s3:us-west-2:&lt;account&gt;:accesspoint/coaches</code>), not the bucket. An alias can be used wherever a bucket name is accepted.</td></tr>
+        <tr><th>Its own policy</th><td>Small and written for one consumer: "role <code>coach-app</code> may <code>GetObject</code> on <code>film/*</code>".</td></tr>
+        <tr><th>A network origin</th><td><code>Internet</code>, or <code>VPC</code>: only requests through a VPC endpoint in one named VPC. Fixed when the access point is created.</td></tr>
+        <tr><th>Its own Block Public Access settings</th><td>Applied on top of the bucket's.</td></tr>
+      </tbody>
+    </table></div>
+    <p><strong>How a request through an access point is decided.</strong> Both the access point policy and the bucket policy must allow it: the result is their intersection, on top of the usual IAM evaluation from Module 1. Writing every rule twice would defeat the purpose, so the standard setup <em>delegates</em>: the bucket policy allows any request that arrives through an access point owned by the bucket owner's account, and the real rules live only in the access point policies. The bucket policy then never changes when a team is added.</p>
+<pre data-lang="json" data-nocopy><code>"Condition": { "StringEquals": { "s3:DataAccessPointAccount": "111122223333" } }</code></pre>
+    <p><strong>VPC-only access points and endpoints.</strong> A VPC-origin access point refuses anything that does not arrive through a VPC endpoint in its VPC, so it cannot be used from the internet. A request from a private subnet then passes up to three resource-side policies, and any of them can deny: the VPC endpoint policy (Module 2), the access point policy, then the bucket policy. An endpoint policy that lists only bucket ARNs can block requests made through an access point; it must allow the access point too. The bucket-only alternative is an <code>aws:SourceVpce</code> or <code>aws:SourceVpc</code> condition in the bucket policy, which applies to the whole bucket rather than to one consumer.</p>
+    <p>Two features share the name but solve different problems. <strong>Multi-Region Access Points</strong> put one global endpoint in front of buckets in several Regions, usually kept in sync by replication, and route each request to the nearest one, with failover between Regions. <strong>S3 Object Lambda access points</strong> run a Lambda function on each GET to transform the object on the way out (redact personal data, resize an image) without storing a second copy.</p>
+    <div class="callout trap"><span class="label">Exam trap</span><p>An access point decides which entry point and which rules apply, not who the caller is: identity still comes from IAM, and the access point policy names IAM principals. "Many teams share one bucket and the bucket policy is too complex" is access points with a delegating bucket policy. "One global endpoint, lowest latency, buckets in several Regions" is a Multi-Region Access Point. "Redact data on read without keeping copies" is S3 Object Lambda.</p></div>
+
+    <h3>Presigned URLs</h3>
+    <p>A presigned URL carries a signature made with someone's credentials and an expiry time. Whoever holds the URL can perform that one operation (a GET or a PUT on one key) with the signer's permissions until it expires. It is how a web application lets a browser upload film straight to S3 without giving the browser AWS credentials. The URL can never grant more than the signer has, and it stops working when the signer's temporary credentials expire, even if the URL's own expiry is later.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A bucket policy grants <code>"Principal": "*"</code> read access, but anonymous requests still get AccessDenied. What is the likely reason?</summary>
+        <div class="reveal-body"><p>Block Public Access is on (the default), and it overrides public grants in bucket policies.</p></div></details>
+      <details class="reveal"><summary>Why do access points make large shared buckets safer?</summary>
+        <div class="reveal-body"><p>Each team's permissions live in a small policy attached to its own access point, so a change for one team cannot widen another's access, and a VPC-only access point cannot be used from the internet at all.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="object-lock">Object Lock and legal hold</h2>
+    <p>Object Lock makes object versions write-once-read-many (WORM): for a retention period, a locked version cannot be overwritten or deleted. It works on versions, so it requires versioning. A new upload to the same key still succeeds; it simply creates a new version while the locked one stays.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Governance mode</th><th>Compliance mode</th><th>Legal hold</th></tr></thead>
+      <tbody>
+        <tr><th>Who can remove protection early</th><td>Users with <code>s3:BypassGovernanceRetention</code> who send the bypass header</td><td>Nobody, including the root user, until the date passes</td><td>Anyone with <code>s3:PutObjectLegalHold</code></td></tr>
+        <tr><th>Retention period</th><td>Yes, can be extended</td><td>Yes, can be extended, never shortened</td><td>None: lasts until removed</td></tr>
+        <tr><th>Points to it</th><td>"Protect from most users, allow a few to fix mistakes", testing retention settings</td><td>"Regulation", "no one, not even administrators"</td><td>"Litigation", "keep until the case is closed", unknown end date</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout why"><span class="label">Why</span><p>Compliance mode is deliberately impossible to undo, because a regulator needs proof that nobody with any credentials could have altered the record. The price is that a wrong retention date on terabytes of data is also impossible to undo, so teams test with governance mode first.</p></div>
+    <p>Legal hold and retention are independent. A version can have both; it is protected while either one applies.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>The league must keep signed contracts unchanged for seven years, and the auditor wants proof that even the account root user could not delete them. Which setting?</summary>
+        <div class="reveal-body"><p>Object Lock in compliance mode with a seven-year retention period. Governance mode can be bypassed by a privileged user, so it would not satisfy the proof.</p></div></details>
+      <details class="reveal"><summary>A dispute arises over one contract whose retention ends next month. How do you keep it longer without changing the others?</summary>
+        <div class="reveal-body"><p>Place a legal hold on that version. It has no end date and stays until someone with permission removes it.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="s3-features">Events, websites and moving bytes faster</h2>
+
+    <h3>Event notifications</h3>
+    <p>S3 can emit an event when objects are created, deleted, restored or replicated. Destinations are Amazon SNS, Amazon SQS, AWS Lambda, or Amazon EventBridge. Direct notifications (to SNS, SQS or Lambda) filter only by key prefix and suffix, and any one event on any one object goes to at most one direct destination: S3 refuses to save two rules that could both match the same event type on the same key ("Configuration is ambiguously defined"). Rules may share a prefix if their event types or suffixes cannot overlap, and a rule with no filter overlaps every other rule for its event types. For several consumers, notify one SNS topic and fan out to queues behind it, or send the bucket's events to EventBridge, which removes these limits: filtering on any event field, many rules with several targets each, archive and replay. EventBridge runs alongside direct notifications rather than replacing them. This is the trigger for "index each new film when it is uploaded".</p>
+
+    <h3>Static website hosting and CORS</h3>
+    <p>A bucket can serve a static site from a website endpoint, with an index document and an error document. The website endpoint speaks HTTP only. For HTTPS and a custom domain you put Amazon CloudFront in front, with origin access control so that only CloudFront can read the bucket (Module 8 covers this). Note that a public website endpoint needs Block Public Access relaxed and a public-read policy; the CloudFront route avoids both.</p>
+    <p>CORS (cross-origin resource sharing) is a browser rule, not an S3 permission. When JavaScript on <code>scores.courtside.example</code> fetches from a bucket on another origin, the browser asks the bucket whether that origin is allowed. A CORS configuration on the bucket answers. Missing CORS shows up as a browser error even though the same request works from the CLI.</p>
+
+    <h3>Multipart upload and Transfer Acceleration</h3>
+    <p>A single PUT is limited to 5 GB. Multipart upload splits a file into parts that upload in parallel and retry independently, then S3 assembles them. AWS recommends it from about 100 MB and requires it above 5 GB. It speeds things up because a failed part costs one part, not the whole file. The largest single object is 5 TB in the exam; AWS raised the limit to 50 TB in December 2025.</p>
+    <p>Transfer Acceleration helps when the distance is the problem: clients upload to the nearest CloudFront edge location, and the data travels to the bucket over the AWS network. It uses a separate endpoint and a per-GB fee charged only when it actually speeds up the transfer.</p>
+
+    <h3>Requester Pays and querying in place</h3>
+    <p>With Requester Pays, the caller pays for requests and data transfer out, and the bucket owner pays only for storage. Requests must be authenticated, because AWS needs an account to bill. It fits sharing large datasets with other organizations.</p>
+    <p>To read part of an object's data without downloading it, use Amazon Athena, which runs SQL over files in S3 (Module 11). S3 Select, which filtered a single CSV, JSON or Parquet object server-side, was closed to new customers in 2024; you may still see it in older questions as the answer for "retrieve a subset of one object".</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Coaches on another continent see slow uploads of 20 GB files. Which two features help, and what problem does each solve?</summary>
+        <div class="reveal-body"><p>Multipart upload, for parallelism and independent retries of parts. Transfer Acceleration, for the long internet path, by entering the AWS network at a nearby edge location.</p></div></details>
+      <details class="reveal"><summary>The box-score site must be HTTPS on a custom domain. Is S3 website hosting enough?</summary>
+        <div class="reveal-body"><p>No. The website endpoint is HTTP only. Put CloudFront in front with a certificate and keep the bucket private behind origin access control.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="block-file">EBS, EFS and FSx</h2>
+
+    <h3>First: disks, file systems and NFS</h3>
+    <p>Between an application and a physical disk sit two layers. A <strong>block device</strong> is a long row of numbered, fixed-size blocks: it can read or write block N and knows nothing about files. A <strong>file system</strong> (ext4, xfs, NTFS) turns that row into files and directories. It keeps the map of which blocks belong to which file and which are free, and the operating system that mounted it caches that map in memory.</p>
+    <p>That cache is why a disk normally has <strong>one writer</strong>. If two machines mount the same block device, each caches its own copy of the map; both can see block 81920 as free and write different files into it, and each overwrites the other's map. The disk cannot stop this, because it does not know what a file is. A <strong>file server</strong> solves it by owning the file system itself: clients never touch blocks, they send file requests over the network ("open this path, write these bytes, lock this file") and the server applies them in order. The protocol for that is <strong>NFS</strong> (Network File System) on Linux and <strong>SMB</strong> (Server Message Block) on Windows. Many clients are safe because only the server touches the map.</p>
+    <p>The same layers explain the AWS services. <strong>EBS</strong> replaces only the bottom layer: it is a block device reached over the network, you format it, and the file system runs in your instance, so one instance writes it. <strong>EFS</strong> and <strong>FSx</strong> replace the bottom two layers: AWS runs the file server, your instances only speak NFS or SMB, so many clients can share it. The price of sharing is latency, since every file operation is a round trip to the server.</p>
+    <figure class="diagram st-fig">
+      <svg viewBox="0 0 760 410" role="img" aria-labelledby="fig-st-layers-title">
+        <title id="fig-st-layers-title">The layers between an application and a disk. On a local disk and with EBS, the file system and its block map run in your own machine, so one machine writes. With EFS, AWS runs the file system and clients send NFS requests, so many machines can write.</title>
+        <defs>
+          <marker id="st-arr-7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="st-arr-8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <text class="d-title" x="130" y="24" text-anchor="middle">Local disk</text>
+        <text class="d-title" x="380" y="24" text-anchor="middle">EBS</text>
+        <text class="d-title" x="630" y="24" text-anchor="middle">EFS</text>
+
+        <rect class="d-box" x="232" y="36" width="14" height="12" rx="2"/>
+        <text class="d-muted" x="252" y="46">in your machine or instance</text>
+        <rect class="d-box-accent" x="452" y="36" width="14" height="12" rx="2"/>
+        <text class="d-muted" x="472" y="46">run by AWS</text>
+
+        <!-- Local disk -->
+        <rect class="d-box" x="30" y="66" width="200" height="44" rx="8"/>
+        <text x="130" y="85" text-anchor="middle">Application</text>
+        <text class="d-mono" x="130" y="101" text-anchor="middle">paths and files</text>
+        <path class="d-line" d="M130 110V142" marker-end="url(#st-arr-7)"/>
+        <text class="d-mono" x="138" y="131">open, write</text>
+        <rect class="d-box" x="30" y="144" width="200" height="44" rx="8"/>
+        <text x="130" y="163" text-anchor="middle">File system</text>
+        <text class="d-mono" x="130" y="179" text-anchor="middle">block map, cached</text>
+        <path class="d-line" d="M130 188V220" marker-end="url(#st-arr-7)"/>
+        <text class="d-mono" x="138" y="209">block 81920</text>
+        <rect class="d-box" x="30" y="222" width="200" height="44" rx="8"/>
+        <text x="130" y="241" text-anchor="middle">Block device</text>
+        <text class="d-mono" x="130" y="257" text-anchor="middle">numbered blocks</text>
+        <path class="d-line" d="M130 266V298" marker-end="url(#st-arr-7)"/>
+        <rect class="d-box" x="30" y="300" width="200" height="44" rx="8"/>
+        <text x="130" y="319" text-anchor="middle">Physical disk</text>
+        <text class="d-mono" x="130" y="335" text-anchor="middle">inside the machine</text>
+
+        <!-- EBS -->
+        <rect class="d-box" x="280" y="66" width="200" height="44" rx="8"/>
+        <text x="380" y="85" text-anchor="middle">Application</text>
+        <text class="d-mono" x="380" y="101" text-anchor="middle">on one instance</text>
+        <path class="d-line" d="M380 110V142" marker-end="url(#st-arr-7)"/>
+        <text class="d-mono" x="388" y="131">open, write</text>
+        <rect class="d-box" x="280" y="144" width="200" height="44" rx="8"/>
+        <text x="380" y="163" text-anchor="middle">File system</text>
+        <text class="d-mono" x="380" y="179" text-anchor="middle">map in your OS</text>
+        <path class="d-line-accent" d="M380 188V220" marker-end="url(#st-arr-8)"/>
+        <text class="d-accent" x="388" y="209">blocks, network</text>
+        <rect class="d-box-accent" x="280" y="222" width="200" height="44" rx="8"/>
+        <text x="380" y="241" text-anchor="middle">EBS volume</text>
+        <text class="d-mono" x="380" y="257" text-anchor="middle">numbered blocks</text>
+        <path class="d-line" d="M380 266V298" marker-end="url(#st-arr-7)"/>
+        <rect class="d-box-accent" x="280" y="300" width="200" height="44" rx="8"/>
+        <text x="380" y="319" text-anchor="middle">Storage</text>
+        <text class="d-mono" x="380" y="335" text-anchor="middle">copies in one AZ</text>
+
+        <!-- EFS -->
+        <rect class="d-box" x="530" y="66" width="200" height="44" rx="8"/>
+        <text x="630" y="85" text-anchor="middle">Application</text>
+        <text class="d-mono" x="630" y="101" text-anchor="middle">on many clients</text>
+        <path class="d-line" d="M630 110V142" marker-end="url(#st-arr-7)"/>
+        <text class="d-mono" x="638" y="131">open, write</text>
+        <rect class="d-box" x="530" y="144" width="200" height="44" rx="8"/>
+        <text x="630" y="163" text-anchor="middle">NFS client</text>
+        <text class="d-mono" x="630" y="179" text-anchor="middle">no map, no blocks</text>
+        <path class="d-line-accent" d="M630 188V220" marker-end="url(#st-arr-8)"/>
+        <text class="d-accent" x="638" y="209">NFS, network</text>
+        <rect class="d-box-accent" x="530" y="222" width="200" height="44" rx="8"/>
+        <text x="630" y="241" text-anchor="middle">File system</text>
+        <text class="d-mono" x="630" y="257" text-anchor="middle">one map, owned by AWS</text>
+        <path class="d-line" d="M630 266V298" marker-end="url(#st-arr-7)"/>
+        <rect class="d-box-accent" x="530" y="300" width="200" height="44" rx="8"/>
+        <text x="630" y="319" text-anchor="middle">Storage</text>
+        <text class="d-mono" x="630" y="335" text-anchor="middle">across AZs</text>
+
+        <text class="d-muted" x="130" y="374" text-anchor="middle">One OS caches the map:</text>
+        <text class="d-muted" x="130" y="392" text-anchor="middle">one writer</text>
+        <text class="d-muted" x="380" y="374" text-anchor="middle">The map lives in your instance:</text>
+        <text class="d-muted" x="380" y="392" text-anchor="middle">one writer</text>
+        <text class="d-muted" x="630" y="374" text-anchor="middle">AWS owns the map:</text>
+        <text class="d-muted" x="630" y="392" text-anchor="middle">many writers</text>
+      </svg>
+      <figcaption>Who owns the file system decides who can share the storage. EBS hands you blocks and leaves the file system in your instance; EFS runs the file system for you and takes file requests over NFS.</figcaption>
+    </figure>
+
+    <h3>EBS recap</h3>
+    <p>Module 3 covered Amazon Elastic Block Store (EBS) in depth. The facts that matter for storage choices: a volume lives in one AZ and attaches to instances in that AZ; snapshots are incremental, stored regionally in S3, and can be copied to other Regions and accounts; gp3 is the general-purpose default, io2 serves the highest-IOPS databases; Multi-Attach (io1 and io2 only, same AZ) needs a cluster-aware file system. Instance store is faster still but disappears when the instance stops.</p>
+
+    <h3>Amazon EFS</h3>
+    <p>Amazon Elastic File System (EFS) is a managed NFS file system for Linux. It grows and shrinks with your files, and you pay for what you store. A Regional file system keeps data across multiple AZs and gives you a mount target in each AZ, so instances in every AZ can mount the same data. A One Zone file system costs less and lives in one AZ.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Setting</th><th>Options</th><th>How to choose</th></tr></thead>
+      <tbody>
+        <tr><th>Throughput mode</th><td>Elastic, Provisioned, Bursting</td><td>Elastic scales with demand and is the default for spiky or unknown loads. Provisioned fixes throughput regardless of size, for steady high demand on little data. Bursting ties throughput to the amount stored, with credits.</td></tr>
+        <tr><th>Performance mode</th><td>General Purpose, Max I/O</td><td>General Purpose for nearly everything, with the lowest latency. Max I/O trades latency for very high parallelism; AWS now recommends General Purpose with Elastic throughput instead.</td></tr>
+        <tr><th>Storage classes</th><td>Standard, Infrequent Access, Archive (and One Zone equivalents)</td><td>Lifecycle management moves files not accessed for a set number of days to cheaper classes, and can move them back on first access.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Access to EFS is layered: security groups on the mount targets control the network path (each mount target is a network interface in one subnet, and its security group must allow NFS, TCP 2049, from the clients; a missing rule makes the mount hang), IAM policies can control which clients mount and write, and EFS access points give an application a fixed directory and POSIX user, much like S3 access points give it a fixed scope.</p>
+
+    <h3>Amazon FSx</h3>
+    <p>FSx gives you a managed file system built on a specific, well-known file system. You choose it when the workload needs that file system's protocol or features, which EFS does not provide.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>FSx for</th><th>What it is</th><th>Choose it when the question says</th></tr></thead>
+      <tbody>
+        <tr><th>Windows File Server</th><td>Windows file shares over SMB, NTFS permissions, integrated with Active Directory, DFS namespaces, Multi-AZ option</td><td>"Windows", "SMB", "Active Directory users", "home directories for Windows clients"</td></tr>
+        <tr><th>Lustre</th><td>Parallel file system for high-performance computing, with sub-millisecond latency and very high throughput; can link to an S3 bucket and load files lazily</td><td>"HPC", "machine learning training", "genomics", "process S3 data at high throughput"</td></tr>
+        <tr><th>NetApp ONTAP</th><td>NetApp's storage OS, serving NFS, SMB and iSCSI from one file system, with snapshots, cloning, deduplication and SnapMirror replication</td><td>"Existing NetApp", "multi-protocol", "Linux and Windows clients on the same data"</td></tr>
+        <tr><th>OpenZFS</th><td>ZFS-based NFS file system with snapshots, clones and very low latency</td><td>"Migrate from ZFS", "Linux NFS with point-in-time clones"</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>EFS is for Linux clients over NFS. When the question mentions Windows instances, SMB or Active Directory permissions, EFS is wrong and FSx for Windows File Server is right.</p></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Linux shared files with no special needs: EFS. A named protocol, operating system or vendor: the FSx flavour that matches the name. Raw throughput for compute clusters: FSx for Lustre.</p></div>
+    <div class="callout new"><span class="label">Newer feature</span><p><strong>Amazon S3 Files</strong> (April 2026) mounts an S3 bucket as a shared file system. It is built on EFS: AWS runs the file server, keeps a view of the bucket's objects, caches the data in active use, and turns file operations into S3 requests. Thousands of clients, including Lambda functions, can mount it at once; it works on objects already in the bucket, and the same data stays reachable through the S3 API. Unlike Mountpoint for Amazon S3, a client that cannot modify files in place, S3 Files gives full file system behaviour. It is too new for the exam: there, file access to S3 data is still FSx for Lustre linked to a bucket, or a Storage Gateway file share. <a href="https://aws.amazon.com/about-aws/whats-new/2026/04/amazon-s3-files/">Announcement</a>.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Fifty Linux containers in three AZs need to read and write the same uploaded media. EBS or EFS, and why?</summary>
+        <div class="reveal-body"><p>EFS. EBS attaches to instances in one AZ, while EFS serves many clients across all AZs of the Region through its mount targets.</p></div></details>
+      <details class="reveal"><summary>A training cluster reads 200 TB from S3 repeatedly and is bound by storage throughput. What fits?</summary>
+        <div class="reveal-body"><p>FSx for Lustre linked to the S3 bucket. It presents the objects as files and serves them at the parallel throughput the cluster needs.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="hybrid">Hybrid storage and moving data in</h2>
+    <p>Two different problems hide under "on-premises data". Either applications on-premises keep running and need to use AWS storage every day, or the data must move to AWS once (or on a schedule) and the on-premises copy stops mattering. The first is AWS Storage Gateway; the second is AWS DataSync, AWS Transfer Family, or a physical transfer.</p>
+
+    <figure class="diagram st-fig">
+      <svg viewBox="0 0 760 300" role="img" aria-labelledby="fig-st-hybrid-title">
+        <title id="fig-st-hybrid-title">Paths from on-premises to AWS storage: Storage Gateway for ongoing local access, DataSync for bulk and scheduled copies, Transfer Family for partners using SFTP</title>
+        <defs>
+          <marker id="st-arr-6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-zone" x="10" y="20" width="220" height="260" rx="10"/>
+        <text class="d-muted" x="24" y="42">On-premises</text>
+        <rect class="d-box" x="30" y="56" width="180" height="50" rx="8"/>
+        <text x="120" y="78" text-anchor="middle">Apps using NFS, SMB,</text>
+        <text x="120" y="96" text-anchor="middle">iSCSI or backup tape</text>
+        <rect class="d-box" x="30" y="136" width="180" height="50" rx="8"/>
+        <text x="120" y="166" text-anchor="middle">NAS with years of film</text>
+        <rect class="d-box" x="30" y="216" width="180" height="50" rx="8"/>
+        <text x="120" y="246" text-anchor="middle">Partner using SFTP</text>
+
+        <rect class="d-box-accent" x="280" y="56" width="200" height="50" rx="8"/>
+        <text class="d-title" x="380" y="78" text-anchor="middle">Storage Gateway</text>
+        <text class="d-muted" x="380" y="96" text-anchor="middle">local cache, ongoing use</text>
+        <rect class="d-box-accent" x="280" y="136" width="200" height="50" rx="8"/>
+        <text class="d-title" x="380" y="158" text-anchor="middle">DataSync</text>
+        <text class="d-muted" x="380" y="176" text-anchor="middle">agent, one-time or scheduled</text>
+        <rect class="d-box-accent" x="280" y="216" width="200" height="50" rx="8"/>
+        <text class="d-title" x="380" y="238" text-anchor="middle">Transfer Family</text>
+        <text class="d-muted" x="380" y="256" text-anchor="middle">managed SFTP/FTPS/AS2</text>
+
+        <path class="d-line" d="M210 81H278" marker-end="url(#st-arr-6)"/>
+        <path class="d-line" d="M210 161H278" marker-end="url(#st-arr-6)"/>
+        <path class="d-line" d="M210 241H278" marker-end="url(#st-arr-6)"/>
+        <path class="d-line" d="M480 81H548" marker-end="url(#st-arr-6)"/>
+        <path class="d-line" d="M480 161H548" marker-end="url(#st-arr-6)"/>
+        <path class="d-line" d="M480 241H548" marker-end="url(#st-arr-6)"/>
+
+        <rect class="d-box-info" x="550" y="56" width="200" height="50" rx="8"/>
+        <text x="650" y="78" text-anchor="middle">S3, EBS snapshots,</text>
+        <text x="650" y="96" text-anchor="middle">Glacier (virtual tapes)</text>
+        <rect class="d-box-info" x="550" y="136" width="200" height="50" rx="8"/>
+        <text x="650" y="166" text-anchor="middle">S3, EFS, FSx</text>
+        <rect class="d-box-info" x="550" y="216" width="200" height="50" rx="8"/>
+        <text x="650" y="246" text-anchor="middle">S3 or EFS</text>
+      </svg>
+      <figcaption>The question to ask first: will on-premises applications keep reading this data every day? If yes, it is a gateway; if no, it is a transfer.</figcaption>
+    </figure>
+
+    <h3>Storage Gateway types</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Gateway</th><th>Local interface</th><th>Where data lands</th><th>Use it for</th></tr></thead>
+      <tbody>
+        <tr><th>S3 File Gateway</th><td>NFS or SMB file share</td><td>Each file becomes an S3 object, with a local cache of recent data</td><td>On-premises apps writing files that cloud services (Athena, Lambda) then process as objects</td></tr>
+        <tr><th>Volume Gateway, cached</th><td>iSCSI block volumes</td><td>Primary data in AWS, hot data cached locally</td><td>Extending local block storage into AWS while keeping fast access to recent data</td></tr>
+        <tr><th>Volume Gateway, stored</th><td>iSCSI block volumes</td><td>Primary data on-premises, backed up asynchronously as EBS snapshots</td><td>Low-latency access to the whole dataset with off-site backup</td></tr>
+        <tr><th>Tape Gateway</th><td>iSCSI virtual tape library</td><td>Virtual tapes in S3, archived to Glacier Flexible Retrieval or Deep Archive</td><td>Replacing physical tapes without changing backup software</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>DataSync, Transfer Family, and physical transfer</h3>
+    <p><strong>DataSync</strong> copies data between on-premises storage (NFS, SMB, HDFS, object stores), other clouds and AWS storage (S3, EFS, all FSx types). An agent runs near the source; DataSync handles parallelism, encryption in transit, integrity verification, scheduling and bandwidth limits. It is the answer for "migrate the NAS" and "copy new files to S3 every night".</p>
+    <p><strong>Transfer Family</strong> is a managed server that speaks SFTP, FTPS, FTP or AS2 and stores files in S3 or EFS. The other side keeps using the protocol it already has; nothing new is installed there. It fits partners and customers who send files, not your own migration.</p>
+    <p><strong>Physical transfer</strong> answers a network that is too slow for the deadline. As a rough sense of scale: 100 TB over a dedicated 1 Gbps link takes more than a week at full speed. The exam's answer for that case has long been the Snow Family (Snowball Edge devices shipped to you).</p>
+    <div class="callout new"><span class="label">Newer feature</span><p>The Snow Family line-up has shrunk. Snowmobile and Snowcone were retired, and since November 7, 2025, Snowball Edge is available only to existing customers. AWS now points new customers to DataSync for online transfer, AWS Data Transfer Terminal (physical sites where you bring your own storage) for offline transfer, and AWS Outposts for edge compute. Questions written for SAA-C03 can still name Snowball Edge as the answer for "petabytes, limited bandwidth, weeks to finish".</p></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Ongoing local access: Storage Gateway. Moving data with your own agent and schedule: DataSync. Others sending you files by SFTP: Transfer Family. Network too slow for the deadline: a physical transfer.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A film studio partner uploads clips by SFTP today and will not change its tooling. What lands the clips in S3 with the least effort for both sides?</summary>
+        <div class="reveal-body"><p>Transfer Family with an SFTP endpoint backed by S3. The partner keeps its SFTP client; you avoid running a server.</p></div></details>
+      <details class="reveal"><summary>The league office's backup software writes to a tape library. What changes when you introduce Tape Gateway?</summary>
+        <div class="reveal-body"><p>Only the target: the software sees an iSCSI virtual tape library, and ejected tapes are archived in Glacier Flexible Retrieval or Deep Archive instead of being shipped off-site.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="backup">AWS Backup</h2>
+    <p>Each storage service has its own snapshot or backup feature. AWS Backup puts one policy layer over them: EBS, EC2, EFS, FSx, S3, RDS and Aurora, DynamoDB and more, so the auditor can read one set of rules instead of ten.</p>
+    <ul>
+      <li><strong>Backup plan</strong>: schedule, backup window, retention, and when to move recovery points to cold storage. Resources join a plan by tag or by ID, so new resources tagged <code>backup=daily</code> are protected automatically.</li>
+      <li><strong>Backup vault</strong>: where recovery points are stored, encrypted with a KMS key, with its own access policy.</li>
+      <li><strong>Vault Lock</strong>: WORM for a vault. Governance mode can be removed by privileged users; compliance mode becomes immutable once its grace period ends, and then nobody can delete recovery points early or shorten retention. It is Object Lock's idea applied to backups.</li>
+      <li><strong>Copies</strong>: a plan can copy recovery points to another Region and, with AWS Organizations, to a vault in another account. A separate backup account means that an attacker who takes over a workload account cannot also delete its backups.</li>
+    </ul>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Centrally manage and audit backups across many services and accounts" is AWS Backup with Organizations backup policies, not a Lambda function that calls each service's snapshot API, which works but adds operational overhead.</p></div>
+    <div class="callout new"><span class="label">Newer feature</span><p>Logically air-gapped vaults (2024) store recovery points in an AWS-owned account, locked by default, and can be shared to other accounts for restore. Recognise the name.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Ransomware gains admin rights in the production account. What two AWS Backup features keep the backups recoverable?</summary>
+        <div class="reveal-body"><p>Cross-account copies to a vault in a separate backup account, and Vault Lock in compliance mode so that even a privileged user cannot delete the recovery points early.</p></div></details>
+      <details class="reveal"><summary>How does a new EFS file system get backed up without anyone editing the backup plan?</summary>
+        <div class="reveal-body"><p>The plan assigns resources by tag. Tag the file system with the plan's tag at creation and it is included.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="newer">Newer S3 features to recognise</h2>
+    <p>These arrived after the exam was written. Keep them at recognition level: know what each one is for, so that a modern distractor does not surprise you.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Feature</th><th>What it is for</th></tr></thead>
+      <tbody>
+        <tr><th>S3 Express One Zone</th><td>A high-performance class in "directory buckets" in one chosen AZ, with single-digit millisecond latency, for data placed next to compute such as ML training</td></tr>
+        <tr><th>S3 Tables</th><td>Table buckets that store Apache Iceberg tables with managed compaction, for analytics engines</td></tr>
+        <tr><th>Mountpoint for Amazon S3</th><td>An open-source client that mounts a bucket as a local file system for read-heavy applications; it does not make S3 a full POSIX file system</td></tr>
+        <tr><th>Conditional writes</th><td>A PUT that succeeds only if the key does not already exist (or matches an ETag), so concurrent writers can avoid overwriting each other</td></tr>
+        <tr><th>Secure defaults</th><td>Default SSE-S3 encryption, Block Public Access on and ACLs disabled for new buckets</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout new"><span class="label">Newer feature</span><p>Everything in this table postdates 2022. If an exam question seems to need one of these, re-read it: the intended answer is almost always a feature from the sections above.</p></div>
+  </section>
+
+  <section>
+    <h2 id="in-the-lab">In the lab</h2>
+    <p>The lab builds Courtside's game-film archive, and each part makes one idea from this page concrete enough to break.</p>
+    <ul>
+      <li><strong>Lifecycle rules</strong> tier film from Standard to Standard-IA and then to a Glacier class. You will see the 30-day rule for IA transitions, and why the minimum durations shape the day numbers you choose.</li>
+      <li><strong>Versioning</strong>: you delete a film, find the delete marker, and remove it to bring the film back, which is the "recover from a junior developer's mistake" scenario.</li>
+      <li><strong>Cross-Region Replication</strong> to a second bucket, where you confirm that objects uploaded before the rule are missing and that a version delete does not propagate.</li>
+      <li><strong>Object Lock</strong> on signed contracts, where you try to delete a locked version and watch it fail. The lab uses governance mode on purpose, so that teardown remains possible; compliance mode would lock you out of your own clean-up.</li>
+      <li><strong>An event notification</strong> invokes a Python Lambda function that indexes each upload, the S3-to-Lambda trigger pattern from Module 4.</li>
+      <li><strong>A static box-score site</strong> from S3, where CORS and the HTTP-only website endpoint stop being abstract.</li>
+    </ul>
+    <div class="callout cost"><span class="label">Cost</span><p>Glacier classes bill minimum durations even after you delete objects, so the lab uses tiny files and short lifecycle day counts. Replication doubles storage and adds inter-Region transfer. Empty and delete every bucket, including all versions, at the end.</p></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  var root = document.getElementById("st-picker");
+  if (!root) { return; }
+
+  function val(name) {
+    var inputs = root.querySelectorAll('input[name="' + name + '"]');
+    for (var i = 0; i < inputs.length; i++) {
+      if (inputs[i].checked) { return inputs[i].value; }
+    }
+    return "";
+  }
+
+  var MIN = { "S3 Standard": 0, "S3 Intelligent-Tiering": 0, "S3 Standard-IA": 30, "S3 One Zone-IA": 30,
+    "S3 Glacier Instant Retrieval": 90, "S3 Glacier Flexible Retrieval": 90, "S3 Glacier Deep Archive": 180 };
+  var KEEP_DAYS = { "short": 29, "mid": 89, "long": 179, "vlong": 9999 };
+
+  function pick(freq, speed, keep, res) {
+    var notes = [];
+    var days = KEEP_DAYS[keep];
+    var cls, why;
+
+    if (freq === "unknown") {
+      cls = "S3 Intelligent-Tiering";
+      why = "You cannot predict access, so let S3 move each object between tiers based on what actually happens. There is no retrieval fee and no minimum duration, only a small monitoring fee per object.";
+      if (speed !== "ms") { notes.push("If long waits are acceptable, the optional archive tiers of Intelligent-Tiering can cut cost further."); }
+      notes.push("Objects under 128 KB are not monitored and stay in the frequent tier.");
+    } else if (freq === "frequent" || keep === "short") {
+      cls = "S3 Standard";
+      if (freq === "frequent") {
+        why = "Frequent reads make retrieval fees the dominant cost, so the class with no retrieval fee wins.";
+      } else {
+        why = "The data lives less than 30 days. Every colder class would bill a minimum of 30 to 180 days, which costs more than Standard for that short life.";
+      }
+    } else if (speed === "ms" || freq === "monthly") {
+      if (freq === "monthly" || days < 90) {
+        cls = (res === "one") ? "S3 One Zone-IA" : "S3 Standard-IA";
+        why = "Infrequent reads with millisecond access: lower storage price than Standard, paid back as a per-GB retrieval fee on the rare read.";
+        if (freq !== "monthly") { notes.push("Glacier Instant Retrieval would be cheaper to store, but its 90-day minimum is longer than this data lives."); }
+      } else {
+        cls = "S3 Glacier Instant Retrieval";
+        why = "Rare reads that must still be instant: archive-level storage price, millisecond retrieval, and a higher retrieval fee that rare reads make affordable.";
+      }
+    } else {
+      if (days < 90) {
+        cls = (res === "one") ? "S3 One Zone-IA" : "S3 Standard-IA";
+        why = "A Glacier archive class would fit the access pattern, but its 90-day minimum is longer than this data lives, so an infrequent-access class costs less overall.";
+      } else if (speed === "days" && days >= 180 && freq === "yearly") {
+        cls = "S3 Glacier Deep Archive";
+        why = "Almost never read, kept for years, and a wait of up to 12 hours (48 for bulk) is acceptable: the lowest storage price S3 offers.";
+      } else {
+        cls = "S3 Glacier Flexible Retrieval";
+        why = "Rarely read and a wait is acceptable: objects are restored before reading, in minutes (expedited) to hours (standard or bulk), for a lower storage price than any instant class.";
+        if (freq === "quarterly") { notes.push("Each quarterly read needs a restore. If people will not wait, Glacier Instant Retrieval is worth its higher storage price."); }
+      }
+    }
+
+    if (res === "one" && cls.indexOf("Glacier") >= 0) {
+      notes.push("There is no single-AZ Glacier class; the Glacier classes always span multiple AZs.");
+    }
+
+    if (res === "one" && cls === "S3 Standard") {
+      notes.push("There is no cheaper one-AZ version of Standard for this pattern (S3 Express One Zone is a high-performance class, not a savings class).");
+    }
+    if (cls === "S3 One Zone-IA") {
+      notes.push("One Zone-IA loses data if its AZ is destroyed. Accept that only because the data can be re-created.");
+    }
+    if (MIN[cls] > 0) {
+      notes.push("Minimum billed duration: " + MIN[cls] + " days per object.");
+    }
+    if (cls.indexOf("IA") >= 0 || cls === "S3 Glacier Instant Retrieval") {
+      notes.push("Objects smaller than 128 KB are billed as 128 KB in this class.");
+    }
+    return { cls: cls, why: why, notes: notes };
+  }
+
+  function render() {
+    var r = pick(val("st-freq"), val("st-speed"), val("st-keep"), val("st-res"));
+    document.getElementById("st-class").textContent = r.cls;
+    document.getElementById("st-why").textContent = r.why;
+    var ul = document.getElementById("st-notes");
+    while (ul.firstChild) { ul.removeChild(ul.firstChild); }
+    for (var i = 0; i < r.notes.length; i++) {
+      var li = document.createElement("li");
+      li.textContent = r.notes[i];
+      ul.appendChild(li);
+    }
+    ul.style.display = r.notes.length ? "" : "none";
+  }
+
+  var all = root.querySelectorAll("input[type=radio]");
+  for (var i = 0; i < all.length; i++) {
+    all[i].addEventListener("change", render);
+  }
+  render();
+})();
+</script>
+</body>
+</html>

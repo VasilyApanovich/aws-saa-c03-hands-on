@@ -1,0 +1,651 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mental model: resilience and recovery · Module 10 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+/* Page-local styles. Everything is prefixed rz- (resilience). */
+figure.diagram.rz-fig { overflow-x: auto; }
+figure.diagram.rz-fig svg { min-width: 600px; }
+
+.rz-terms { margin: 0 0 16px; }
+.rz-terms dt { font-weight: 650; margin-top: 10px; }
+.rz-terms dd { margin: 2px 0 0; }
+
+.rz-play { margin: 24px 0; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.rz-hint { margin: 0 0 12px; font-size: 14.5px; color: var(--muted); }
+.rz-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 24px; }
+.rz-control label { display: block; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.rz-control input[type=range] { width: 100%; accent-color: var(--accent); }
+.rz-control select { width: 100%; padding: 6px 8px; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 6px; }
+.rz-val { margin: 4px 0 0; font: 13.5px var(--mono); }
+.rz-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 18px; }
+.rz-card { padding: 10px 12px; background: var(--surface-2); border: 1.5px solid var(--border-strong); border-radius: 8px; font-size: 13.5px; }
+.rz-card h4 { margin: 0 0 4px; font-size: 14.5px; }
+.rz-card p { margin: 2px 0; }
+.rz-card.rz-fit { border-color: var(--allow); background: var(--allow-soft); }
+.rz-card.rz-miss { opacity: .75; }
+.rz-card.rz-pick { border-width: 3px; border-color: var(--accent); background: var(--accent-soft); }
+.rz-result { margin-top: 16px; padding: 12px 14px; border-radius: 8px; border: 1.5px solid var(--border-strong); background: var(--surface-2); font-size: 14.5px; }
+.rz-result.rz-ok { border-color: var(--allow); background: var(--allow-soft); }
+.rz-result.rz-warn { border-color: var(--warn); background: var(--warn-soft); }
+.rz-result p { margin: 4px 0; }
+@media (max-width: 480px) { .rz-play { padding: 14px; } }
+</style>
+</head>
+<body data-root="../../" data-module="m10" data-page="concepts">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 10 · Mental model</p>
+    <h1>Resilience and disaster recovery</h1>
+    <p class="lede">After this page you can name what a given failure takes away, say which AWS feature brings it back and how fast, and pick the cheapest disaster recovery strategy that still meets a stated recovery point and recovery time.</p>
+    <ul class="chips"><li class="chip">About 55 min</li><li class="chip accent">Exam task 2.2</li><li class="chip">Feeds the lab</li></ul>
+  </div>
+
+  <section>
+    <p>Earlier modules gave you the parts: subnets in several Availability Zones (AZs), Auto Scaling groups, load balancers, Multi-AZ databases, S3 replication. This module asks one question of all of them: <em>when something breaks, what do you lose, and for how long?</em> The exam's task 2.2 is about designing so that the answer is "nothing much, and not for long", at a price the business agreed to.</p>
+    <p>The whole page rests on one idea. Every resilience feature trades money for one of two things: less data lost, or less time down. If you can say which of the two a feature buys, and at what cost, you can answer almost every question in this domain.</p>
+  </section>
+
+  <section>
+    <h2 id="terms">Four words the exam keeps apart</h2>
+    <p>Questions use these words precisely, and the wrong answer often satisfies a neighbouring word. Learn what each one promises and what it does not.</p>
+    <dl class="rz-terms">
+      <dt>Availability</dt>
+      <dd>The fraction of time the system answers correctly. It is about <em>time</em>. A system with 99.9% availability can be down for roughly 8.8 hours a year. Availability says nothing about whether your data survives.</dd>
+      <dt>Durability</dt>
+      <dd>The probability that stored data is still there and intact later. It is about <em>data</em>. S3 is designed for eleven nines of durability, yet an S3 bucket can be briefly unreachable. Durable but unavailable is a real state.</dd>
+      <dt>Fault tolerance</dt>
+      <dd>The system keeps working through a component failure with no visible interruption, because a redundant component was already carrying load. High availability usually tolerates a short blip (a failover); fault tolerance does not.</dd>
+      <dt>Scalability</dt>
+      <dd>The system can take more load by adding resources. It is not resilience by itself, but the same mechanism (an Auto Scaling group across AZs) often gives you both, which is why questions blend them.</dd>
+    </dl>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>High availability</th><th>Fault tolerance</th></tr></thead>
+      <tbody>
+        <tr><th>Promise</th><td>Recover quickly from a failure</td><td>No interruption at all from a failure</td></tr>
+        <tr><th>Typical shape</th><td>Standby that takes over (RDS Multi-AZ instance, failover DNS)</td><td>Active redundant capacity sized to survive the loss (enough instances in the remaining AZs)</td></tr>
+        <tr><th>Cost</th><td>Lower: the standby can be idle or small</td><td>Higher: you pay for spare capacity all the time</td></tr>
+        <tr><th>Courtside example</th><td>The league database fails over to its standby in under a couple of minutes</td><td>Six web instances across three AZs; losing one AZ still leaves enough to serve every game</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>"The application must remain available if an AZ fails" with two instances in one AZ plus a Multi-AZ database. The database survives; the web tier does not. Availability is set by the weakest tier, so read every tier in the diagram, not just the one the question talks about.</p></div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Durability protects data, availability protects time. A backup improves durability and recovery, never availability during the outage itself.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A design survives an AZ failure but users see errors for about a minute while the database fails over. Is it fault tolerant?</summary>
+        <div class="reveal-body"><p>No. It is highly available: it recovers quickly. Fault tolerance would mean no visible interruption, which needs capacity already serving traffic in every AZ and a data layer with no failover pause. An Aurora cluster with readers shortens the gap and a retrying client can hide much of it, but a writer failover is still a short interruption, so on the exam that design counts as highly available.</p></div></details>
+      <details class="reveal"><summary>Why can S3 be extremely durable and still not be the answer to an availability requirement?</summary>
+        <div class="reveal-body"><p>Because durability measures whether the bytes survive, not whether you can reach them right now. A Regional outage leaves the objects intact but unreachable; only a copy in another Region (replication) restores availability for that case.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="spof">Removing single points of failure, tier by tier</h2>
+    <p>A single point of failure (SPOF) is any one component whose loss stops the whole system. The method is mechanical: walk the request path from the user to the data and ask at each hop "if this one thing disappears, what keeps serving?" If the answer is "nothing", you found a SPOF.</p>
+
+    <figure class="diagram rz-fig">
+      <svg viewBox="0 0 760 330" role="img" aria-labelledby="fig-rz-tiers-title">
+        <title id="fig-rz-tiers-title">A request path through DNS, load balancer, web tier, and data tier, each spread over two Availability Zones</title>
+        <defs>
+          <marker id="rz-arr-1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-box-info" x="300" y="12" width="160" height="36" rx="8"/>
+        <text class="d-title" x="380" y="35" text-anchor="middle">Route 53 (global)</text>
+        <path class="d-line" d="M380 48V72" marker-end="url(#rz-arr-1)"/>
+        <rect class="d-box-accent" x="200" y="76" width="360" height="36" rx="8"/>
+        <text class="d-title" x="380" y="99" text-anchor="middle">Load balancer (a node in each enabled AZ)</text>
+        <path class="d-line" d="M330 112L215 146" marker-end="url(#rz-arr-1)"/>
+        <path class="d-line" d="M430 112L545 146" marker-end="url(#rz-arr-1)"/>
+
+        <rect class="d-zone" x="60" y="140" width="300" height="176" rx="10"/>
+        <text class="d-muted" x="74" y="160">Availability Zone A</text>
+        <rect class="d-box" x="80" y="172" width="120" height="40" rx="8"/>
+        <text x="140" y="197" text-anchor="middle">Web instance</text>
+        <rect class="d-box" x="220" y="172" width="120" height="40" rx="8"/>
+        <text x="280" y="197" text-anchor="middle">Web instance</text>
+        <rect class="d-box-allow" x="120" y="240" width="180" height="44" rx="8"/>
+        <text class="d-title" x="210" y="267" text-anchor="middle">DB primary</text>
+
+        <rect class="d-zone" x="400" y="140" width="300" height="176" rx="10"/>
+        <text class="d-muted" x="414" y="160">Availability Zone B</text>
+        <rect class="d-box" x="420" y="172" width="120" height="40" rx="8"/>
+        <text x="480" y="197" text-anchor="middle">Web instance</text>
+        <rect class="d-box" x="560" y="172" width="120" height="40" rx="8"/>
+        <text x="620" y="197" text-anchor="middle">Web instance</text>
+        <rect class="d-box" x="460" y="240" width="180" height="44" rx="8"/>
+        <text class="d-title" x="550" y="267" text-anchor="middle">DB standby</text>
+
+        <path class="d-line-accent" d="M300 262H460" stroke-dasharray="6 4" marker-end="url(#rz-arr-1)"/>
+        <text class="d-accent" x="550" y="304" text-anchor="middle">synchronous copy</text>
+      </svg>
+      <figcaption>Each tier has a copy in a second AZ. The DNS layer and the load balancer are already spread by AWS; the instances and the database are spread only if you ask.</figcaption>
+    </figure>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Tier</th><th>Typical SPOF</th><th>How you remove it</th><th>Why that works</th></tr></thead>
+      <tbody>
+        <tr><th>DNS and entry</th><td>One Elastic IP on one instance</td><td>Route 53 alias to a load balancer, or Global Accelerator</td><td>Both are managed services built across many locations; the name or static IP no longer maps to one box.</td></tr>
+        <tr><th>Load balancing</th><td>A self-managed proxy on one instance</td><td>Application or Network Load Balancer with subnets in two or more AZs</td><td>AWS runs load balancer nodes in each enabled AZ and replaces failed nodes for you.</td></tr>
+        <tr><th>Compute</th><td>One instance, or an Auto Scaling group in one subnet</td><td>Auto Scaling group across subnets in at least two AZs, with load balancer health checks</td><td>The group replaces unhealthy instances and rebalances across AZs; ELB health checks catch an instance that is up but broken.</td></tr>
+        <tr><th>Session state</th><td>Sessions in instance memory</td><td>ElastiCache or DynamoDB for sessions</td><td>When any instance can serve any user, losing one instance loses nothing the user cares about.</td></tr>
+        <tr><th>Relational data</th><td>Single-AZ RDS instance</td><td>RDS Multi-AZ, or Aurora with a replica in another AZ</td><td>A synchronous standby already holds every committed write, so failover loses no committed data.</td></tr>
+        <tr><th>Files</th><td>EBS volume shared by convention</td><td>EFS (Regional) or S3</td><td>An EBS volume lives in one AZ; EFS Regional and S3 store data across several AZs.</td></tr>
+        <tr><th>NAT</th><td>One NAT gateway for all AZs</td><td>One NAT gateway per AZ, each AZ routing to its own</td><td>A NAT gateway is zonal; if its AZ fails, private subnets in the other AZs lose outbound access. (Since November 2025 a NAT gateway can also be created in regional mode, which spans AZs on its own; the 2022 exam assumes zonal NAT gateways.)</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>The single shared NAT gateway. The question describes a "highly available" design with instances in two AZs, and the fix it wants is a NAT gateway in each AZ. It is easy to miss because the NAT gateway is a managed service; managed does not mean multi-AZ. (The newer regional NAT gateway mode removes this SPOF, but exam answers expect one zonal NAT gateway per AZ.)</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>An Auto Scaling group spans two AZs with a minimum of two instances. One AZ fails. What happens, and what does the user notice?</summary>
+        <div class="reveal-body"><p>The load balancer stops sending traffic to the failed AZ's instance once health checks fail, and the group launches a replacement in the healthy AZ. Users may notice slowness, because half the capacity is gone until the replacement is in service. To be fault tolerant, size the group so the surviving AZ alone can carry peak load.</p></div></details>
+      <details class="reveal"><summary>Why does moving sessions into ElastiCache count as removing a single point of failure?</summary>
+        <div class="reveal-body"><p>With sessions in memory, each instance is a SPOF for its own users: lose it and they are logged out. Externalising the state makes instances interchangeable, so the loss of any one is invisible. (Give the cache itself replicas in another AZ, or it becomes the new SPOF.)</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="rpo-rto">RPO and RTO</h2>
+    <p>Two numbers turn "resilient" from a feeling into a requirement. Both are set by the business, not by engineers, because they are statements about how much loss the business can accept.</p>
+    <ul>
+      <li><strong>Recovery point objective (RPO)</strong>: the most data, measured as time, you are allowed to lose. An RPO of 15 minutes means that after recovery, at most the last 15 minutes of writes may be gone. RPO is set by <em>how often data leaves the failure zone</em>: backup frequency or replication lag.</li>
+      <li><strong>Recovery time objective (RTO)</strong>: the longest you are allowed to be down. An RTO of 1 hour means service must be back within an hour of the disaster. RTO is set by <em>how much is already running elsewhere</em> and how automated the switch is.</li>
+    </ul>
+
+    <figure class="diagram rz-fig">
+      <svg viewBox="0 0 760 200" role="img" aria-labelledby="fig-rz-rporto-title">
+        <title id="fig-rz-rporto-title">A timeline: the last good copy, then the disaster, then service restored. RPO is the gap before the disaster, RTO the gap after it.</title>
+        <defs>
+          <marker id="rz-arr-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <path class="d-line" d="M30 100H730" marker-end="url(#rz-arr-2)"/>
+        <text class="d-muted" x="720" y="124" text-anchor="end">time</text>
+        <rect class="d-box-allow" x="150" y="84" width="12" height="32" rx="3"/>
+        <text class="d-allow" x="156" y="70" text-anchor="middle">last good copy</text>
+        <rect class="d-box-deny" x="374" y="78" width="12" height="44" rx="3"/>
+        <text class="d-deny" x="380" y="64" text-anchor="middle">disaster</text>
+        <rect class="d-box-accent" x="594" y="84" width="12" height="32" rx="3"/>
+        <text class="d-accent" x="600" y="70" text-anchor="middle">service back</text>
+        <path class="d-line-deny" d="M162 150H372"/>
+        <path class="d-line-deny" d="M162 142V158M372 142V158"/>
+        <text class="d-title" x="267" y="176" text-anchor="middle">RPO: data you lose</text>
+        <path class="d-line-accent" d="M388 150H594"/>
+        <path class="d-line-accent" d="M388 142V158M594 142V158"/>
+        <text class="d-title" x="491" y="176" text-anchor="middle">RTO: time you are down</text>
+      </svg>
+      <figcaption>RPO looks backwards from the disaster, RTO looks forwards. Shrinking one does nothing for the other.</figcaption>
+    </figure>
+
+    <div class="callout why"><span class="label">Why</span><p>The two numbers are independent because they are paid for differently. Replicating data continuously to another Region shrinks RPO to seconds but, with nothing running there, RTO is still however long it takes to build the servers. Conversely, a fully running standby Region with a nightly data copy has a short RTO and an RPO of a day.</p></div>
+
+    <p>At Courtside: the league office says losing more than five minutes of score updates is unacceptable (RPO 5 minutes), but the scoreboard may be down for an hour during a regional disaster (RTO 1 hour). That pairing already rules out nightly backups and rules out paying for a full second copy of everything.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>You switch from daily snapshots to hourly snapshots. Which number improves?</summary>
+        <div class="reveal-body"><p>RPO, from up to 24 hours to up to 1 hour, because data leaves the failure zone more often. RTO is unchanged: restoring a snapshot and rebuilding the stack takes as long as before.</p></div></details>
+      <details class="reveal"><summary>Who should set RPO and RTO, and why not the architect?</summary>
+        <div class="reveal-body"><p>The business owner, because the numbers express what an outage or lost data costs the business. The architect then prices options against them; otherwise you get either an over-built system or a promise nobody agreed to.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="strategies">The four disaster recovery strategies</h2>
+    <p>AWS describes four strategies for recovering from a Regional disaster. They form one line: each step to the right keeps more of the system running in the recovery Region, so recovery is faster and the monthly bill is higher. Nothing else changes between them, which is why the exam can always be answered by matching the stated RPO, RTO and budget to a point on the line.</p>
+
+    <figure class="diagram rz-fig">
+      <svg viewBox="0 0 760 290" role="img" aria-labelledby="fig-rz-dr-title">
+        <title id="fig-rz-dr-title">The four DR strategies from cheapest and slowest to most expensive and fastest: backup and restore, pilot light, warm standby, multi-site active-active</title>
+        <defs>
+          <marker id="rz-arr-3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-box" x="20" y="40" width="165" height="150" rx="8"/>
+        <text class="d-title" x="102" y="64" text-anchor="middle">Backup and restore</text>
+        <text class="d-muted" x="102" y="90" text-anchor="middle">Standby Region holds:</text>
+        <text x="102" y="110" text-anchor="middle">backups only</text>
+        <text class="d-muted" x="102" y="140" text-anchor="middle">RPO: hours</text>
+        <text class="d-muted" x="102" y="160" text-anchor="middle">RTO: hours (to a day)</text>
+
+        <rect class="d-box-info" x="205" y="40" width="165" height="150" rx="8"/>
+        <text class="d-title" x="287" y="64" text-anchor="middle">Pilot light</text>
+        <text class="d-muted" x="287" y="90" text-anchor="middle">Standby Region holds:</text>
+        <text x="287" y="110" text-anchor="middle">live data, servers off</text>
+        <text class="d-muted" x="287" y="140" text-anchor="middle">RPO: seconds to minutes</text>
+        <text class="d-muted" x="287" y="160" text-anchor="middle">RTO: tens of minutes</text>
+
+        <rect class="d-box-accent" x="390" y="40" width="165" height="150" rx="8"/>
+        <text class="d-title" x="472" y="64" text-anchor="middle">Warm standby</text>
+        <text class="d-muted" x="472" y="90" text-anchor="middle">Standby Region holds:</text>
+        <text x="472" y="110" text-anchor="middle">full stack, small size</text>
+        <text class="d-muted" x="472" y="140" text-anchor="middle">RPO: seconds</text>
+        <text class="d-muted" x="472" y="160" text-anchor="middle">RTO: minutes</text>
+
+        <rect class="d-box-allow" x="575" y="40" width="165" height="150" rx="8"/>
+        <text class="d-title" x="657" y="64" text-anchor="middle">Multi-site</text>
+        <text class="d-muted" x="657" y="90" text-anchor="middle">Standby Region holds:</text>
+        <text x="657" y="110" text-anchor="middle">full stack, full traffic</text>
+        <text class="d-muted" x="657" y="140" text-anchor="middle">RPO: near zero</text>
+        <text class="d-muted" x="657" y="160" text-anchor="middle">RTO: near zero</text>
+
+        <path class="d-line-accent" d="M30 225H730" marker-end="url(#rz-arr-3)"/>
+        <text class="d-accent" x="30" y="252">cheaper, slower recovery</text>
+        <text class="d-accent" x="720" y="252" text-anchor="end">faster recovery, higher running cost</text>
+      </svg>
+      <figcaption>Each strategy keeps more running in the recovery Region than the one to its left. The ranges are typical, not guarantees.</figcaption>
+    </figure>
+
+    <h3>What each strategy is, and why it lands where it does</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Backup and restore</th><th>Pilot light</th><th>Warm standby</th><th>Multi-site active-active</th></tr></thead>
+      <tbody>
+        <tr><th>Running in recovery Region</th><td>Nothing; backups copied there</td><td>Data stores replicating; compute defined but off or at zero</td><td>Everything, scaled down, can serve a little traffic</td><td>Everything, at full size, serving real users</td></tr>
+        <tr><th>To recover you</th><td>Deploy infrastructure, restore data, switch DNS</td><td>Start or scale compute, promote the database, switch traffic</td><td>Scale up, promote the database, switch traffic</td><td>Stop sending traffic to the failed Region</td></tr>
+        <tr><th>Why RTO is what it is</th><td>Building and restoring everything takes hours</td><td>Data is ready; only compute has to come up</td><td>Nothing has to be created, only grown</td><td>Nothing has to change except routing</td></tr>
+        <tr><th>AWS features</th><td>AWS Backup with cross-Region copy, S3 replication, EBS snapshot copy, CloudFormation to rebuild</td><td>Aurora Global Database or RDS cross-Region replica, DynamoDB global tables, S3 replication, AMIs copied, Auto Scaling at zero</td><td>Same data features plus a small Auto Scaling group and load balancer, Route 53 failover routing</td><td>DynamoDB global tables, Aurora Global Database (write forwarding or one writer), Route 53 latency or weighted routing, Global Accelerator</td></tr>
+        <tr><th>Relative running cost</th><td>Lowest: storage only</td><td>Low: data replicas plus storage</td><td>Medium: a small copy of everything</td><td>Highest: roughly a second production</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>Pilot light and warm standby are the pair the exam leans on. The test: <em>can the recovery Region serve any request right now without changes?</em> If yes, it is warm standby. If the servers must first be started or scaled from zero, it is pilot light. Both keep the data live, so data alone never distinguishes them.</p></div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Pick the cheapest strategy whose typical RPO and RTO both meet the targets. "Most cost-effective" in the question means "do not step further right than you must".</p></div>
+
+    <h3 id="chooser-head">Try it: DR strategy chooser</h3>
+    <div class="rz-play" id="rz-chooser">
+      <p class="rz-hint">Set the targets the business gave you and what it will pay to keep a recovery Region ready. The chooser marks which strategies meet the targets and picks the cheapest one. Costs are rough illustrations as a share of your production bill, not AWS prices.</p>
+      <div class="rz-controls">
+        <div class="rz-control">
+          <label for="rz-rpo">RPO target</label>
+          <input type="range" id="rz-rpo" min="0" max="5" step="1" value="2">
+          <p class="rz-val" id="rz-rpo-val" aria-live="polite"></p>
+        </div>
+        <div class="rz-control">
+          <label for="rz-rto">RTO target</label>
+          <input type="range" id="rz-rto" min="0" max="5" step="1" value="3">
+          <p class="rz-val" id="rz-rto-val" aria-live="polite"></p>
+        </div>
+        <div class="rz-control">
+          <label for="rz-budget">Standby budget</label>
+          <select id="rz-budget">
+            <option value="0">Storage only (a few percent)</option>
+            <option value="1">Low (about 10 to 20 percent)</option>
+            <option value="2">Medium (about 30 to 60 percent)</option>
+            <option value="3">High (a second production)</option>
+          </select>
+        </div>
+      </div>
+      <div class="rz-cards" id="rz-cards"></div>
+      <div class="rz-result" id="rz-result" aria-live="polite"></div>
+    </div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>RPO 1 minute, RTO 4 hours, smallest possible bill. Which strategy, and why not backup and restore?</summary>
+        <div class="reveal-body"><p>Pilot light. The RTO is generous, but a one-minute RPO needs continuous replication, which backups cannot give. Pilot light is the cheapest strategy that keeps data replicating continuously.</p></div></details>
+      <details class="reveal"><summary>What actually makes multi-site more expensive than warm standby, if both run the full stack?</summary>
+        <div class="reveal-body"><p>Size. Warm standby runs the stack at a minimal size and scales up when needed; multi-site runs it at full production capacity all the time, because it is already serving real users.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="az-region">Multi-AZ versus multi-Region</h2>
+    <p>An AZ is one or more data centres with independent power, cooling and network, a few kilometres to tens of kilometres from the other AZs in its Region. A Region is a separate group of AZs, usually hundreds of kilometres away, with its own control plane. The difference in distance decides everything else.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Multi-AZ</th><th>Multi-Region</th></tr></thead>
+      <tbody>
+        <tr><th>Protects against</th><td>Loss of a data centre or AZ: power, flooding, a network cut</td><td>Loss of a whole Region, a regional service event, or a regional regulatory or geographic risk</td></tr>
+        <tr><th>Replication</th><td>Usually synchronous: AZs are close enough that waiting for the copy is cheap</td><td>Almost always asynchronous: waiting for a copy hundreds of kilometres away on every write would slow the application</td></tr>
+        <tr><th>Data loss on failover</th><td>Typically none for committed writes</td><td>The replication lag, usually seconds</td></tr>
+        <tr><th>Effort</th><td>Often a checkbox (RDS Multi-AZ, subnets in several AZs)</td><td>A design: data replication, deployment in two Regions, traffic switching, quotas</td></tr>
+        <tr><th>Exam cue</th><td>"highly available", "AZ failure"</td><td>"disaster recovery", "Regional outage", "another geographic area"</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout why"><span class="label">Why</span><p>Synchronous replication across Regions is rare because the speed of light is a hard limit: every write would wait for a round trip of many milliseconds. That is why cross-Region RPO is "seconds", never "zero", for almost every AWS feature.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>An RDS Multi-AZ deployment offered as the answer to a Regional disaster requirement. The standby is in the same Region, so a Regional event takes both. For a Region you need a cross-Region read replica, Aurora Global Database, or backups copied out.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Why can Multi-AZ RDS promise no loss of committed data while a cross-Region replica cannot?</summary>
+        <div class="reveal-body"><p>Multi-AZ writes to the standby synchronously, so a commit is acknowledged only when both copies have it. The cross-Region replica is asynchronous to avoid adding long round trips to every write, so the newest writes can be lost if the primary Region fails.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="replication">Data replication options, one table</h2>
+    <p>Module 6 and Module 7 introduced these features one service at a time. Here they are side by side, through the lens this module cares about: how much data you can lose (RPO) and how you fail over (RTO).</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Feature</th><th>How it copies</th><th>RPO driver</th><th>Failover</th><th>Watch for</th></tr></thead>
+      <tbody>
+        <tr><th>S3 Cross-Region Replication (CRR)</th><td>Asynchronous, object by object, to a bucket in another Region</td><td>Replication lag; S3 Replication Time Control (RTC) replicates most objects within 15 minutes, backed by an SLA</td><td>CRR only copies; it redirects nobody. Point apps at the other bucket, or put a Multi-Region Access Point in front (one endpoint; a failover switches traffic with no code change)</td><td>Versioning must be on in both buckets; existing objects need Batch Replication; replication is one-way unless you add a rule back, so writes made after failover are not copied back</td></tr>
+        <tr><th>Aurora Global Database</th><td>Storage-level replication to up to several secondary Regions</td><td>Typically under a second of lag</td><td>Promote a secondary Region; usually about a minute</td><td>Secondaries are read-only until promoted (write forwarding can send writes to the primary)</td></tr>
+        <tr><th>DynamoDB global tables</th><td>Multi-active: every replica accepts writes and replicates to the others</td><td>Replication lag, usually about a second</td><td>None needed for the data; route users to another Region</td><td>Conflicting writes to the same item in two Regions: last writer wins (the default, eventually consistent mode the exam assumes; a newer multi-Region strong consistency mode also exists)</td></tr>
+        <tr><th>RDS cross-Region read replica</th><td>Asynchronous engine-level replication</td><td>Replica lag</td><td>Promote the replica to a standalone instance (manual, one-way)</td><td>After promotion you must re-create replication; applications need the new endpoint</td></tr>
+        <tr><th>EBS snapshot copy</th><td>Point-in-time, incremental snapshots copied to another Region</td><td>Time since the last snapshot</td><td>Create volumes from the copy, attach to new instances</td><td>Automate with Data Lifecycle Manager or AWS Backup; encrypted copies need a key in the target Region</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Continuous replication gives seconds of RPO; snapshots give "time since the last snapshot". If the RPO is under an hour, look for a replication feature, not a backup schedule.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Courtside wants scoreboard writes accepted in two Regions at once with the lowest operational effort. Which data store, and what is the catch?</summary>
+        <div class="reveal-body"><p>DynamoDB global tables, because every replica accepts writes. The catch is conflict handling: concurrent writes to the same item in two Regions resolve by last writer wins, so design keys so that one Region usually owns each item.</p></div></details>
+      <details class="reveal"><summary>Why is Aurora Global Database usually preferred over an RDS cross-Region read replica for a tight RTO?</summary>
+        <div class="reveal-body"><p>Aurora replicates at the storage layer with very low lag and supports a managed promotion of a secondary Region in about a minute, while an RDS replica promotion is a manual, one-way operation that leaves you rebuilding replication afterwards.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="backup">AWS Backup and Elastic Disaster Recovery</h2>
+    <h3>AWS Backup</h3>
+    <p>Each service has its own snapshot feature, which is fine for one database and painful for a hundred resources across many accounts. AWS Backup is a central policy engine on top of those features. You write a <strong>backup plan</strong> (schedule, retention, lifecycle to cold storage, copy rules), assign resources to it by tag or by ID, and Backup stores recovery points in a <strong>backup vault</strong>.</p>
+    <ul>
+      <li><strong>Cross-Region copy</strong>: a copy rule in the plan sends each recovery point to a vault in another Region. This is the backbone of the backup-and-restore strategy.</li>
+      <li><strong>Cross-account copy</strong>: with AWS Organizations, a copy can go to a vault in a separate account. That protects backups from someone who has compromised the production account, because the attacker's credentials do not reach the other account.</li>
+      <li><strong>Organization backup policies</strong>: the management account can push plans to member accounts, so no team can forget backups.</li>
+    </ul>
+    <div class="callout why"><span class="label">Why</span><p>Backups in the same account as production share its fate in a credentials compromise or a ransomware event. Moving a copy to another account, and locking it, is what turns a backup into a recovery you can count on.</p></div>
+
+    <div class="callout new"><span class="label">Newer feature</span><p>AWS Backup Vault Lock makes a vault write-once-read-many (WORM): in compliance mode, nobody, including the root user, can delete recovery points before retention ends or shorten retention. Recognise it as the answer to "backups must be immutable".</p></div>
+
+    <h3>AWS Elastic Disaster Recovery</h3>
+    <p>Elastic Disaster Recovery (DRS) replicates whole servers, block by block (the raw disk, so operating system, apps and data come along together) and continuously, from on-premises, another cloud or another AWS Region into a low-cost staging area in your recovery Region. Nothing big runs there until you need it: on failover, DRS launches recovery instances from the replicated data.</p>
+    <p>Because replication is continuous, RPO is typically seconds; because instances are launched only on demand, RTO is typically minutes and standby cost is low. In strategy terms it is a managed pilot light for servers you do not want to re-architect.</p>
+    <p>DRS has a twin that exam answers love to offer: AWS Application Migration Service (MGN), AWS's lift-and-shift tool. It copies servers into AWS the same way, but only until you cut over: you launch the copies as EC2 instances, move traffic to them and switch the old servers off.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Elastic Disaster Recovery</th><th>Application Migration Service</th></tr></thead>
+      <tbody>
+        <tr><th>Goal</th><td>Keep a recoverable copy forever; fail over and fail back</td><td>Move servers to AWS once, then cut over and stop replicating</td></tr>
+        <tr><th>Same engine?</th><td colspan="2">Both use continuous block-level replication with a staging area. The difference is intent: DR keeps the source running and protected; migration retires it.</td></tr>
+        <tr><th>Exam cue</th><td>"recover", "fail back", "RPO of seconds for on-premises servers"</td><td>"lift and shift", "migrate", "minimal downtime cutover"</td></tr>
+      </tbody>
+    </table></div>
+    <p>Application Migration Service is also now called AWS Transform MGN; the exam uses the older name.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>AWS Backup or per-service snapshots: which does a question about "centrally manage and audit backups across 40 accounts" want?</summary>
+        <div class="reveal-body"><p>AWS Backup with organization backup policies. Per-service snapshots work, but each team would configure them separately and nothing enforces or reports on them centrally.</p></div></details>
+      <details class="reveal"><summary>Why does a cross-account backup copy protect against ransomware when a cross-Region copy in the same account might not?</summary>
+        <div class="reveal-body"><p>An attacker holding production credentials can usually reach every Region of that account. A separate account is a separate permission boundary, so the attacker cannot delete what they cannot authenticate to.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="failover">Failover mechanics</h2>
+    <p>Replicated data is only half a recovery. Something has to notice the failure and move traffic. AWS offers three layers for that, each working at a different level.</p>
+
+    <figure class="diagram rz-fig">
+      <svg viewBox="0 0 760 270" role="img" aria-labelledby="fig-rz-failover-title">
+        <title id="fig-rz-failover-title">Two ways to move users between Regions: Route 53 DNS failover changes the answer to a name lookup, Global Accelerator keeps the same IP addresses and reroutes inside the AWS network</title>
+        <defs>
+          <marker id="rz-arr-4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="rz-arr-4d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead-deny" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="rz-arr-4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead-allow" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <text class="d-title" x="190" y="24" text-anchor="middle">Route 53 failover (DNS)</text>
+        <rect class="d-box" x="20" y="44" width="110" height="40" rx="8"/>
+        <text x="75" y="69" text-anchor="middle">Client</text>
+        <rect class="d-box-info" x="240" y="44" width="120" height="40" rx="8"/>
+        <text x="300" y="69" text-anchor="middle">Route 53</text>
+        <path class="d-line" d="M130 64H236" marker-end="url(#rz-arr-4)"/>
+        <text class="d-muted" x="183" y="56" text-anchor="middle">lookup</text>
+        <rect class="d-box-deny" x="40" y="150" width="130" height="40" rx="8"/>
+        <text x="105" y="175" text-anchor="middle">Primary Region</text>
+        <rect class="d-box-allow" x="220" y="150" width="140" height="40" rx="8"/>
+        <text x="290" y="175" text-anchor="middle">Secondary Region</text>
+        <path class="d-line-deny" d="M280 84L140 146" stroke-dasharray="5 4" marker-end="url(#rz-arr-4d)"/>
+        <path class="d-line-allow" d="M300 84V146" marker-end="url(#rz-arr-4a)"/>
+        <text class="d-muted" x="190" y="222" text-anchor="middle">Health check fails, new DNS answer.</text>
+        <text class="d-muted" x="190" y="242" text-anchor="middle">Clients move as cached answers expire (TTL).</text>
+
+        <text class="d-title" x="570" y="24" text-anchor="middle">Global Accelerator</text>
+        <rect class="d-box" x="400" y="44" width="110" height="40" rx="8"/>
+        <text x="455" y="69" text-anchor="middle">Client</text>
+        <rect class="d-box-accent" x="610" y="44" width="130" height="40" rx="8"/>
+        <text x="675" y="69" text-anchor="middle">Static anycast IPs</text>
+        <path class="d-line" d="M510 64H606" marker-end="url(#rz-arr-4)"/>
+        <rect class="d-box-deny" x="420" y="150" width="130" height="40" rx="8"/>
+        <text x="485" y="175" text-anchor="middle">Primary Region</text>
+        <rect class="d-box-allow" x="600" y="150" width="140" height="40" rx="8"/>
+        <text x="670" y="175" text-anchor="middle">Secondary Region</text>
+        <path class="d-line-deny" d="M650 84L520 146" stroke-dasharray="5 4" marker-end="url(#rz-arr-4d)"/>
+        <path class="d-line-allow" d="M675 84V146" marker-end="url(#rz-arr-4a)"/>
+        <text class="d-muted" x="570" y="222" text-anchor="middle">Same IPs; the edge reroutes to a</text>
+        <text class="d-muted" x="570" y="242" text-anchor="middle">healthy endpoint, no DNS caching involved.</text>
+      </svg>
+      <figcaption>DNS failover is cheap and general but waits on cached answers; Global Accelerator moves traffic in seconds because the address never changes.</figcaption>
+    </figure>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Mechanism</th><th>What it watches</th><th>What it changes</th><th>Speed and why</th></tr></thead>
+      <tbody>
+        <tr><th>Route 53 health checks with failover routing</th><td>An endpoint, a CloudWatch alarm, or other health checks (calculated)</td><td>The DNS answer: primary record while healthy, secondary when not</td><td>Bounded by check interval, failure threshold and record TTL, because clients keep using a cached answer until it expires</td></tr>
+        <tr><th>Route 53 alias with "evaluate target health"</th><td>The health of the alias target (for example a load balancer)</td><td>Same as above, without a separate health check resource</td><td>Same TTL limits</td></tr>
+        <tr><th>Global Accelerator</th><td>Endpoint health in each endpoint group</td><td>Where the edge forwards traffic for the same static IPs</td><td>Seconds: there is no DNS change for clients to discover</td></tr>
+        <tr><th>Aurora failover (in-Region)</th><td>The writer instance</td><td>Promotes a replica; the cluster endpoint follows</td><td>Usually well under a minute when a replica exists; much longer if a new instance must be created</td></tr>
+        <tr><th>Aurora Global Database promotion</th><td>You or your automation decide the primary Region is lost</td><td>A secondary Region becomes the writer</td><td>About a minute, plus the time to point applications at it</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Clients cache DNS and failover must happen in seconds" points at Global Accelerator, not at lowering the TTL. Some clients ignore short TTLs, and a static IP that never changes removes the problem rather than shortening it.</p></div>
+
+    <h3>Quotas in the standby Region</h3>
+    <p>Service quotas are counted per account and, for most services, per Region. A pilot light Region that has only ever run a database may have default quotas for EC2 instances, Lambda concurrency or load balancers. During a disaster, every customer of the failed Region may be requesting capacity in the same neighbouring Region at once.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Raise quotas in the recovery Region in advance, to match production. A quota increase request is the wrong thing to be waiting on during an outage.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Route 53 failover is configured correctly, yet some users keep hitting the failed Region for a while. Why?</summary>
+        <div class="reveal-body"><p>Their resolvers or clients cached the old answer and will use it until the TTL expires, and some ignore the TTL. Lower TTLs reduce the window; Global Accelerator removes it, because the IP addresses do not change.</p></div></details>
+      <details class="reveal"><summary>Why can a perfectly replicated pilot light still miss its RTO?</summary>
+        <div class="reveal-body"><p>Because compute has to come up, and the recovery Region might not allow it: default service quotas, missing AMIs or container images, or untested scripts. Data replication covers RPO; only rehearsal and preparation cover RTO.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="iac">Immutable infrastructure and infrastructure as code</h2>
+    <p>Every strategy left of multi-site asks you to <em>create</em> something during the disaster. Hand-built infrastructure cannot be recreated reliably under pressure, because nobody remembers every console click. Infrastructure as code (IaC) turns the environment into a file you can deploy again.</p>
+    <ul>
+      <li><strong>CloudFormation</strong> (or CDK, which synthesises CloudFormation) describes the whole stack. Deploying the same template in the recovery Region rebuilds it, so RTO depends on deployment time, not on memory.</li>
+      <li><strong>StackSets</strong> deploy one template to many accounts and Regions at once, so the recovery Region stays in step with production instead of drifting.</li>
+      <li><strong>Immutable infrastructure</strong>: never patch servers in place; build a new image (AMI or container image) and replace instances. Images copied to the recovery Region launch exactly what production runs.</li>
+    </ul>
+    <div class="callout why"><span class="label">Why</span><p>Replacing rather than repairing means every server is created by the same automated path. That path is exactly what you need in a disaster, and it gets exercised every deployment instead of once a year.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>Region-specific values hard-coded in templates: AMI IDs, ARNs, Availability Zone names. They make a template fail in the recovery Region. Parameters, mappings and SSM Parameter Store lookups keep one template portable.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>How does IaC change RTO for the backup-and-restore strategy?</summary>
+        <div class="reveal-body"><p>It replaces an open-ended manual rebuild with a known deployment time, so RTO becomes predictable and short enough to test. Without it, RTO is "however long the team needs", which nobody can promise.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="coupling">Loose coupling and graceful degradation</h2>
+    <p>Tight coupling means one component calls another synchronously and fails when it fails. A slow payment service then takes down checkout, which takes down the home page. Loose coupling puts a buffer or a contract between components, so a failure stays where it started.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Technique</th><th>What it prevents</th><th>Courtside example</th></tr></thead>
+      <tbody>
+        <tr><th>Queue between producer and consumer (SQS)</th><td>Losing work when the consumer is down or slow; the queue holds messages until it recovers</td><td>Game-stat uploads go to a queue; if the processor fails, nothing is lost</td></tr>
+        <tr><th>Events with fan-out (SNS, EventBridge)</th><td>One slow subscriber delaying the others</td><td>A final score triggers standings, notifications and archiving independently</td></tr>
+        <tr><th>Timeouts, retries with backoff and jitter</th><td>Threads piling up on a dead dependency, and synchronized retry storms</td><td>The scoreboard gives up on the stats service quickly and retries at random intervals</td></tr>
+        <tr><th>Graceful degradation</th><td>A total outage when one feature is down</td><td>If live standings fail, show the last cached standings with a "delayed" label</td></tr>
+        <tr><th>Static fallback (CloudFront origin failover, S3 static page)</th><td>A blank page when the origin is unreachable</td><td>A static "games resume shortly" page served from S3</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>If a question says requests are lost when a back end is overloaded or down, the answer adds a queue. A queue converts "fail now" into "process later".</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Why add jitter to retries rather than just backoff?</summary>
+        <div class="reveal-body"><p>With backoff alone, every client that failed at the same moment retries at the same moments, hitting the recovering service in synchronized waves. Random jitter spreads the retries out so the service can recover.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="observability">Observability for resilience</h2>
+    <p>You cannot fail over from a failure you have not noticed. Detection time is part of RTO, so monitoring is a resilience feature, not an afterthought.</p>
+    <dl class="rz-terms">
+      <dt>CloudWatch metrics and alarms</dt>
+      <dd>Numbers over time (CPU, latency, 5xx count, queue depth) and thresholds on them. An alarm can notify through SNS, trigger Auto Scaling, or recover an EC2 instance. Route 53 health checks can watch an alarm, which links detection to failover.</dd>
+      <dt>Composite alarms</dt>
+      <dd>An alarm built from other alarms with AND, OR and NOT. "High latency AND high error rate" pages someone; either alone does not. This cuts alarm noise, which matters because people learn to ignore alarms that fire too often.</dd>
+      <dt>CloudWatch Logs</dt>
+      <dd>Application and service logs, searchable with Logs Insights; metric filters turn log patterns into metrics you can alarm on.</dd>
+      <dt>AWS X-Ray</dt>
+      <dd>Distributed tracing: follows one request across services and shows where time is spent and where errors start. Use it to find <em>which</em> dependency is slow; CloudWatch tells you <em>that</em> something is slow.</dd>
+      <dt>CloudTrail</dt>
+      <dd>A record of API calls: who changed what. It answers "who deleted the replica" rather than "is the service healthy". It is an audit tool, not a performance monitor.</dd>
+    </dl>
+    <div class="callout trap"><span class="label">Exam trap</span><p>CloudTrail offered for "monitor application latency", or CloudWatch offered for "find out who modified the security group". CloudWatch measures behaviour, CloudTrail records actions, X-Ray traces requests.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A microservice application is slow, and the team cannot tell which of six services causes it. Which tool?</summary>
+        <div class="reveal-body"><p>X-Ray, because it traces individual requests across service boundaries and shows the latency of each segment. CloudWatch metrics would show each service's averages but not how one request flowed through them.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="legacy">Improving legacy applications with little or no code change</h2>
+    <p>A favourite exam shape: an application cannot be modified, or only slightly, yet it must become more resilient or scale better. The answers are features that sit in front of or beside the application. They differ in how much code still changes.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Problem</th><th>Feature</th><th>How it helps</th><th>Code change needed</th></tr></thead>
+      <tbody>
+        <tr><th>Database overwhelmed by connections (often from Lambda), slow failovers</th><td>RDS Proxy</td><td>Pools connections and holds client connections open across a failover</td><td>None: point the app at the proxy endpoint</td></tr>
+        <tr><th>Fixed capacity cannot follow demand or survive instance loss</th><td>Auto Scaling group behind a load balancer</td><td>The same AMI runs in more instances across AZs; the app does not know it is scaled</td><td>None, if the app is stateless (sessions in memory need sticky sessions or an external store)</td></tr>
+        <tr><th>Read traffic on the primary database</th><td>Read replicas, or Aurora reader endpoint</td><td>Replicas serve reads</td><td>Send reads to a second endpoint: a setting in some frameworks, code in many apps</td></tr>
+        <tr><th>Repeated identical reads overload the database</th><td>ElastiCache (or DAX for DynamoDB)</td><td>Serves hot reads from memory</td><td>ElastiCache: usually cache logic (config only for some session stores). DAX: swap the client; the calls stay the same</td></tr>
+        <tr><th>Traffic spikes drop requests</th><td>SQS in front of the workers</td><td>Buffers work; the workers poll at their own pace</td><td>Both sides: the producer sends to the queue, the worker polls and deletes</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>Read the constraint word. "Cannot change the code" leaves only infrastructure-side fixes (RDS Proxy, Auto Scaling group and load balancer, Multi-AZ, CloudFront); SQS and caching need code. "Minimal code changes" allows SQS, DAX, ElastiCache and read replicas. "Rewrite the application to use DynamoDB" or "refactor into microservices" fails both.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Why does RDS Proxy reduce failover impact, not just connection count?</summary>
+        <div class="reveal-body"><p>Clients stay connected to the proxy while the proxy reconnects to the new primary behind it, so the application does not have to notice the DNS change and rebuild its pool.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="newer">Newer resilience services</h2>
+    <p>These arrived or matured after the exam was written. Know what each is for so you recognise it; do not expect detailed questions.</p>
+    <div class="callout new"><span class="label">Newer feature</span><p><strong>Amazon Application Recovery Controller (ARC)</strong>: readiness checks for a recovery Region and routing controls for reliable, manual-or-automated failover. <strong>Zonal shift</strong> (part of ARC) moves load balancer traffic away from one impaired AZ temporarily, without changing your Auto Scaling groups.</p></div>
+    <div class="callout new"><span class="label">Newer feature</span><p><strong>AWS Resilience Hub</strong>: you state RPO and RTO targets for an application, and it assesses whether the deployed resources can meet them and recommends changes. <strong>AWS Fault Injection Service (FIS)</strong>: runs controlled experiments (stop instances, add latency, disrupt an AZ) so you test recovery before a real failure does.</p></div>
+  </section>
+
+  <section>
+    <h2 id="in-the-lab">In the lab</h2>
+    <p>The lab is a game day on Courtside: a planned, timed drill that breaks things on purpose and measures recovery against targets you set first. Each exercise maps to an idea on this page.</p>
+    <ul>
+      <li><strong>Terminate the instances in one AZ</strong>: tests the compute tier from <a href="#spof">removing SPOFs</a>. You watch the load balancer drain the AZ and the Auto Scaling group replace capacity, and you measure the time users saw errors.</li>
+      <li><strong>Force a database failover</strong>: shows the in-Region <a href="#failover">failover mechanics</a>; compare with and without RDS Proxy.</li>
+      <li><strong>Restore a table to a point in time</strong>: a backup-and-restore exercise. You measure real RPO (how much was lost) and real RTO (how long the restore and repointing took) instead of trusting the brochure.</li>
+      <li><strong>Write the pilot-light plan</strong> for a second Region: what replicates, what is defined but off, which quotas to raise, and which DNS change you make. That is the <a href="#strategies">strategy table</a> applied to a real system.</li>
+    </ul>
+    <div class="callout checkpoint"><span class="label">Checkpoint</span><p>Before the lab, you should be able to state Courtside's RPO and RTO, name the cheapest strategy that meets them, and say which single action in a failover is still manual.</p></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  var root = document.getElementById("rz-chooser");
+  if (!root) { return; }
+  var LEVELS = ["near zero", "1 minute", "15 minutes", "1 hour", "4 hours", "24 hours"];
+  var BUDGETS = ["storage only", "low", "medium", "high"];
+  var STRATS = [
+    { id: "br", name: "Backup and restore", rpo: 3, rto: 4, cost: 0, costText: "a few percent: storage only",
+      how: "AWS Backup cross-Region copy, S3 replication, CloudFormation to rebuild" },
+    { id: "pl", name: "Pilot light", rpo: 1, rto: 3, cost: 1, costText: "about 10 to 20 percent",
+      how: "Aurora Global Database or DynamoDB global tables, compute at zero" },
+    { id: "ws", name: "Warm standby", rpo: 1, rto: 2, cost: 2, costText: "about 30 to 60 percent",
+      how: "Small running stack, scale up, Route 53 failover" },
+    { id: "ms", name: "Multi-site active-active", rpo: 0, rto: 0, cost: 3, costText: "a second production",
+      how: "DynamoDB global tables, Global Accelerator or Route 53 routing" }
+  ];
+  var rpoEl = document.getElementById("rz-rpo");
+  var rtoEl = document.getElementById("rz-rto");
+  var budEl = document.getElementById("rz-budget");
+  var cardsEl = document.getElementById("rz-cards");
+  var resEl = document.getElementById("rz-result");
+
+  function load() {
+    var s = null;
+    try { if (window.SAA && SAA.store) { s = SAA.store.get("m10:chooser", null); } } catch (e) {}
+    if (s && typeof s.rpo === "number") {
+      rpoEl.value = s.rpo; rtoEl.value = s.rto; budEl.value = String(s.budget);
+      if (budEl.selectedIndex < 0) { budEl.selectedIndex = 0; }
+    }
+  }
+  function save(rpo, rto, budget) {
+    try { if (window.SAA && SAA.store) { SAA.store.set("m10:chooser", { rpo: rpo, rto: rto, budget: budget }); } } catch (e) {}
+  }
+  function esc(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+
+  function render() {
+    var rpo = parseInt(rpoEl.value, 10);
+    var rto = parseInt(rtoEl.value, 10);
+    var budget = parseInt(budEl.value, 10);
+    document.getElementById("rz-rpo-val").textContent = "Lose at most: " + LEVELS[rpo];
+    document.getElementById("rz-rto-val").textContent = "Down at most: " + LEVELS[rto];
+    rpoEl.setAttribute("aria-valuetext", LEVELS[rpo]);
+    rtoEl.setAttribute("aria-valuetext", LEVELS[rto]);
+
+    var pick = null, i, s;
+    for (i = 0; i < STRATS.length; i++) {
+      s = STRATS[i];
+      s.fits = s.rpo <= rpo && s.rto <= rto;
+      if (s.fits && pick === null) { pick = s; }
+    }
+    var html = "";
+    for (i = 0; i < STRATS.length; i++) {
+      s = STRATS[i];
+      var cls = "rz-card " + (s === pick ? "rz-pick" : (s.fits ? "rz-fit" : "rz-miss"));
+      html += '<div class="' + cls + '"><h4>' + esc(s.name) + "</h4>" +
+        "<p>RPO about " + esc(LEVELS[s.rpo]) + ", RTO about " + esc(LEVELS[s.rto]) + "</p>" +
+        "<p>Runs at " + esc(s.costText) + "</p>" +
+        "<p><strong>" + (s.fits ? "Meets targets" : "Misses targets") + "</strong></p></div>";
+    }
+    cardsEl.innerHTML = html;
+
+    if (pick === null) {
+      resEl.className = "rz-result rz-warn";
+      resEl.innerHTML = "<p>No strategy meets these targets.</p>";
+    } else if (pick.cost > budget) {
+      resEl.className = "rz-result rz-warn";
+      resEl.innerHTML = "<p><strong>" + esc(pick.name) + "</strong> is the cheapest strategy that meets the targets, but it runs at " +
+        esc(pick.costText) + ", above the " + esc(BUDGETS[budget]) + " budget.</p>" +
+        "<p>The targets and the budget disagree. Either the business relaxes RPO or RTO, or it pays more. That is a business decision, not an engineering one.</p>";
+    } else {
+      resEl.className = "rz-result rz-ok";
+      resEl.innerHTML = "<p><strong>" + esc(pick.name) + "</strong> is the most cost-effective fit. It runs at " + esc(pick.costText) + ".</p>" +
+        "<p>Built with: " + esc(pick.how) + ".</p>" +
+        (pick.cost < budget ? "<p>You have budget to spare; stepping right would buy faster recovery than the targets require.</p>" : "");
+    }
+    save(rpo, rto, budget);
+  }
+
+  load();
+  rpoEl.addEventListener("input", render);
+  rtoEl.addEventListener("input", render);
+  budEl.addEventListener("change", render);
+  render();
+})();
+</script>
+</body>
+</html>

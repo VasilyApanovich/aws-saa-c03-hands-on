@@ -1,0 +1,23 @@
+{
+  "name": "courtside-infra",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CDK app for the Courtside labs: one stack per lab.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "synth": "cdk synth",
+    "diff": "cdk diff",
+    "deploy": "cdk deploy",
+    "destroy": "cdk destroy"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "2.275.0",
+    "constructs": "10.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "aws-cdk": "2.1148.0",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
+  }
+}

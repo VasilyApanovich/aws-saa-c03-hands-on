@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision guides · Module 11 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the decision guides. Prefix: dec- */
+  .dec-q { margin: 18px 0; padding: 18px 20px 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .dec-q-label { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  mark.dec-m { color: var(--text); background: var(--surface-2); padding: 1px 4px; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  mark.dec-m1 { background: var(--info-soft); box-shadow: inset 0 -2px 0 var(--info); }
+  mark.dec-m2 { background: var(--allow-soft); box-shadow: inset 0 -2px 0 var(--allow); }
+  mark.dec-m3 { background: var(--warn-soft); box-shadow: inset 0 -2px 0 var(--warn); }
+  mark.dec-m4 { background: var(--deny-soft); box-shadow: inset 0 -2px 0 var(--deny); }
+  mark.dec-m sup { font-size: 10px; font-weight: 700; margin-left: 2px; }
+  .dec-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 14px; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+  .dec-legend li { margin: 0; }
+  .dec-legend mark { font-weight: 700; margin-right: 4px; }
+  .dec-options details.reveal > summary { font-weight: 500; align-items: flex-start; }
+  .dec-options details.reveal > summary::before { margin-top: 3px; }
+  main details.reveal > summary::before { flex: none; }
+  .dec-options .dec-letter { flex: none; font-weight: 700; }
+  .dec-verdict { font-weight: 700; }
+  .dec-verdict.dec-ok { color: var(--allow); }
+  .dec-verdict.dec-no { color: var(--deny); }
+  table.dec-map td:first-child { font-weight: 600; width: 30%; }
+  table.dec-map td:nth-child(2) { width: 27%; }
+  table.dec-moves td:first-child { font-weight: 700; color: var(--accent-text); white-space: nowrap; }
+  .dec-guide { margin-top: 44px; }
+  table.dec-moves { min-width: 540px; }
+  table.dec-map { min-width: 640px; }
+  table.compare { min-width: 560px; }
+  table.compare.dec-cols4 { min-width: 660px; }
+  table.compare.dec-cols5 { min-width: 740px; }
+  main table tbody tr:last-child > th { border-bottom: 0; }
+  @media print {
+    table.dec-moves, table.dec-map, table.compare, table.compare.dec-cols4, table.compare.dec-cols5 { min-width: 0; }
+  }
+</style>
+</head>
+<body data-root="../../" data-module="m11" data-page="decisions">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 11 · Decision guides</p>
+    <h1>Choosing the right analytics and ingestion service</h1>
+    <p class="lede">This page teaches nothing new. It trains the exam skill for data questions: find the phrase about latency, volume, format or existing tools, and let it pick between services that all move or query data.</p>
+    <ul class="chips"><li class="chip">About 35 min</li><li class="chip accent">Exam task 3.5</li><li class="chip">12 confusable pairs</li><li class="chip">8 traps</li></ul>
+  </div>
+
+  <section>
+    <h2 id="how-to-read">How to read an analytics question</h2>
+    <p>Analytics questions look crowded because a data pipeline has many stages and AWS has a service for each. The trick is that a question almost always tests one stage. Find that stage first, then the constraint that separates the two or three services that live there. Make four moves, in this order.</p>
+
+    <div class="table-wrap"><table class="dec-moves">
+      <thead><tr><th>Move</th><th>Ask</th><th>What the answer settles</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><strong>Which stage is being asked about?</strong> Ingest, store, catalog, transform, query or visualise.</td><td>The shortlist. Kinesis and Firehose never answer a "query" question; Athena never answers an "ingest" question.</td></tr>
+        <tr><td>2</td><td><strong>How fresh must the data be?</strong> Milliseconds to a second ("real time"), about a minute ("near real time"), or hours ("nightly", "batch").</td><td>Streaming with custom consumers, buffered delivery, or a scheduled batch job.</td></tr>
+        <tr><td>3</td><td><strong>What already exists?</strong> Kafka clients, Spark or Hadoop code, SQL analysts, a dashboard tool, files on premises.</td><td>Whether a "keep your tool" service wins (MSK, EMR) over the AWS-native one (Kinesis, Glue).</td></tr>
+        <tr><td>4</td><td><strong>What is the qualifier?</strong> "Least operational overhead", "most cost-effective", "ad hoc", "complex joins at high concurrency".</td><td>Serverless and managed beat self-run; pay-per-scan beats a running cluster for occasional queries; a warehouse beats pay-per-scan for heavy repeated queries.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout why"><span class="label">Why</span><p>Every service on this page is a reasonable piece of some pipeline, so all four options will sound plausible. Fixing the stage and the freshness first removes most of them before the qualifier has to do any work.</p></div>
+
+    <h3>One question, worked through</h3>
+    <ul class="dec-legend" aria-label="Highlight legend">
+      <li><mark class="dec-m dec-m1">1</mark>the stage</li>
+      <li><mark class="dec-m dec-m2">2</mark>freshness</li>
+      <li><mark class="dec-m dec-m3">3</mark>what already exists</li>
+      <li><mark class="dec-m dec-m4">4</mark>the qualifier</li>
+    </ul>
+
+    <div class="dec-q">
+      <p class="dec-q-label">Practice scenario, written for this course</p>
+      <p>Courtside's arena sensors emit a small JSON event for every shot taken in a game. The league office wants the events <mark class="dec-m dec-m1">delivered to Amazon S3<sup>1</sup></mark> so analysts can query them with SQL, and it is fine if the data <mark class="dec-m dec-m2">appears within a few minutes<sup>2</sup></mark>. There is <mark class="dec-m dec-m3">no existing streaming platform<sup>3</sup></mark>, and the analysts complain that their queries over raw JSON are slow and expensive. The team wants the solution with the <mark class="dec-m dec-m4">least operational overhead<sup>4</sup></mark>.</p>
+      <p><strong>Which solution meets these requirements?</strong></p>
+    </div>
+
+    <div class="dec-options">
+      <details class="reveal"><summary><span class="dec-letter">A.</span><span>Write the events to a Kinesis data stream and run a consumer application on EC2 that batches records, converts them to Parquet and writes them to S3.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Works, but fails on phrase 4.</span> You would own the consumer: its scaling, checkpointing and failures. Nothing in the question needs sub-second processing or replay, which is what a data stream buys you.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">B.</span><span>Send the events to an Amazon Data Firehose stream with record format conversion to Parquet, using a Glue Data Catalog table for the schema, and deliver to S3 partitioned by date.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-ok">Correct.</span> Firehose is the managed "get it into S3" service: it buffers for up to a few minutes, which the question allows, converts to a columnar format and writes partitioned prefixes. Parquet and partitions are exactly what make the analysts' Athena queries cheaper and faster.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">C.</span><span>Create an Amazon MSK cluster, publish events to a topic, and use MSK Connect with an S3 sink connector.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails on phrase 3.</span> MSK is the answer when Kafka already exists. With nothing to keep compatible, a Kafka cluster is extra machinery to size and operate.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">D.</span><span>Have the sensors write JSON files to S3 directly and run a nightly AWS Glue job that converts them to Parquet.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails on phrase 2.</span> A nightly job leaves the data hours old, not minutes. It also leaves many small files and a second copy of the data to manage.</p></div></details>
+    </div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>"Into S3 (or Redshift, or OpenSearch), within minutes, no code to run" is Firehose. Reach for a data stream only when the question needs real time, custom consumers or replay.</p></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="keyword-map">Keyword map: phrase to service</h2>
+    <p>Cover the two right-hand columns and test yourself. The reason matters more than the name, because the exam rewords the phrase.</p>
+
+    <div class="table-wrap"><table class="dec-map">
+      <thead><tr><th>Phrase in the question</th><th>What it points to</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>"Real-time", "multiple applications consume the same stream", "replay"</td><td>Kinesis Data Streams</td><td>Records stay in the stream for the retention period, so several consumers read independently and can reread from an earlier point.</td></tr>
+        <tr><td>"Load streaming data into S3, Redshift or OpenSearch", "near real time"</td><td>Amazon Data Firehose</td><td>Fully managed delivery with buffering; there are no shards or consumers to manage, and the buffer is why it is "near" real time.</td></tr>
+        <tr><td>"Existing Apache Kafka applications", "migrate Kafka with minimal changes"</td><td>Amazon MSK</td><td>MSK runs real Kafka, so the existing clients and tooling keep working.</td></tr>
+        <tr><td>"Analyse or aggregate a stream with SQL or Java in real time", "windowed aggregations"</td><td>Amazon Managed Service for Apache Flink</td><td>Flink keeps state across events, which is what sliding windows and running totals need.</td></tr>
+        <tr><td>"Ad hoc SQL on data in S3", "serverless", "pay only for queries"</td><td>Amazon Athena</td><td>No cluster; you are billed by data scanned, so occasional queries cost very little.</td></tr>
+        <tr><td>"Reduce Athena cost", "queries scan too much data"</td><td>Columnar format (Parquet or ORC), partitioning, compression</td><td>Athena bills by bytes scanned; columnar files let it read only the needed columns, partitions let it skip whole prefixes.</td></tr>
+        <tr><td>"Data warehouse", "complex joins", "BI dashboards with many concurrent users"</td><td>Amazon Redshift</td><td>Columnar storage on a provisioned or serverless warehouse is built for repeated heavy SQL over structured data.</td></tr>
+        <tr><td>"Query data in S3 from Redshift without loading it"</td><td>Redshift Spectrum</td><td>Joins warehouse tables with external tables in S3, so cold data stays in the lake.</td></tr>
+        <tr><td>"Existing Spark or Hadoop jobs", "full control of the framework"</td><td>Amazon EMR</td><td>EMR runs the open-source frameworks themselves, with the tuning knobs Glue hides.</td></tr>
+        <tr><td>"Serverless ETL", "discover schema", "crawler"</td><td>AWS Glue (ETL jobs, crawlers, Data Catalog)</td><td>Glue runs Spark for you and keeps the shared catalog that Athena, Redshift Spectrum and EMR all read.</td></tr>
+        <tr><td>"Column-level or row-level permissions on the data lake", "central data governance"</td><td>AWS Lake Formation</td><td>Grants are made on catalog databases, tables and columns, instead of S3 prefixes that cannot describe a column.</td></tr>
+        <tr><td>"Full-text search", "log analytics", "dashboards over logs"</td><td>Amazon OpenSearch Service</td><td>An inverted index answers search and relevance queries that SQL engines handle poorly.</td></tr>
+        <tr><td>"Business intelligence dashboards", "share interactive visuals"</td><td>QuickSight on the exam (now Quick Sight in AWS Quick)</td><td>Managed BI that reads Athena, Redshift, S3 and others, priced per user.</td></tr>
+        <tr><td>"Subscribe to third-party data sets"</td><td>AWS Data Exchange</td><td>A catalog of provider data that lands in your S3 or is queried in place.</td></tr>
+        <tr><td>"Extract text and tables from scanned forms"</td><td>Amazon Textract</td><td>Document analysis keeps form fields and table structure, not just the characters.</td></tr>
+        <tr><td>"Detect sentiment or entities in text"</td><td>Amazon Comprehend</td><td>Natural language processing on text you already have.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="decision-guides">Decision guides</h2>
+    <p>Five comparisons cover almost every analytics choice in the exam. Each ends in a rule short enough to recall under time pressure.</p>
+
+    <h3 class="dec-guide" id="guide-ingest">Ingest a stream: Data Streams, Firehose, MSK or SQS</h3>
+    <div class="table-wrap"><table class="compare dec-cols5">
+      <thead><tr><th></th><th>Kinesis Data Streams</th><th>Amazon Data Firehose</th><th>Amazon MSK</th><th>Amazon SQS</th></tr></thead>
+      <tbody>
+        <tr><th>Model</th><td>Ordered log split into shards</td><td>Managed delivery pipe</td><td>Managed Apache Kafka</td><td>Queue of independent messages</td></tr>
+        <tr><th>Latency</th><td>Real time (sub-second)</td><td>Near real time (buffered)</td><td>Real time</td><td>Real time</td></tr>
+        <tr><th>Consumers</th><td>Many, each reads the whole stream</td><td>None you write; it delivers to a destination</td><td>Many consumer groups</td><td>Competing consumers; one consumer handles each message, then deletes it</td></tr>
+        <tr><th>Replay</th><td>Yes, within retention</td><td>No</td><td>Yes, within retention</td><td>No; a message is gone once deleted</td></tr>
+        <tr><th>Ordering</th><td>Per shard (by partition key)</td><td>Not a concern</td><td>Per partition</td><td>Only with FIFO queues</td></tr>
+        <tr><th>You manage</th><td>Shard count (or on-demand mode), consumers</td><td>Nothing but configuration</td><td>Broker count, size and storage; AWS patches and replaces brokers (nothing to size with MSK Serverless)</td><td>Nothing but configuration</td></tr>
+        <tr><th>Exam signal</th><td>"Real-time", "multiple consumers", "replay"</td><td>"Load into S3 or Redshift", "least overhead"</td><td>"Existing Kafka"</td><td>"Decouple", "each job once"</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Replay or several readers: Data Streams. Just land it somewhere: Firehose. Kafka already: MSK. Work items that one worker handles once: SQS.</p></div>
+
+    <h3 class="dec-guide" id="guide-query">Query the data: Athena, Redshift, Redshift Spectrum or EMR</h3>
+    <div class="table-wrap"><table class="compare dec-cols5">
+      <thead><tr><th></th><th>Athena</th><th>Redshift</th><th>Redshift Spectrum</th><th>EMR</th></tr></thead>
+      <tbody>
+        <tr><th>Where data lives</th><td>S3</td><td>Redshift managed storage</td><td>S3, queried from a Redshift warehouse</td><td>S3 or cluster storage</td></tr>
+        <tr><th>Interface</th><td>SQL</td><td>SQL</td><td>SQL</td><td>Spark, Hive, Presto, Hadoop and others</td></tr>
+        <tr><th>Pricing shape</th><td>Per data scanned</td><td>Per node-hour, or per compute used with Serverless</td><td>Per data scanned, plus the warehouse</td><td>Per instance-hour (or per use with EMR Serverless)</td></tr>
+        <tr><th>Best for</th><td>Ad hoc, occasional queries</td><td>Heavy, repeated BI with many users</td><td>Joining hot warehouse data with cold lake data</td><td>Custom big-data processing with open-source frameworks</td></tr>
+        <tr><th>Exam signal</th><td>"Serverless", "ad hoc", "no infrastructure"</td><td>"Data warehouse", "complex joins", "concurrency"</td><td>"Without loading into Redshift"</td><td>"Existing Spark/Hadoop", "control over the cluster"</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Occasional SQL over S3 is Athena; constant SQL for dashboards is Redshift; Redshift plus S3 together is Spectrum; anything that is not just SQL is EMR.</p></div>
+
+    <h3 class="dec-guide" id="guide-etl">Transform the data: Glue, EMR, Lambda or Firehose transformation</h3>
+    <div class="table-wrap"><table class="compare dec-cols5">
+      <thead><tr><th></th><th>AWS Glue ETL</th><th>Amazon EMR</th><th>AWS Lambda</th><th>Firehose transformation</th></tr></thead>
+      <tbody>
+        <tr><th>Engine</th><td>Serverless Spark (or Python shell)</td><td>Spark, Hadoop, Hive, and more</td><td>Your function</td><td>A Lambda function per buffered batch, or built-in format conversion</td></tr>
+        <tr><th>Scale</th><td>Large data sets</td><td>Largest, most custom jobs</td><td>Small objects or events; 15-minute limit per invocation</td><td>Records in flight</td></tr>
+        <tr><th>Operations</th><td>None beyond the job</td><td>Cluster sizing and tuning</td><td>None</td><td>None</td></tr>
+        <tr><th>Exam signal</th><td>"Serverless ETL", "catalog", "job bookmarks"</td><td>"Existing Spark code", "custom libraries", "Spot for cost"</td><td>"Each new file", "lightweight"</td><td>"Convert to Parquet on the way in"</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Small and per-event: Lambda. Big and managed: Glue. Big and you need the knobs: EMR. Reshape while streaming into S3: let Firehose do it.</p></div>
+
+    <h3 class="dec-guide" id="guide-lake">Govern the lake: bucket policies, IAM or Lake Formation</h3>
+    <div class="table-wrap"><table class="compare dec-cols4">
+      <thead><tr><th></th><th>S3 bucket policy and IAM</th><th>Lake Formation</th><th>Glue Data Catalog alone</th></tr></thead>
+      <tbody>
+        <tr><th>Granularity</th><td>Bucket and prefix</td><td>Database, table, column, row and cell</td><td>Catalog resources, through IAM</td></tr>
+        <tr><th>Who enforces</th><td>S3</td><td>Integrated engines (Athena, Redshift Spectrum, EMR, Glue)</td><td>Glue API</td></tr>
+        <tr><th>Exam signal</th><td>"Only this team can read this prefix"</td><td>"Analysts must not see the salary column", "central permissions across accounts"</td><td>"Shared schema for many engines"</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>If the permission names a column or a row, it is Lake Formation, because an S3 policy only knows objects.</p></div>
+
+    <h3 class="dec-guide" id="guide-format">Make queries cheaper: format, partitions, compression</h3>
+    <div class="table-wrap"><table class="compare dec-cols4">
+      <thead><tr><th></th><th>CSV or JSON</th><th>Parquet or ORC</th><th>Partitioned by date</th></tr></thead>
+      <tbody>
+        <tr><th>Layout</th><td>Row by row</td><td>Column by column, with statistics per block</td><td>Folder per value, such as <code>dt=2026-11-09/</code></td></tr>
+        <tr><th>What a query reads</th><td>Every byte of every row</td><td>Only the columns named, skipping blocks that cannot match</td><td>Only the partitions in the <code>WHERE</code> clause</td></tr>
+        <tr><th>Compression</th><td>Possible, but gzip files cannot be split</td><td>Built in (Snappy is common)</td><td>Independent of format</td></tr>
+        <tr><th>Exam signal</th><td>The problem in the stem</td><td>"Reduce cost and improve performance"</td><td>"Queries filter by date"</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Athena or Spectrum costing too much: convert to a columnar format and partition by the column the queries filter on. Both cut bytes scanned, which is what you pay for.</p></div>
+
+    <h3 class="dec-guide" id="guide-ml">Recognise the AI service</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Input</th><th>Need</th><th>Service</th></tr></thead>
+      <tbody>
+        <tr><th>Images or video</th><td>Faces, objects, labels, unsafe content</td><td>Amazon Rekognition</td></tr>
+        <tr><th>Scanned documents</th><td>Text, form fields, tables</td><td>Amazon Textract</td></tr>
+        <tr><th>Text</th><td>Sentiment, entities, key phrases, PII detection</td><td>Amazon Comprehend</td></tr>
+        <tr><th>Text</th><td>Another language</td><td>Amazon Translate</td></tr>
+        <tr><th>Audio</th><td>A transcript</td><td>Amazon Transcribe</td></tr>
+        <tr><th>Text</th><td>Spoken audio</td><td>Amazon Polly</td></tr>
+        <tr><th>User messages</th><td>A chatbot that recognises intents</td><td>Amazon Lex</td></tr>
+        <tr><th>Questions over company documents</th><td>Intelligent enterprise search</td><td>Amazon Kendra</td></tr>
+        <tr><th>Your own data</th><td>Train and host a custom model</td><td>Amazon SageMaker AI</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Name the input and the output, and the service follows. Pick SageMaker AI only when the question says you build or train the model yourself.</p></div>
+
+    <div class="callout new"><span class="label">Newer feature</span><p>Apache Iceberg tables on S3 (including Amazon S3 Tables), zero-ETL integrations from Aurora and DynamoDB into Redshift, and Amazon Bedrock for foundation models are all newer than the exam blueprint. Recognise the names; do not expect them to decide an answer.</p></div>
+  </section>
+
+  <section>
+    <h2 id="pairs">Confusable pairs</h2>
+    <p>Say the difference out loud before you open a card, then rate yourself. The rating is saved in this browser.</p>
+
+    <div class="pairs">
+      <article class="pair" id="pair-m11-kds-vs-firehose">
+        <h3>Kinesis Data Streams <span class="vs">vs</span> Amazon Data Firehose</h3>
+        <div class="pair-body">
+          <p><strong>Data Streams stores records so your consumers can read and reread them in real time; Firehose delivers records to a destination after a short buffer, with no consumers to write.</strong></p>
+          <p>The exam points to <strong>Data Streams</strong> for "real-time", "multiple applications" and "replay", and to <strong>Firehose</strong> for "load into S3, Redshift or OpenSearch" with "least operational overhead".</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m11-kinesis-vs-sqs">
+        <h3>Kinesis Data Streams <span class="vs">vs</span> SQS</h3>
+        <div class="pair-body">
+          <p><strong>A stream is a log that many readers read in order; a queue hands each message to one worker and deletes it.</strong></p>
+          <p><strong>Kinesis</strong> when several applications need the same events or order matters per key. <strong>SQS</strong> when the goal is decoupling and spreading independent jobs across workers.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m11-kinesis-vs-msk">
+        <h3>Kinesis Data Streams <span class="vs">vs</span> Amazon MSK</h3>
+        <div class="pair-body">
+          <p><strong>Both are durable streaming logs; MSK is Kafka, Kinesis is the AWS-native API.</strong></p>
+          <p><strong>MSK</strong> when Kafka clients, connectors or skills already exist. <strong>Kinesis</strong> for a new workload where tight AWS integration and less to run matter more.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m11-athena-vs-redshift">
+        <h3>Athena <span class="vs">vs</span> Redshift</h3>
+        <div class="pair-body">
+          <p><strong>Athena queries files in S3 with no cluster and bills per scan; Redshift is a warehouse that holds the data and is built for constant heavy queries.</strong></p>
+          <p><strong>Athena</strong> for ad hoc or infrequent analysis. <strong>Redshift</strong> for dashboards, complex joins and many concurrent users, where per-scan pricing would add up.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m11-redshift-vs-emr">
+        <h3>Redshift <span class="vs">vs</span> EMR</h3>
+        <div class="pair-body">
+          <p><strong>Redshift is SQL on structured data; EMR is a cluster for open-source frameworks over any data.</strong></p>
+          <p><strong>Redshift</strong> for a warehouse and BI. <strong>EMR</strong> for Spark, Hadoop, machine-learning pipelines and custom processing code.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m11-glue-vs-emr">
+        <h3>Glue <span class="vs">vs</span> EMR</h3>
+        <div class="pair-body">
+          <p><strong>Both can run Spark; Glue is serverless and opinionated, EMR gives you the cluster and every setting.</strong></p>
+          <p><strong>Glue</strong> for "serverless ETL" and "least overhead". <strong>EMR</strong> for existing Hadoop ecosystem jobs, custom libraries, or long-running clusters on Spot to cut cost.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m11-glue-vs-lambda">
+        <h3>Glue <span class="vs">vs</span> Lambda for ETL</h3>
+        <div class="pair-body">
+          <p><strong>Lambda transforms small pieces quickly within a 15-minute limit; Glue transforms whole data sets in parallel with Spark.</strong></p>
+          <p><strong>Lambda</strong> for "each uploaded file" or per-event cleanup. <strong>Glue</strong> for large joins, reformatting a whole lake, or jobs that run longer than a function can.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m11-athena-vs-spectrum">
+        <h3>Athena <span class="vs">vs</span> Redshift Spectrum</h3>
+        <div class="pair-body">
+          <p><strong>Both query S3 through the Glue Data Catalog; Spectrum needs a Redshift warehouse and exists to join lake data with warehouse tables.</strong></p>
+          <p><strong>Athena</strong> when there is no warehouse. <strong>Spectrum</strong> when the company already runs Redshift and wants older data to stay in S3.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m11-lf-vs-bucket-policy">
+        <h3>Lake Formation <span class="vs">vs</span> S3 bucket policies</h3>
+        <div class="pair-body">
+          <p><strong>Bucket policies grant access to objects; Lake Formation grants access to tables, columns and rows in the catalog.</strong></p>
+          <p><strong>Bucket policy</strong> for a prefix or a whole bucket. <strong>Lake Formation</strong> for column filters, row filters, or central grants across many accounts.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m11-rekognition-vs-textract">
+        <h3>Rekognition <span class="vs">vs</span> Textract</h3>
+        <div class="pair-body">
+          <p><strong>Rekognition understands what is in a picture; Textract reads documents, keeping forms and tables.</strong></p>
+          <p>"Detect faces" or "moderate images" is <strong>Rekognition</strong>. "Extract fields from invoices" is <strong>Textract</strong>.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m11-comprehend-vs-lex">
+        <h3>Comprehend <span class="vs">vs</span> Lex</h3>
+        <div class="pair-body">
+          <p><strong>Comprehend analyses text you have; Lex holds a conversation.</strong></p>
+          <p>"Sentiment of reviews" is <strong>Comprehend</strong>. "Chatbot" or "voice assistant that books tickets" is <strong>Lex</strong>.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m11-transcribe-vs-polly">
+        <h3>Transcribe <span class="vs">vs</span> Polly</h3>
+        <div class="pair-body">
+          <p><strong>Transcribe turns speech into text; Polly turns text into speech.</strong></p>
+          <p>"Captions" or "call transcripts" is <strong>Transcribe</strong>. "Read articles aloud" is <strong>Polly</strong>.</p>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="traps">Eight exam traps</h2>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Firehose for real-time processing."</strong> Firehose buffers by size and time before it delivers, so it is near real time. When a question needs sub-second reaction or custom consumers, it wants Kinesis Data Streams.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Kinesis Data Streams to load data into S3 with least overhead."</strong> A stream has no built-in S3 writer, so you would have to run a consumer. Firehose writes to S3 for you, and it can read from a data stream if one already exists.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Add shards to fix a hot shard."</strong> One partition key always lands on one shard, so a skewed key keeps overloading the same shard however many you add. Fix the key so writes spread out.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"SQS so several applications can process every event."</strong> A queue delivers each message to one consumer and then it is deleted. Several independent readers of the same events need a stream, or SNS fan-out to several queues.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Make Athena cheaper by compressing CSV with gzip."</strong> Compression helps, but Athena still reads every column, and gzip files cannot be split for parallel reads. The bigger win is Parquet or ORC plus partitions on the filtered column.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Launch Redshift for a few queries a month."</strong> A warehouse is built for steady, heavy use. For occasional SQL over S3, Athena costs only what you scan and has nothing to run between queries.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Use a bucket policy to hide one column from analysts."</strong> S3 sees whole objects, and a Parquet file holds all the columns. Column-level and row-level access is Lake Formation's job, enforced by the query engines.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Train a model in SageMaker AI to read invoices."</strong> When a managed AI service already does the task (Textract for documents, Comprehend for sentiment, Rekognition for images), it is the least-overhead answer. SageMaker AI is for models you must build yourself.</p></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

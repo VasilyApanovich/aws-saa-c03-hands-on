@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab: Cost audit of Courtside, and a Spot season simulation · Module 12 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  .lab-map { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin: 18px 0; padding: 0; list-style: none; }
+  .lab-map li { margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14.5px; }
+  .lab-map b { display: block; }
+  .lab-map span { color: var(--muted); font-size: 13px; }
+  .cost-sheet td input { width: 6.5em; }
+</style>
+</head>
+<body data-root="../../" data-module="m12" data-page="lab">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 12 · Lab</p>
+    <h1>Cost audit of Courtside, and a Spot season simulation</h1>
+    <p class="lede">Read the real bill your weeks of labs produced, split it into what Courtside costs to keep and what your sittings cost, hunt three planted wastes from CloudWatch metrics alone, put a budget on the sandbox, and run the rest of the season on Spot capacity that survives an interruption.</p>
+    <ul class="chips">
+      <li class="chip">About 2 h 30, plus stretch</li>
+      <li class="chip accent">Exam tasks 4.1, 4.2, 4.3, 4.4</li>
+      <li class="chip" data-steps-counter>0 steps done</li>
+    </ul>
+  </div>
+
+  <section class="wide">
+    <div class="callout checkpoint"><span class="label">Verified</span><p>This lab has been run end to end on a real account.</p></div>
+
+    <h2 id="what-you-build">What you build</h2>
+    <p>This lab turns "most cost-effective" into a habit with four moves: <strong>find the line</strong> on the bill, <strong>name the meter</strong> behind it (hours, gigabytes processed, requests), <strong>pick the lever</strong> that moves that meter, and <strong>check the requirement</strong> the cheap option might break. You practise it twice: on your own bill, which nobody planted, and on <code>Session-Waste</code>, which hides three classic wastes for you to find from metrics. Then you run a batch job the way the exam wants batch jobs run: on Spot, with a small On-Demand base and a checkpoint.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 430" role="img" aria-labelledby="fig-l12-title"><title id="fig-l12-title">The management account holds billing: Cost Explorer, the cost allocation tags and two budgets, the existing monthly one and the new sandbox one. The sandbox account holds the arena VPC from Lab 2 with its S3 gateway endpoint. Session-Waste adds a film subnet whose route table sends everything to its own NAT gateway, a film-sync worker and an oversized ticker there, and an internal load balancer nobody calls. Session-Spot adds an Auto Scaling group with one On-Demand and one Spot worker in two private subnets, a season bucket for checkpoints and results, and a Fault Injection Service template that interrupts the Spot worker.</title>
+        <defs>
+          <marker id="l12-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead"/></marker>
+          <marker id="l12-arrow-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead-deny"/></marker>
+          <marker id="l12-arrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead-allow"/></marker>
+        </defs>
+        <rect x="10" y="14" width="200" height="402" rx="12" class="d-zone"/>
+        <text x="24" y="36" class="d-muted">Management account</text>
+        <rect x="26" y="52" width="168" height="56" rx="8" class="d-box"/>
+        <text x="110" y="76" text-anchor="middle" class="d-title">Cost Explorer</text>
+        <text x="110" y="95" text-anchor="middle" class="d-muted">every account's bill</text>
+        <rect x="26" y="122" width="168" height="56" rx="8" class="d-box"/>
+        <text x="110" y="146" text-anchor="middle" class="d-title">Cost allocation tags</text>
+        <text x="110" y="165" text-anchor="middle" class="d-mono">project lab billing</text>
+        <rect x="26" y="192" width="168" height="56" rx="8" class="d-box"/>
+        <text x="110" y="216" text-anchor="middle" class="d-title">monthly-cost $20</text>
+        <text x="110" y="235" text-anchor="middle" class="d-muted">whole organization</text>
+        <rect x="26" y="262" width="168" height="56" rx="8" class="d-box-accent"/>
+        <text x="110" y="286" text-anchor="middle" class="d-title">courtside-sandbox</text>
+        <text x="110" y="305" text-anchor="middle" class="d-muted">budget, Part 3</text>
+        <text x="110" y="350" text-anchor="middle" class="d-muted">reads the sandbox's</text>
+        <text x="110" y="368" text-anchor="middle" class="d-muted">costs as a linked account</text>
+
+        <rect x="230" y="14" width="520" height="402" rx="12" class="d-zone"/>
+        <text x="244" y="36" class="d-muted">Sandbox · arena VPC (Lab 2)</text>
+        <rect x="560" y="46" width="176" height="44" rx="8" class="d-box"/>
+        <text x="648" y="73" text-anchor="middle" class="d-title">S3 gateway endpoint</text>
+
+        <rect x="244" y="104" width="492" height="150" rx="10" class="d-zone"/>
+        <text x="258" y="124" class="d-accent">Session-Waste · session only, destroyed in Part 2</text>
+        <rect x="258" y="136" width="150" height="54" rx="8" class="d-box-accent"/>
+        <text x="333" y="159" text-anchor="middle" class="d-title">film-sync</text>
+        <text x="333" y="178" text-anchor="middle" class="d-muted">20 MiB from S3 a minute</text>
+        <rect x="258" y="196" width="150" height="50" rx="8" class="d-box-accent"/>
+        <text x="333" y="218" text-anchor="middle" class="d-title">ticker</text>
+        <text x="333" y="236" text-anchor="middle" class="d-muted">one heartbeat a minute</text>
+        <rect x="440" y="136" width="120" height="54" rx="8" class="d-box-accent"/>
+        <text x="500" y="159" text-anchor="middle" class="d-title">NAT gateway</text>
+        <text x="500" y="178" text-anchor="middle" class="d-muted">its own</text>
+        <rect x="580" y="196" width="146" height="50" rx="8" class="d-box-accent"/>
+        <text x="653" y="218" text-anchor="middle" class="d-title">legacy ALB</text>
+        <text x="653" y="236" text-anchor="middle" class="d-muted">internal</text>
+        <path d="M408 160 H436" class="d-line-deny" marker-end="url(#l12-arrow-d)"/>
+        <path d="M560 150 C 600 130, 620 110, 630 94" class="d-line-deny" marker-end="url(#l12-arrow-d)"/>
+        <text x="440" y="214" class="d-deny">which route wins?</text>
+
+        <rect x="244" y="270" width="492" height="134" rx="10" class="d-zone"/>
+        <text x="258" y="290" class="d-accent">Session-Spot · session only, destroyed in the wrap-up</text>
+        <rect x="258" y="302" width="150" height="52" rx="8" class="d-box-allow"/>
+        <text x="333" y="324" text-anchor="middle" class="d-title">worker, On-Demand</text>
+        <text x="333" y="343" text-anchor="middle" class="d-muted">the base · AZ a or b</text>
+        <rect x="258" y="360" width="150" height="38" rx="8" class="d-box-new"/>
+        <text x="333" y="384" text-anchor="middle" class="d-title">worker, Spot</text>
+        <rect x="440" y="302" width="140" height="52" rx="8" class="d-box-accent"/>
+        <text x="510" y="324" text-anchor="middle" class="d-title">season bucket</text>
+        <text x="510" y="343" text-anchor="middle" class="d-muted">checkpoints, results</text>
+        <rect x="600" y="302" width="126" height="52" rx="8" class="d-box-accent"/>
+        <text x="663" y="324" text-anchor="middle" class="d-title">FIS template</text>
+        <text x="663" y="343" text-anchor="middle" class="d-muted">2-minute notice</text>
+        <path d="M408 328 H436" class="d-line-allow" marker-end="url(#l12-arrow-a)"/>
+        <path d="M408 378 C 424 378, 424 340, 436 336" class="d-line-allow" marker-end="url(#l12-arrow-a)"/>
+        <path d="M600 372 H412" class="d-line" marker-end="url(#l12-arrow)"/>
+        <path d="M510 302 C 520 200, 600 120, 640 94" class="d-line-allow" marker-end="url(#l12-arrow-a)"/>
+        <text x="610" y="270" class="d-allow">gateway endpoint, free</text>
+      </svg>
+      <figcaption>Accent boxes are this lab. Both stacks in the sandbox are session stacks: nothing this lab deploys stays. What stays is a budget in the management account, which is free. Red arrows: the waste path you will find. Green arrows: S3 traffic that never touches a NAT gateway.</figcaption>
+    </figure>
+
+    <ul class="lab-map">
+      <li><b>Part 0 · Start of every sitting</b><span>10 min · ready check, quotas, start the waste deploying</span></li>
+      <li><b>Part 1 · Your real bill</b><span>25 min · Cost Explorer by service, account and tag, "No tag key"</span></li>
+      <li><b>Part 2 · Hunt the waste</b><span>40 min · NAT bytes, idle ALB, oversized instance, three fixes</span></li>
+      <li><b>Part 3 · A budget for the sandbox</b><span>15 min · Budgets, filters, alerts, where billing lives</span></li>
+      <li><b>Part 4 · The season on Spot</b><span>35 min · mixed instances, interruption notice, checkpoints</span></li>
+      <li><b>Part 5 · What Courtside costs to keep</b><span>15 min · line by line, what to trim</span></li>
+      <li><b>Stretch X6 · Beyond this sitting</b><span>Stretch · budget action, Savings Plans, anomalies, Compute Optimizer</span></li>
+      <li><b>Part 7 · Wrap up</b><span>10 min · Session-Spot off, status, your monthly figure</span></li>
+    </ul>
+
+    <div class="callout cost"><span class="label">Cost</span>
+      <p><strong>Platform stacks, idle:</strong> this lab adds none, so the always-on platform costs the same after it as before. The budget it creates costs nothing (a budget without actions is free). If you use the scripted alternative in Part 1, each Cost Explorer API request costs $0.01; the console is free.</p>
+      <p><strong>Session stacks, per hour:</strong> <code>Session-Waste</code> is built to waste, about 20 cents an hour while all three wastes run: a NAT gateway at $0.045 an hour plus $0.045 per GB it processes (about 1.3 GB an hour here, so about 6 cents), the public IPv4 address on that NAT gateway (about half a cent an hour), a load balancer at about $0.0225 an hour with no traffic, a <code>t4g.large</code> (about 7 cents an hour) and a <code>t4g.nano</code> (under half a cent). It is up for about an hour, Parts 0 to 2. <code>Session-Spot</code> is two small Graviton instances, one of them at the Spot price: a few cents an hour. Interrupting it with the Fault Injection Service costs $0.10 per action-minute, so the one experiment in Part 4 costs about 20 to 40 cents. The Fault Injection Service and Cost Explorer prices were checked on AWS's pricing pages for this lab. The NAT gateway and load balancer figures were checked only as AWS's US East examples: nobody has confirmed the us-west-2 rates, which are usually the same (check the pricing pages). The instance and IPv4 figures are estimates.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="part-0">Part 0 · Start of every sitting</h2>
+    <ol class="steps">
+      <li class="step" id="p0-s1">
+        <h3>Sign in and check where you are</h3>
+        <pre data-lang="bash"><code>cd ~/Developer/aws-learning
+aws login --profile default
+aws login --profile sandbox
+source .venv/bin/activate
+aws sts get-caller-identity --profile sandbox --query Account --output text
+python tools/courtside.py ready 12
+python tools/lab12.py check ready</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>&lt;sandbox-id&gt;
+Is the platform ready for lab 12?
+  ok    lab00  Courtside-Scores  …
+  …
+Ready.
+
+Part 0 · ready for the cost audit
+  PASS  Room for Session-Waste (4 On-Demand vCPUs)  (On-Demand quota &lt;n&gt; vCPUs, 0 in use)
+  PASS  Room for one Spot instance (2 vCPUs)  (Spot quota &lt;n&gt; vCPUs, 0 in use)
+  PASS  The arena VPC has its S3 gateway endpoint (Lab 2)  (vpce-…)
+  PASS  Cost allocation tag 'project' is active
+  PASS  Cost allocation tag 'lab' is active
+  PASS  Cost allocation tag 'billing' is active
+
+All checks pass.</code></pre></div>
+        <p>This lab needs the arena VPC and its S3 gateway endpoint (Lab 2), the scores table (Lab 0), and, for the bill to say anything, the weeks of platform you built. It uses both profiles: <code>default</code> (the management account) for billing, <code>sandbox</code> for everything else. Step 1 signs in to both, because each profile has its own sign-in.</p>
+        <ul>
+          <li><strong>A NOTE on the Spot quota</strong> means your Spot vCPU quota (requested in Lab 0) is still the new-account value or the increase was not granted. Everything works; Part 4 has a branch that runs the season all On-Demand within 4 vCPUs.</li>
+          <li><strong>A NOTE on a cost allocation tag</strong> means it is not active, usually because you started from catch-up or Lab 2's step was skipped. Part 1, step 4 is for you.</li>
+          <li><strong>A NOTE on Systems Manager endpoints</strong> names a stack from another lab that is still on. Nothing in this lab logs in to an instance, so it neither needs nor creates those endpoints; but the stack bills by the hour, so <code>python tools/courtside.py off</code> unless you need it.</li>
+        </ul>
+      </li>
+      <li class="step" id="p0-s2">
+        <h3>Start the waste deploying now</h3>
+        <p>CloudWatch needs time before a metric says anything: a NAT gateway's byte counts arrive in one-minute points a few minutes after traffic starts, and a judgment like "this load balancer has had no requests" is only worth something over a long window. So deploy <code>Session-Waste</code> first and let it run while you read your bill in Part 1. Open a <strong>second terminal</strong> for it, so Part 1 can carry on in the first:</p>
+        <pre data-lang="bash"><code>cd ~/Developer/aws-learning
+source .venv/bin/activate
+(cd infra &amp;&amp; npx cdk deploy Session-Waste --profile sandbox)</code></pre>
+        <p>CDK asks you to confirm the IAM and security group changes. Then about <strong>5 minutes</strong>: the NAT gateway and the load balancer take the longest. Do not read <code>infra/lib/lab12/waste-stack.ts</code> yet: the point of Part 2 is to find the waste from the outside, the way you would in an account somebody else built. This stack bills by the hour; you destroy it at the end of Part 2.</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code> ✅  Session-Waste
+
+Outputs:
+Session-Waste.FilmRouteTableId = rtb-…
+Session-Waste.FilmSubnetId = subnet-…
+Session-Waste.FilmSyncInstanceId = i-…
+Session-Waste.LegacyAlbArn = arn:aws:elasticloadbalancing:us-west-2:&lt;sandbox-id&gt;:loadbalancer/app/courtside-lab12-legacy/…
+…</code></pre></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-1">Part 1 · Your real bill</h2>
+    <p class="lab-part">Billing lives in the management account. In an organization with consolidated billing, the management account pays for every member account and sees every account's costs; a member account sees only its own costs, and only if the management account allows it. So this part uses the management account, and it uses the console, which is free.</p>
+    <ol class="steps">
+      <li class="step" id="p1-s1">
+        <h3>Open Cost Explorer in the right account</h3>
+        <p>Sign in through your access portal to the <strong>management account</strong> (the AdministratorAccess permission set), open <strong>Billing and Cost Management</strong>, then <strong>Cost Explorer</strong>. Set the date range to the last three months and the granularity to <strong>Monthly</strong>.</p>
+        <div class="callout trap"><span class="label">Every bar is $0?</span><p>Credits are netting it out. Cost Explorer includes credits by default (promotional credits, or the credit that pays for a support-plan trial), so a month that credits cover shows $0 or a tiny negative amount. In the report parameters, open <strong>Filters</strong>, then <strong>More filters</strong>, choose <strong>Charge type</strong>, select <strong>Excludes</strong> and tick <strong>Credit</strong> (and <strong>Refund</strong> if it is listed). To see only what your resources used, choose <strong>Includes</strong> and tick <strong>Usage</strong> instead: that also hides support fees. Check the date range too: a preset such as the last six months can end on the last day of the previous month, so set the end date to today to include the current month.</p></div>
+        <p>Now look at the other side: in the same Billing and Cost Management console, <strong>Cost Management preferences</strong> has a setting for <strong>linked account access</strong>. It is one switch for every member account at once (you cannot grant it to one member and not another). When it is on, someone in <code>courtside-sandbox</code> with the right IAM permissions can open Cost Explorer there and see the sandbox's own costs, never another account's. When it is off, the sandbox is refused Cost Explorer whatever its IAM policies say. Leave it as it is; you do not need it for this lab.</p>
+        <div class="callout why"><span class="label">Why the payer sees everything</span><p>Consolidated billing makes the management account the payer: one bill, one set of volume tiers and free allowances shared across the organization. The party that pays decides who sees the numbers. That is also why only the management account can activate cost allocation tags (Lab 2, Part 0) and why the organization-wide budget you already have lives there.</p></div>
+      </li>
+      <li class="step" id="p1-s2">
+        <h3>Group by service, then by linked account</h3>
+        <p>Choose <strong>Group by: Service</strong>. Write down the top five services and their amounts for each month. Then choose <strong>Group by: Linked account</strong>: your management account and <code>courtside-sandbox</code> appear separately. Finally <strong>filter</strong> on Linked account = <code>courtside-sandbox</code> and group by Service again: from here on, everything you read is Courtside.</p>
+        <p>Before you look, predict: which service is the largest in the month you did Labs 2 and 3? (The answer is in the bill, and in the meter you name for it: NAT gateway hours and bytes appear under <em>EC2-Other</em>, not under VPC. Try <strong>Group by: Usage type</strong> on that service to see the meter names, such as <code>NatGateway-Hours</code> and <code>NatGateway-Bytes</code>.)</p>
+        <div class="callout why"><span class="label">Why "EC2-Other"</span><p>Cost Explorer groups by billing service, not by console page. NAT gateways, EBS volumes, snapshots, Elastic IPs and data transfer for instances are all billed under Amazon EC2 and shown as EC2-Other. The usage type is the meter: it tells you <em>what</em> you pay for (hours, GB processed, GB-months), which is what you need to pick a lever.</p></div>
+      </li>
+      <li class="step" id="p1-s3">
+        <h3>Group by the billing tag, then by the lab tag</h3>
+        <p>Keep the linked-account filter. Choose <strong>Group by: Tag</strong> and the tag <code>billing</code>. You should see up to three groups: <code>always-on</code>, <code>session</code>, and <strong>No tag key</strong>. Then group by the tag <code>lab</code>: one group per lab.</p>
+        <p>Read <strong>No tag key</strong> carefully. It is spending that carried no <code>billing</code> tag <em>as far as billing knows</em>, for one of three reasons:</p>
+        <ul>
+          <li><strong>Before activation.</strong> A tag counts only from the time it is active as a cost allocation tag. Costs from before that stay under No tag key, even though the resource carried the tag all along.</li>
+          <li><strong>Things that are not tagged resources.</strong> Some charges have no resource behind them, or a resource Courtside did not create: the CDK bootstrap bucket, Cost Explorer API requests, some data transfer, tax.</li>
+          <li><strong>The delay.</strong> AWS documents up to 24 hours for a new tag key to appear on the cost allocation tags page and up to another 24 hours for activation to take effect, and Cost Explorer itself refreshes about once a day. Today's spending is not in yet.</li>
+        </ul>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p>For each of the last two months you have three numbers for the sandbox: <code>always-on</code>, <code>session</code>, No tag key. Session spending should be the larger part in months with Labs 2, 3, 4 and 7 (NAT, load balancers, instances, Fargate, a proxy); always-on spending should be small and steady. If <code>always-on</code> is large, something that bills by the hour is in a platform stack or was made by hand: Part 5 shows how to find it.</p></div>
+      </li>
+      <li class="step" id="p1-s4">
+        <h3>If your tags were never active</h3>
+        <p>If <code>check ready</code> warned that a tag is not active, or every cost is under No tag key, you probably reached this lab through catch-up, or Lab 2's activation step never happened. The lab still works:</p>
+        <ol>
+          <li>Activate the tags now. Lab 2's catch-up does it, and never fails:
+            <pre data-lang="bash"><code>python tools/lab02.py catchup</code></pre></li>
+          <li>Ask billing to apply them to earlier months. The management account can request a <strong>backfill</strong> of cost allocation tags for up to twelve months back, once every 24 hours; the result appears after Cost Explorer's next daily refresh. It only labels costs from periods when the resource really carried the tag, which every Courtside stack did from its first deploy. The console route is the <strong>Backfill tags</strong> action on the Cost allocation tags page; the CLI equivalent is:
+            <pre data-lang="bash"><code>aws ce start-cost-allocation-tag-backfill --backfill-from "$(date -v1d -v-3m +%Y-%m-%dT00:00:00Z)" \
+  --region us-east-1 --profile default</code></pre>
+            A tag key that billing does not list yet (it appears up to 24 hours after a tagged resource exists) cannot be activated or backfilled; come back next sitting.</li>
+          <li>Meanwhile, split the bill by <strong>usage type</strong> instead of by tag. Group the sandbox by Usage type and sort each line into the two piles yourself: anything ending in <code>Hours</code> or <code>BoxUsage</code> for NAT, load balancers, instances, endpoints, Fargate or a proxy is session spending; requests, GB-months of storage, Lambda duration and the like are always-on. That is exactly the judgment the tag saves you from making.</li>
+        </ol>
+      </li>
+      <li class="step" id="p1-s5">
+        <h3>The scripted alternative, and what it costs</h3>
+        <p>The console is free. The Cost Explorer <strong>API</strong> is not: each request costs $0.01. That is nothing for one person, and a real bill for a dashboard that polls every minute (about $430 a month), which is why the exam's "cost reports for many teams" answer is a Cost and Usage Report or Data Exports to S3 queried with Athena, not a loop over the API. The tool below makes exactly three requests ($0.03): the sandbox by <code>billing</code> tag, by <code>lab</code> tag, and the always-on part by service.</p>
+        <pre data-lang="bash"><code>python tools/lab12.py bill</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Three Cost Explorer API requests from the management account, $0.01 each. &lt;start&gt; to &lt;today&gt; (end excluded), sandbox &lt;id&gt; only.
+
+By billing tag
+  &lt;first of last month&gt;
+    session                                      $   &lt;n&gt;
+    always-on                                    $   &lt;n&gt;
+    (no tag key)                                 $   &lt;n&gt;
+  &lt;first of this month&gt;  (estimated, month not closed)
+    …</code></pre></div>
+        <p>The same first query by hand, if you want to see the request shape (another $0.01):</p>
+        <pre data-lang="bash"><code>SANDBOX_ACCOUNT=$(aws sts get-caller-identity --profile sandbox --query Account --output text)
+aws ce get-cost-and-usage --region us-east-1 --profile default \
+  --time-period Start=$(date -v1d -v-1m +%Y-%m-%d),End=$(date +%Y-%m-%d) \
+  --granularity MONTHLY --metrics UnblendedCost \
+  --group-by Type=TAG,Key=billing \
+  --filter "{\"Dimensions\": {\"Key\": \"LINKED_ACCOUNT\", \"Values\": [\"$SANDBOX_ACCOUNT\"]}}" \
+  --query 'ResultsByTime[].Groups[].[Keys[0],Metrics.UnblendedCost.Amount]' --output text</code></pre>
+        <p>The tag groups come back as <code>billing$always-on</code>, <code>billing$session</code> and <code>billing$</code>; the last one, with nothing after the <code>$</code>, is what the console calls No tag key. The <code>date</code> options are applied in order: <code>-v1d</code> first moves to the 1st of this month, then <code>-v-1m</code> goes back one month. The other order fails on the 31st, because "one month before 31 March" is not a real day.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-2">Part 2 · Hunt the waste</h2>
+    <p class="lab-part"><code>Session-Waste</code> has been running for the length of Part 1. It hides three wastes, each a pattern the exam describes. You find them the way you would in a stranger's account: from metrics. For each one, name the metric that exposes it, make the cheapest change that still does the job, and say which requirement that change could break. The tool reports facts and never names the answer.</p>
+    <ol class="steps">
+      <li class="step" id="p2-s1">
+        <h3>Read the metrics</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab12.py env)"
+python tools/lab12.py audit</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>What CloudWatch shows in the arena VPC (vpc-…), last 30 minutes
+
+NAT gateways  (AWS/NATGateway, bytes to and from destinations, 1-minute sums)
+  nat-…  subnet subnet-…
+    processed &lt;n&gt; MB in &lt;n&gt; minute(s) with data; at this rate about 900 GB a month
+    last minutes: 21.1 MB, 21.0 MB, …
+    route tables that send traffic to it: rtb-…
+
+Load balancers  (AWS/ApplicationELB RequestCount, 5-minute sums)
+  courtside-lab12-legacy  internal, application, up 0.5 h
+    no RequestCount data points at all (a load balancer reports metrics only while requests flow)
+
+Instances  (AWS/EC2 CPUUtilization; memory is invisible without the CloudWatch agent)
+  i-…  courtside-lab12-film-sync  t4g.nano (2 vCPUs, 0.5 GiB), on-demand
+    CPU average &lt;n&gt;%, peak &lt;n&gt;% over &lt;n&gt; point(s)
+  i-…  courtside-lab12-ticker  t4g.large (2 vCPUs, 8 GiB), on-demand
+    CPU average 0.&lt;n&gt;%, peak &lt;n&gt;% over &lt;n&gt; point(s)
+
+Facts only. …</code></pre></div>
+        <p>If a section says "no data points yet", the stack has been up less than about five minutes: wait and run <code>audit</code> again. The tool calls <code>GetMetricStatistics</code>, the same data the CloudWatch console's <strong>Metrics</strong> page graphs under <strong>NATGateway</strong>, <strong>ApplicationELB</strong> and <strong>EC2</strong>. Open one of them there too; the console is how you will meet these metrics at work.</p>
+        <p>Other session stacks from earlier labs that are still on show up here as well. They are not part of the hunt; switch them off when you are done.</p>
+      </li>
+      <li class="step" id="p2-s2">
+        <h3>Waste 1: S3 traffic paying a toll</h3>
+        <p><strong>Symptom:</strong> a NAT gateway processes about 21 MB every minute, which is close to 900 GB a month at $0.045 per GB, about $40 a month in processing alone, plus its hours. One route table sends traffic to it. The workload behind it is the film-sync worker, which copies a file from an S3 bucket in the same Region every minute.</p>
+        <p><strong>Where AWS tells you why:</strong> the route table, and the gateway endpoint's list of route tables.</p>
+        <pre data-lang="bash"><code>aws ec2 describe-route-tables --route-table-ids "$FILM_RT" --profile sandbox \
+  --query 'RouteTables[0].Routes[].[DestinationCidrBlock,DestinationPrefixListId,NatGatewayId,GatewayId]' --output table
+aws ec2 describe-vpc-endpoints --vpc-endpoint-ids "$S3_ENDPOINT" --profile sandbox \
+  --query 'VpcEndpoints[0].RouteTableIds' --output text</code></pre>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>Compare this route table with one of the arena's private route tables. The arena's tables have a route whose destination is a <em>prefix list</em> (<code>pl-…</code>, the S3 address ranges) and whose target is the gateway endpoint. Route tables choose the most specific matching route, and a prefix list's ranges are far more specific than <code>0.0.0.0/0</code>. Who puts that prefix-list route into a table?</p></div></details>
+        <details class="reveal"><summary>Answer</summary><div class="reveal-body"><p>The film subnet's route table was never associated with the S3 gateway endpoint, so the only route that matches S3's addresses is <code>0.0.0.0/0</code> to the NAT gateway, and every byte of S3 traffic pays NAT data processing. A gateway endpoint adds its prefix-list route only to the route tables you associate with it. Associate this table and S3 traffic takes the endpoint, which has no hourly charge and no per-GB charge. The arena's own route tables were associated in Lab 2, which is why this waste needed a subnet of its own.</p></div></details>
+        <p><strong>Fix it yourself.</strong> Write the one command that associates <code>$FILM_RT</code> with the endpoint <code>$S3_ENDPOINT</code> (the EC2 API call that changes an endpoint is <code>modify-vpc-endpoint</code>; print its options by adding <code>help</code> after the command name). Then wait three minutes and prove it:</p>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="bash"><code>aws ec2 modify-vpc-endpoint --vpc-endpoint-id "$S3_ENDPOINT" --add-route-table-ids "$FILM_RT" --profile sandbox</code></pre></div></details>
+        <pre data-lang="bash"><code>python tools/lab12.py check nat</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Part 2 · S3 traffic off the NAT gateway
+  PASS  The film subnet's route table is associated with the S3 gateway endpoint  (rtb-… on vpce-…)
+  PASS  NAT gateway traffic has dropped to background (last three minutes)  (&lt;n&gt; KB, &lt;n&gt; KB, &lt;n&gt; KB)
+  PASS  The film sync still works (heartbeat within 3 minutes)  ({"name": "film-sync", "count": &lt;n&gt;, "at": "…"})
+
+All checks pass.</code></pre></div>
+        <p>Run <code>python tools/lab12.py audit --minutes 15</code> once more and watch the last minutes fall from about 21 MB to a few KB: what is left is the instances' Systems Manager agents and heartbeats, which still go out through the NAT gateway because they are not S3.</p>
+        <div class="callout why"><span class="label">The requirement this fix could break</span><p>A gateway endpoint carries traffic to S3 in the <strong>same Region</strong> only, and it applies the endpoint's own policy on top of IAM. If the job read a bucket in another Region, or the endpoint policy did not allow its bucket (Lab 2, Part 5 had you write that policy: it allows any bucket the Courtside account owns), the copy would fail instead of getting cheaper. That is why the check proves the heartbeat, not only the bytes. The NAT gateway itself still bills by the hour; the cheapest fix for a subnet whose only outbound need is S3 is no NAT gateway at all, which is what the arena's private subnets do.</p></div>
+      </li>
+      <li class="step" id="p2-s3">
+        <h3>Waste 2: a load balancer nobody calls</h3>
+        <p><strong>Symptom:</strong> <code>courtside-lab12-legacy</code> has no <code>RequestCount</code> data points at all. Elastic Load Balancing publishes a metric only while requests flow, so "no data" is not "data not collected yet": over half an hour it means zero requests. Its listener answers with a fixed message that the service moved to the shared API. It still bills every hour it exists.</p>
+        <p><strong>Where AWS tells you why:</strong> the load balancer's <strong>Monitoring</strong> tab in the EC2 console, with the time range widened to the longest it offers.</p>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>What is the cheapest possible version of a load balancer that serves nothing? And before you choose it: what would you want to know about the <em>last month</em>, not the last half hour?</p></div></details>
+        <details class="reveal"><summary>Answer</summary><div class="reveal-body"><p>Delete it. Nothing smaller than "gone" exists for a load balancer: it has an hourly charge plus capacity units, and scaling down does not touch the hourly part. The requirement it could break is a caller you have not seen: a monthly report, a partner integration, a DNS name hard-coded somewhere. Before deleting a real one, look at <code>RequestCount</code> over weeks (CloudWatch keeps one-hour data for 455 days) or at its access logs, and check what points at its DNS name.</p></div></details>
+        <pre data-lang="bash"><code>aws elbv2 delete-load-balancer --load-balancer-arn "$LEGACY_ALB_ARN" --profile sandbox
+python tools/lab12.py check alb</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Part 2 · the idle load balancer
+  PASS  The legacy load balancer is gone
+
+All checks pass.</code></pre></div>
+        <p>You just changed a resource that a CloudFormation stack created, behind its back. That is called drift, and it is acceptable here because the whole stack is destroyed in a few minutes. In a real account you would make the change in the template, so the next deploy does not bring the load balancer back.</p>
+      </li>
+      <li class="step" id="p2-s4">
+        <h3>Waste 3: the oversized ticker</h3>
+        <p><strong>Symptom:</strong> the ticker is a <code>t4g.large</code> (2 vCPUs, 8 GiB) whose CPU averages well under 1%. Its job is to write one small heartbeat object a minute. The film-sync worker does more work on a <code>t4g.nano</code> (0.5 GiB).</p>
+        <p><strong>Where AWS tells you why:</strong> <code>CPUUtilization</code> for the instance, and the instance type's specification (the EC2 <code>describe-instance-types</code> call, which the audit used). Notice what you <em>cannot</em> see: memory. EC2 publishes no memory metric; you need the CloudWatch agent on the instance for that.</p>
+        <p><strong>Fix it yourself.</strong> Change the ticker to <code>t4g.nano</code>. The instance type of an EBS-backed instance can be changed only while it is stopped. Write the four commands: stop it, wait until it is stopped, change its type, start it. The instance id is in <code>$TICKER_ID</code>.</p>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>All four are EC2 commands: <code>stop-instances</code>, <code>wait instance-stopped</code>, <code>modify-instance-attribute</code> with <code>--instance-type</code>, <code>start-instances</code>. Each takes the instance id, and every one needs <code>--profile sandbox</code>. The type is given as <code>Value=t4g.nano</code>.</p></div></details>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="bash"><code>aws ec2 stop-instances --instance-ids "$TICKER_ID" --profile sandbox
+aws ec2 wait instance-stopped --instance-ids "$TICKER_ID" --profile sandbox
+aws ec2 modify-instance-attribute --instance-id "$TICKER_ID" --instance-type Value=t4g.nano --profile sandbox
+aws ec2 start-instances --instance-ids "$TICKER_ID" --profile sandbox</code></pre></div></details>
+        <p>Stopping takes about a minute; after the start, give it two more minutes to boot and write a heartbeat, then:</p>
+        <pre data-lang="bash"><code>python tools/lab12.py check size</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Part 2 · the oversized ticker
+  PASS  The ticker runs on a size that fits its job  (t4g.nano)
+  PASS  The ticker is running  (running)
+  PASS  The ticker still writes its heartbeat (within 3 minutes)  ({"name": "ticker", "count": 1, "at": "…"})
+
+All checks pass.</code></pre></div>
+        <div class="callout why"><span class="label">The requirements this fix could break</span><p>Three. <strong>Memory:</strong> CPU near zero says nothing about memory; a process that needs 2 GiB would be killed on a nano, which is why right-sizing tools want memory data. <strong>Availability:</strong> a resize is a stop and a start, so the job was down for a few minutes; a single instance cannot be resized without downtime. <strong>Bursts:</strong> a burstable instance gets a small baseline share of its CPU and spends credits above it; a job with long busy periods would run out of credits (or, in unlimited mode, pay for the surplus). Here the heartbeat proves the job survived. The price went from a large to a nano: about one sixteenth.</p></div>
+      </li>
+      <li class="step" id="p2-s5">
+        <h3>What the managed tools would have said</h3>
+        <p>In a real account you would not always hunt by hand. Two AWS services find these patterns, and neither fits this sitting, which is why the lab does not depend on them:</p>
+        <div class="table-wrap"><table class="compare">
+          <thead><tr><th></th><th>Trusted Advisor</th><th>Compute Optimizer</th></tr></thead>
+          <tbody>
+            <tr><th>Finds</th><td>Idle load balancers, underused instances, unassociated Elastic IPs, and more cost checks</td><td>Over- and under-provisioned instances, Auto Scaling groups, EBS volumes, Lambda functions</td></tr>
+            <tr><th>Needs</th><td>Cost optimization checks need a paid support plan that unlocks all checks (Business Support+, Enterprise or Unified Operations). Basic and Developer support get only the service-quota checks and a few core security checks: no cost checks at all</td><td>An opt-in (free), at least 30 hours of metrics, and up to a day for the analysis; it looks back 14 days by default. Memory only with the CloudWatch agent</td></tr>
+            <tr><th>Here</th><td>The sandbox has Basic support</td><td>Session-Waste lives about an hour</td></tr>
+          </tbody>
+        </table></div>
+        <p>Neither would have found waste 1: a missing route table association is not on their lists. You find that one by reading NAT gateway bytes, or the EC2-Other usage type <code>NatGateway-Bytes</code> on the bill.</p>
+      </li>
+      <li class="step" id="p2-s6">
+        <h3>Switch the waste off</h3>
+        <p>First give the platform's S3 endpoint back exactly as Lab 2 left it: the film route table is about to be deleted, and the endpoint should not keep a reference to it. Then destroy the stack: its job is done, and Part 4 needs the vCPUs it holds.</p>
+        <pre data-lang="bash"><code>python tools/lab12.py cleanup
+(cd infra &amp;&amp; npx cdk destroy Session-Waste --profile sandbox)</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Removed rtb-… from vpce-…. Courtside-Network's endpoint is as Lab 2 left it.
+…
+ ✅  Session-Waste: destroyed</code></pre></div>
+        <p>CDK asks <code>Are you sure you want to delete: Session-Waste (y/n)?</code>; answer <code>y</code>. About 3 to 5 minutes, most of it the NAT gateway. If CloudFormation reports a failure on the load balancer, its listener or its security group (the one you deleted by hand, or its network interfaces still being released), wait two minutes and run the same destroy once more. If it fails a second time, the stack is in <code>DELETE_FAILED</code>: <code>aws cloudformation delete-stack --stack-name Session-Waste --deletion-mode FORCE_DELETE_STACK --profile sandbox</code> removes the stack and leaves the resource it could not delete, and <code>python tools/courtside.py status</code> then shows whether that resource still bills (nothing this lab deletes by hand does). Write down what the three fixes saved, per month, while it runs: you will need the habit in Part 5.</p>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p>Three wastes found from metrics, three fixes proven with the job still running, and <code>Session-Waste</code> destroyed.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-3">Part 3 · A budget for the sandbox</h2>
+    <p class="lab-part">You already have an organization-wide budget (<code>monthly-cost</code>, $20, from Lab 0) and Cost Anomaly Detection in the management account. Both watch the whole bill. Now give Courtside its own line: a budget that counts only the sandbox account, so a forgotten session stack shows up as "Courtside is over" rather than as noise in the total.</p>
+    <ol class="steps">
+      <li class="step" id="p3-s1">
+        <h3>Start the Spot stack deploying</h3>
+        <p>Part 4 needs <code>Session-Spot</code>, and its deploy takes about 4 minutes. Wait until the <code>Session-Waste</code> destroy has finished (until then its two instances still hold 4 vCPUs of your On-Demand quota), then start the deploy in the second terminal and do the budget while it runs. It bills by the hour; you destroy it in the wrap-up.</p>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Session-Spot --profile sandbox)</code></pre>
+      </li>
+      <li class="step" id="p3-s2">
+        <h3>See what already watches the bill</h3>
+        <pre data-lang="bash"><code>MGMT_ACCOUNT=$(aws sts get-caller-identity --profile default --query Account --output text)
+aws budgets describe-budgets --account-id "$MGMT_ACCOUNT" --profile default \
+  --query 'Budgets[].[BudgetName,BudgetLimit.Amount,CalculatedSpend.ActualSpend.Amount,CalculatedSpend.ForecastedSpend.Amount]' --output table</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>-----------------------------------------------------
+|                  DescribeBudgets                  |
++--------------+--------+-----------+---------------+
+|  monthly-cost|  20.0  |  &lt;n&gt;      |  &lt;n&gt;          |
++--------------+--------+-----------+---------------+</code></pre></div>
+        <p>Then open <strong>Billing and Cost Management</strong>, <strong>Cost Anomaly Detection</strong> in the management account and look at its monitor and at the threshold of its alert subscription. Notice the difference: a budget compares spending with a number <em>you</em> chose; anomaly detection compares spending with what <em>your history</em> predicts, so it catches a sudden jump even while you are far under budget.</p>
+        <p>Where can a budget for a member account live? In the management account, with a filter on that linked account (what you do next), because the payer sees every account's costs. A member account can also have budgets of its own, which can only ever see its own costs. Keeping Courtside's budget beside the other two, in the account that pays, keeps all the alarms about money in one place.</p>
+      </li>
+      <li class="step" id="p3-s3">
+        <h3>Write the budget</h3>
+        <p>Open <code>infra/policies/lab12/sandbox-budget.json</code>. It has the name, the type (<code>COST</code>), the period (<code>MONTHLY</code>) and the metric, and three gaps for you:</p>
+        <ul>
+          <li><code>Amount</code>: replace <code>__AMOUNT__</code> with your monthly limit for Courtside, as a string. Choose it from Part 1: your session spending in a busy month plus the always-on part, rounded up. Ten dollars fits most learners.</li>
+          <li><code>FilterExpression</code>: count only the sandbox account. It is a <code>Dimensions</code> filter on the key <code>LINKED_ACCOUNT</code> with one value; write the value as <code>__SANDBOX_ACCOUNT__</code> and the tool fills it in.</li>
+          <li><code>Notifications</code>: at least two alerts, each with <code>NotificationType</code> (<code>ACTUAL</code> or <code>FORECASTED</code>), <code>ComparisonOperator</code> (<code>GREATER_THAN</code>), <code>Threshold</code> and <code>ThresholdType</code> (<code>PERCENTAGE</code>). Pick one that warns early on actual spend and one that warns when the month is forecast to go over.</li>
+        </ul>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="json"><code>{
+  "Budget": {
+    "BudgetName": "courtside-sandbox",
+    "BudgetType": "COST",
+    "TimeUnit": "MONTHLY",
+    "BudgetLimit": { "Amount": "10", "Unit": "USD" },
+    "FilterExpression": {
+      "Dimensions": { "Key": "LINKED_ACCOUNT", "Values": ["__SANDBOX_ACCOUNT__"] }
+    },
+    "Metrics": ["UnblendedCost"]
+  },
+  "Notifications": [
+    { "NotificationType": "ACTUAL", "ComparisonOperator": "GREATER_THAN", "Threshold": 80, "ThresholdType": "PERCENTAGE" },
+    { "NotificationType": "FORECASTED", "ComparisonOperator": "GREATER_THAN", "Threshold": 100, "ThresholdType": "PERCENTAGE" }
+  ]
+}</code></pre><p>The same file is <code>infra/policies/lab12-solutions/sandbox-budget.json</code>; <code>--solution</code> below uses it. A forecast alert is the more useful one for a project like this: it fires in the middle of the month, while there is still time to switch something off.</p></div></details>
+        <div class="callout why"><span class="label">Why a filter and not a tag</span><p>A budget can filter on the <code>billing</code> tag too, but tags count only from activation and miss untagged charges (Part 1). The linked-account filter catches everything the sandbox spends, tagged or not, and that is what the budget is for.</p></div>
+      </li>
+      <li class="step" id="p3-s4">
+        <h3>Create it and prove it</h3>
+        <p>The tool reads your file, fills in the sandbox's account id, and calls <code>CreateBudget</code> in the management account with your address as the alert subscriber (an existing budget with the same name is replaced). AWS Budgets sends alert emails without a confirmation step.</p>
+        <pre data-lang="bash"><code>python tools/lab12.py budget --email "&lt;your-address&gt;"
+python tools/lab12.py check budget</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Created budget courtside-sandbox in the management account from infra/policies/lab12/sandbox-budget.json, 2 alert(s).
+
+Part 3 · the sandbox budget (management account)
+  PASS  Budget courtside-sandbox exists  (10.0 USD a month)
+  PASS  It counts only the sandbox account
+  PASS  It has at least one alert  (actual &gt; 80%, forecasted &gt; 100%)
+
+All checks pass.</code></pre></div>
+        <p>Open <strong>Budgets</strong> in the management account's console: the two budgets sit side by side. The new one's spend figure may read zero until the budget's next refresh, several hours later. Budgets read the same billing data as Cost Explorer, so they are at least as late: a budget is a warning about the trend, never a hard stop. (A budget <em>action</em> can do something about it; that is stretch X6.)</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-4">Part 4 · The season on Spot</h2>
+    <p class="lab-part">Spot capacity is spare EC2 capacity at a steep discount that AWS can take back with a two-minute warning. The exam's rule is: Spot for work that can be interrupted and resumed, On-Demand (or a commitment) for the part that must not stop. A season simulation is the textbook case: many small independent pieces, each worth checkpointing.</p>
+    <ol class="steps">
+      <li class="step" id="p4-s1">
+        <h3>Read the stack while it finishes</h3>
+        <p>Open <code>infra/lib/lab12/spot-stack.ts</code> and find:</p>
+        <ul>
+          <li><code>onDemandBaseCapacity: 1</code> and <code>onDemandPercentageAboveBaseCapacity: 0</code>: the first instance is always On-Demand, everything above it is Spot. With two instances, one of each.</li>
+          <li>Six instance types in two AZs. Each type in each AZ is a separate Spot <em>capacity pool</em>; twelve pools give the group a good chance that one has room. All six are Graviton, so one arm64 image fits all.</li>
+          <li><code>PRICE_CAPACITY_OPTIMIZED</code>: the allocation strategy AWS recommends for Spot. It picks the pools least likely to be interrupted, and the cheapest among those. <code>lowest-price</code> chases the cheapest pool and gets interrupted more; older material recommends <code>capacity-optimized</code>.</li>
+          <li><code>capacityRebalance: true</code>: when EC2 signals that a Spot instance is at elevated risk (a rebalance recommendation), the group may start a replacement before the old one is interrupted.</li>
+          <li>No NAT gateway and no interface endpoints: the workers need only S3 (their code, the packages, their bucket), and the platform's gateway endpoint carries that for free. That is waste 1's lesson applied by design.</li>
+          <li>The worker's role allows only its own bucket. It reads nothing from the platform and cannot write to the scores table, so a simulation can never change a real game. <code>tools/lab12.py season start</code>, running with your credentials, reads which games are not final yet and writes them into the run's config.</li>
+          <li>The <code>CfnExperimentTemplate</code>: a Fault Injection Service (FIS) action, <code>aws:ec2:send-spot-instance-interruptions</code>, aimed at one running Spot instance of this group, with two minutes before the interruption.</li>
+        </ul>
+        <p>Then open <code>src/lab12/worker/season_worker.py</code> and read its docstring: claim a game, simulate it 400 times, write a checkpoint every tenth of the way, watch the metadata service for a notice, write the result.</p>
+        <div class="expected"><span class="label">Expected (in the second terminal)</span><pre data-lang="text" data-nocopy><code> ✅  Session-Spot
+
+Outputs:
+Session-Spot.AsgName = courtside-lab12-season
+Session-Spot.InterruptTemplateId = EXT…
+Session-Spot.SeasonBucket = courtside-lab12-season-&lt;sandbox-id&gt;-us-west-2</code></pre></div>
+      </li>
+      <li class="step" id="p4-s2">
+        <h3>Start the run and watch it</h3>
+        <p>In the first terminal, load the variables and start the run:</p>
+        <pre data-lang="bash"><code>eval "$(python tools/lab12.py env)"
+python tools/lab12.py season start</code></pre>
+        <p>In the second terminal (where the deploy finished), watch it. Leave it running there for the rest of this part:</p>
+        <pre data-lang="bash"><code>python tools/lab12.py season watch</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Started run-&lt;time&gt;: 12 games (12 games not final in the scores table), 400 simulations each, about 120 s a game per worker.
+…
+&lt;hh:mm:ss&gt;  group 2 wanted
+  i-…  on-demand  t4g.micro   us-west-2a  InService
+  i-…  spot       &lt;type&gt;      us-west-2b  InService
+  games done 0 of &lt;n&gt;; i-… checkpoint 120/400; i-… checkpoint 80/400
+    &lt;time&gt;  i-… (on-demand)  online    joined the run
+    &lt;time&gt;  i-… (spot)  start  g013  from simulation 0 of 400</code></pre></div>
+        <p>The number of games depends on how many your platform has finished (after Lab 5's catch-up, g013 to g024). With two workers at about two minutes a game, the run takes about 12 minutes. The instances take 2 to 3 minutes after the deploy to install boto3 and start; until then the watch shows only the group. <code>watch</code> stops by itself after 30 minutes; Ctrl-C leaves it at any time.</p>
+        <p><strong>If there is no Spot instance:</strong> the group keeps trying, and its activity history says why (<code>aws autoscaling describe-scaling-activities --auto-scaling-group-name "$SEASON_ASG" --profile sandbox --max-items 3</code>): a <code>MaxSpotInstanceCountExceeded</code> or vCPU-limit message means the Spot quota from Lab 0 has not been granted. Make the group all On-Demand (two <code>t4g.micro</code>, 4 vCPUs) and carry on; in the next step you take the terminate path.</p>
+        <pre data-lang="bash"><code>python tools/lab12.py season on-demand</code></pre>
+      </li>
+      <li class="step" id="p4-s3">
+        <h3>Break: interrupt the Spot worker</h3>
+        <p>Wait until the Spot worker is in the middle of a game (its checkpoint shows somewhere between 40 and 360 of 400). In the first terminal, start the experiment; keep <code>season watch</code> running in the second.</p>
+        <pre data-lang="bash"><code>eval "$(python tools/lab12.py env)"
+EXPERIMENT=$(aws fis start-experiment --experiment-template-id "$INTERRUPT_TEMPLATE" --profile sandbox --query 'experiment.id' --output text)
+aws fis get-experiment --id "$EXPERIMENT" --profile sandbox --query 'experiment.state.status' --output text</code></pre>
+        <p>The experiment sends the instance a <strong>rebalance recommendation</strong> at once, then the <strong>interruption notice</strong>, and two minutes later EC2 terminates it. The status moves from <code>initiating</code> to <code>running</code> to <code>completed</code> over about three minutes; at $0.10 per action-minute that is about 30 cents.</p>
+        <p><strong>On the all On-Demand path</strong> (no Spot instance, so FIS has no target), interrupt the hard way instead: terminate one worker. This is free, and it proves the checkpoint, but not the notice handling, because a terminated instance gets no warning.</p>
+        <pre data-lang="bash"><code>aws ec2 terminate-instances --profile sandbox --instance-ids "$(aws ec2 describe-instances --profile sandbox \
+  --filters Name=tag:aws:autoscaling:groupName,Values=courtside-lab12-season Name=instance-state-name,Values=running \
+  --query 'Reservations[].Instances[]|[0].InstanceId' --output text)"</code></pre>
+        <p><strong>Symptom</strong> (in <code>season watch</code>): the Spot worker logs <code>rebalance</code>, then <code>notice</code>, then <code>checkpoint-on-notice … saved &lt;n&gt; of 400</code>, and stops taking work. A new instance appears, <code>Pending</code> then <code>InService</code>. The group takes the interrupted instance out of service as soon as the notice arrives and terminates it within the two minutes, often well before. Because Capacity Rebalancing is on, it may launch the replacement as early as the rebalance recommendation, so you may briefly see three instances; when the recommendation and the notice arrive together, as they do from this experiment, the replacement can come only after the old instance has started terminating.</p>
+        <p><strong>Where AWS tells you why:</strong> the group's activity history, and the instance metadata the worker read.</p>
+        <pre data-lang="bash"><code>aws autoscaling describe-scaling-activities --auto-scaling-group-name "$SEASON_ASG" --profile sandbox \
+  --max-items 4 --query 'Activities[].[StartTime,StatusCode,Description]' --output table</code></pre>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>Inside the instance, the notice is a document at <code>http://169.254.169.254/latest/meta-data/spot/instance-action</code>; before a notice, that path answers 404. EventBridge receives the same warning as an "EC2 Spot Instance Interruption Warning" event. Two minutes is not enough to finish a game; what is it enough for?</p></div></details>
+        <details class="reveal"><summary>Answer</summary><div class="reveal-body"><p>Enough to save where you are. The worker polls the metadata path every five seconds, and on a notice writes its running totals to <code>runs/&lt;run&gt;/partial/&lt;game&gt;.json</code>, releases its claim and stops. The group sees the instance terminated and launches a replacement into a Spot pool chosen again by the allocation strategy, maybe another type or AZ. Whichever worker picks the game up next reads the checkpoint and continues from that simulation, not from zero. Without a notice (your terminate path) the next worker waits for the claim to go stale, 90 seconds, and resumes from the last tenth-of-a-game checkpoint: a little work repeated, none lost.</p></div></details>
+      </li>
+      <li class="step" id="p4-s4">
+        <h3>Prove it resumed</h3>
+        <p>Let the run finish (another 5 to 10 minutes), then:</p>
+        <pre data-lang="bash"><code>python tools/lab12.py season report
+python tools/lab12.py check season</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Projected final standings (run-&lt;time&gt;)  &lt;n&gt; real results + &lt;n&gt; simulated games
+  team        won  lost  projected
+  &lt;team&gt;        …     …    &lt;w&gt;-&lt;l&gt;
+  …
+  g013 falcons v comets: home wins &lt;n&gt;%, by i-… (spot)
+  g01&lt;n&gt; … by i-… (spot)  resumed at &lt;n&gt;
+  …
+
+Part 4 · the season survived an interruption
+  PASS  A run exists
+  PASS  Every game is simulated  (&lt;n&gt; of &lt;n&gt;)
+  PASS  At least one game was resumed from a checkpoint  (g0&lt;nn&gt; at &lt;n&gt;)
+  PASS  More than one instance worked on the run  (3 instance(s))
+  PASS  A worker saw a Spot interruption notice and checkpointed
+
+All checks pass.</code></pre></div>
+        <p>On the terminate path the last line is a NOTE instead of a PASS. Each game's result is the same whether it ran straight through or was resumed, because every simulation has its own seed: work that is <em>deterministic and idempotent</em> is what makes interruption cheap.</p>
+        <div class="callout rule"><span class="label">Rule to keep</span><p>Spot when the work can stop at two minutes' notice and resume; diversify across types and AZs with <code>price-capacity-optimized</code>; keep the must-not-stop part On-Demand as the base; checkpoint to somewhere that outlives the instance.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section class="wide">
+    <h2 id="part-5">Part 5 · What Courtside costs to keep</h2>
+    <p class="lab-part">Now the question every real project ends on: with the session stacks off, what does Courtside cost a month, line by line, and what would you trim? The page cannot know your numbers. It gives you the lines to expect, the meter behind each, and what would be surprising.</p>
+    <ol class="steps">
+      <li class="step" id="p5-s1">
+        <h3>What is up, and what has a monthly fee</h3>
+        <pre data-lang="bash"><code>python tools/courtside.py status</code></pre>
+        <p>Read three sections. <strong>Bills by the hour</strong> should list only <code>Session-Spot</code>'s two instances (it is still on). <strong>Has a monthly fee</strong> lists what costs money for existing even when idle, such as the league database's secret and, after Lab 9, a customer managed key. The first lines also say which labs run on their worked answers. Anything hourly that no session stack explains was made by hand; find it before it finds your budget.</p>
+      </li>
+      <li class="step" id="p5-s2">
+        <h3>Fill in the monthly sheet</h3>
+        <p>Take the last <em>complete</em> month from Part 1, filtered to the sandbox and the <code>always-on</code> tag (or the usage-type split), grouped by service. Put each line in the table; the right-hand columns say what to expect. The figures marked <strong>verified</strong> were checked on AWS pricing pages by the authors of the labs that built them; <strong>estimates</strong> are not.</p>
+        <div class="table-wrap"><table class="compare cost-sheet">
+          <thead><tr><th>Line on the bill</th><th>From</th><th>Meter (usage type)</th><th>What to expect idle</th><th>Your month ($)</th></tr></thead>
+          <tbody>
+            <tr><th>SQS</th><td>Lab 5</td><td>Requests</td><td>Lambda's pollers make about 2 million requests a month on the three queues, against 1 million free: a few tens of cents (estimate; the free allowance is verified)</td><td><input type="text" aria-label="SQS"></td></tr>
+            <tr><th>Secrets Manager</th><td>Lab 7</td><td>Secret-month</td><td>One secret, $0.40 a month (verified, US East)</td><td><input type="text" aria-label="Secrets Manager"></td></tr>
+            <tr><th>RDS (Aurora)</th><td>Lab 7</td><td>Storage GB-month, ACU-hours when awake</td><td>Megabytes of storage at $0.10 per GB-month (verified, US East), plus $0.12 per ACU-hour for each wake you caused (verified, US East): cents</td><td><input type="text" aria-label="RDS"></td></tr>
+            <tr><th>S3</th><td>Labs 0, 1, 6, 8, 11</td><td>TimedStorage, Requests</td><td>Megabytes in two Regions: under a cent for Lab 6's archive (estimate), cents in total</td><td><input type="text" aria-label="S3"></td></tr>
+            <tr><th>Key Management Service</th><td>Lab 9</td><td>KMS key-month, requests</td><td>A monthly fee per customer managed key, about $1 (estimate; Lab 9 states it)</td><td><input type="text" aria-label="KMS"></td></tr>
+            <tr><th>GuardDuty</th><td>Lab 9</td><td>Events analysed</td><td>Free for the first 30 days in a Region (verified), then billed by volume of events analysed</td><td><input type="text" aria-label="GuardDuty"></td></tr>
+            <tr><th>CloudWatch</th><td>Labs 5, 10</td><td>Alarm-months, log ingestion and storage</td><td>Alarms inside the free allowance, one-week logs: zero to cents (estimate)</td><td><input type="text" aria-label="CloudWatch"></td></tr>
+            <tr><th>Lambda, API Gateway, DynamoDB, CloudFront, Step Functions, SNS</th><td>Labs 0, 4, 5, 6, 7, 8</td><td>Requests, duration, GB transferred</td><td>Per request; at Courtside's traffic inside the free allowances or cents (estimate)</td><td><input type="text" aria-label="Serverless"></td></tr>
+            <tr><th>ECR</th><td>Lab 4</td><td>TimedStorage</td><td>About 50 to 60 MB of images: cents (estimate)</td><td><input type="text" aria-label="ECR"></td></tr>
+            <tr><th>Other always-on lines</th><td></td><td></td><td>Write each one down with its meter</td><td><input type="text" aria-label="Other"></td></tr>
+            <tr><th>Total to keep</th><td></td><td></td><td>Most learners: under $3 a month</td><td><input type="text" aria-label="Total"></td></tr>
+          </tbody>
+        </table></div>
+        <p><strong>What would be surprising</strong>, and where to look: any always-on line whose usage type ends in <code>Hours</code> for NAT gateways, load balancers, instances, interface endpoints or public IPv4 addresses (a session stack left on, or something made by hand: <code>courtside.py status</code>); an always-on line that grows month by month (a log group without retention, a bucket without a lifecycle rule); and a large No tag key line in a month after the tags were active (something outside the stacks).</p>
+      </li>
+      <li class="step" id="p5-s3">
+        <h3>Decide what to trim</h3>
+        <p>Every trim gives something up. For each candidate, write down the meter it moves and the requirement it breaks, then decide. Run only what you decide; nothing later in the course needs these.</p>
+        <ul>
+          <li><strong>GuardDuty after its trial.</strong> Moves "events analysed". Gives up continuous threat detection and new findings in the sandbox. Look at its projected cost first: the console's GuardDuty <strong>Usage</strong> page estimates it from your last 7 to 30 days.
+            <pre data-lang="bash"><code>aws guardduty list-detectors --profile sandbox --output text
+aws guardduty delete-detector --detector-id "&lt;detector-id&gt;" --profile sandbox</code></pre></li>
+          <li><strong>The customer managed key (Lab 9).</strong> Moves "key-months". Gives up the key policy as a second gate on the scouting reports, and once deleted, anything still encrypted with it can never be read again. Lab 9's wrap-up gives the command to schedule its deletion (with a waiting period you can cancel in); use it only after the bucket no longer needs the key.</li>
+          <li><strong>Log retention.</strong> Moves "log storage GB-month". Gives up old logs. Every Courtside log group keeps one week by design; this lists any log group that keeps logs forever, and sets one to a week:
+            <pre data-lang="bash"><code>aws logs describe-log-groups --profile sandbox --query 'logGroups[?!retentionInDays].logGroupName' --output text
+aws logs put-retention-policy --log-group-name "&lt;log-group-name&gt;" --retention-in-days 7 --profile sandbox</code></pre></li>
+          <li><strong>The SQS pollers (Lab 5).</strong> Tens of cents for a pipeline that answers in seconds. The lever would be to stop the event source mappings between games, which gives up "a play appears on the site within seconds". For this project, keeping them is the right answer: know why you pay, then decide to.</li>
+        </ul>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p>You have one number: what Courtside costs a month to keep, with every line explained by a meter. Keep it; the wrap-up ends on it.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x6">Stretch X6 · Beyond this sitting</h2>
+    <p class="lab-part">Stretch. Optional, and nothing later depends on it. Each is short reading with one small action.</p>
+    <ol class="steps">
+      <li class="step" id="x6-s1">
+        <h3>A budget action</h3>
+        <p>A budget action does something when a threshold is crossed: apply an IAM policy or a service control policy, or stop specific EC2 or RDS instances, either automatically or after you approve it. The first two action-enabled budgets in an account are free; each one after that costs $0.10 a day. In the console, open your <code>courtside-sandbox</code> budget, choose to add an action, and sketch one: at 100% of actual spend, attach an SCP that denies <code>ec2:RunInstances</code> to the sandbox account, with manual approval. Read what it asks for (an execution role that Budgets assumes) and decide whether you want it. If you create it, delete the action before you delete the role it uses.</p>
+        <div class="callout trap"><span class="label">Exam trap</span><p>A budget alone never stops spending; it only notifies. "Automatically prevent further launches when the budget is exceeded" is a budget <em>action</em> (or an alarm-driven automation), not a budget.</p></div>
+      </li>
+      <li class="step" id="x6-s2">
+        <h3>Savings Plans and reservations: why none applies here</h3>
+        <p>In the management account, open <strong>Savings Plans</strong>, <strong>Recommendations</strong>, and Cost Explorer's <strong>Reservations</strong> recommendations. Expect nothing useful, and say why before you look: a commitment pays off for steady usage of the same thing, every hour, for one or three years. Courtside's steady part is serverless and tiny, and its compute runs for two hours a sitting. A commitment would turn session spending into always-on spending, the opposite of this project's design.</p>
+      </li>
+      <li class="step" id="x6-s3">
+        <h3>Cost Anomaly Detection on Courtside alone</h3>
+        <p>Your existing monitor watches the whole organization. In Cost Anomaly Detection, add a monitor of the <strong>cost allocation tag</strong> type on <code>project</code> = <code>courtside</code>, or a linked-account monitor on the sandbox, with the same daily alert. It needs some history before it says anything; it is free.</p>
+      </li>
+      <li class="step" id="x6-s4">
+        <h3>Opt in to Compute Optimizer</h3>
+        <p>In the sandbox account, open <strong>Compute Optimizer</strong> and opt in (free). It needs at least 30 hours of metrics from a resource, so it will report on nothing in this lab's session stacks; it will report on Lambda functions that run often enough, and on any instance you leave up. Opting out later is one click.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-7">Part 7 · Wrap up</h2>
+    <ol class="steps">
+      <li class="step" id="p7-s1">
+        <h3>Prove what this lab leaves behind</h3>
+        <pre data-lang="bash"><code>python tools/lab12.py check all</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Wrap-up · what Lab 12 leaves behind
+  PASS  The arena's S3 gateway endpoint exists
+  PASS  It still serves both private route tables (Labs 2 and 3 rely on it)  (rtb-…, rtb-…)
+  PASS  It carries no route table of this lab  (none)
+  PASS  Budget courtside-sandbox exists  (10.0 USD a month)
+  PASS  It counts only the sandbox account
+  PASS  It has at least one alert  (…)
+
+All checks pass.</code></pre></div>
+        <p>If the third check fails, you destroyed <code>Session-Waste</code> without the cleanup: run <code>python tools/lab12.py cleanup</code>, which also removes route tables that no longer exist.</p>
+      </li>
+      <li class="step" id="p7-s2">
+        <h3>Switch off every session stack</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk destroy Session-Spot Session-Waste --profile sandbox)
+python tools/courtside.py status</code></pre>
+        <p>CDK asks you to confirm with <code>y</code>. About 3 minutes; the season bucket is emptied and deleted with the stack. <code>Session-Waste</code> should already be gone from Part 2, and CDK skips a stack that is not deployed. <code>status</code> must list no session stack and nothing that bills by the hour.</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>…
+Nothing is billing by the hour. Only the platform is up.</code></pre></div>
+      </li>
+      <li class="step" id="p7-s3">
+        <h3>What stays, and your number</h3>
+        <p><strong>Stays:</strong> the <code>courtside-sandbox</code> budget in the management account (free), beside <code>monthly-cost</code> and the anomaly alerts. <strong>Gone:</strong> both session stacks, the waste route table's association with the S3 endpoint, and the season bucket. Nothing on the platform changed, so Courtside costs exactly what you worked out in Part 5: write that monthly figure here, in your notes, and check it against the bill next month.</p>
+      </li>
+      <li class="step" id="p7-s4">
+        <h3>Say it back</h3>
+        <div class="check-yourself">
+          <h3>Check yourself</h3>
+          <details class="reveal"><summary>Private instances copy gigabytes from S3 in the same Region every day and the NAT gateway line keeps growing. What is the cheapest fix, and what must you check first?</summary>
+            <div class="reveal-body"><p>An S3 gateway endpoint associated with the instances' route tables: no hourly charge and no per-GB charge, and its prefix-list route beats the default route to NAT. Check that the buckets are in the same Region and that the endpoint policy allows them.</p></div></details>
+          <details class="reveal"><summary>A load balancer shows no RequestCount data in CloudWatch. Does that mean no requests, or no data collected?</summary>
+            <div class="reveal-body"><p>No requests: Elastic Load Balancing publishes its metrics only while requests flow. Before deleting it, look over weeks, not minutes, and check who points at its name.</p></div></details>
+          <details class="reveal"><summary>Why can a member account's costs appear under "No tag key" even though every resource was tagged?</summary>
+            <div class="reveal-body"><p>Tags count only after the management account activates them as cost allocation tags, and not for costs before activation unless you request a backfill; some charges have no tagged resource behind them; and billing data arrives up to a day or two late.</p></div></details>
+          <details class="reveal"><summary>What three settings make an Auto Scaling group a good home for interruptible batch work?</summary>
+            <div class="reveal-body"><p>A small On-Demand base with Spot above it; many instance types across several AZs; the <code>price-capacity-optimized</code> allocation strategy. Plus, in the application, checkpoints to durable storage and a handler for the two-minute notice.</p></div></details>
+          <details class="reveal"><summary>Where does a budget for a member account live in an organization, and what does a budget not do?</summary>
+            <div class="reveal-body"><p>Usually in the management account, filtered on that linked account, since the payer sees every account's costs (a member can also budget its own costs). A budget only notifies; stopping spend needs a budget action or other automation.</p></div></details>
+        </div>
+      </li>
+    </ol>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

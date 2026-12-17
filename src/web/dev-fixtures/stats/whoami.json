@@ -1,0 +1,11 @@
+{
+ "compute": "lambda",
+ "pid": 8,
+ "uptime_s": 41.2,
+ "hostname": "169.254.12.34",
+ "instance_id": null,
+ "availability_zone": null,
+ "region": "us-west-2",
+ "function_name": "courtside-stats",
+ "function_version": "3"
+}

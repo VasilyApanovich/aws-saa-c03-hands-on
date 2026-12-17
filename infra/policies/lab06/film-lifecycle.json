@@ -1,0 +1,10 @@
+{
+  "Rules": [
+    {
+      "ID": "abort-stalled-uploads",
+      "Status": "Enabled",
+      "Filter": { "Prefix": "" },
+      "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 7 }
+    }
+  ]
+}

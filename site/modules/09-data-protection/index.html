@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module 9: Data protection and threat detection · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+</head>
+<body data-root="../../" data-module="m09" data-page="index">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 9 · Week 4</p>
+    <h1>Data protection and threat detection</h1>
+    <p class="lede">KMS, certificates, secrets, WAF and Shield, the detection services.</p>
+    <ul class="chips"><li class="chip">About 5 hours, plus stretch</li><li class="chip accent">Domain 1 · Secure architectures (30%)</li></ul>
+  </div>
+  <section>
+    <h2 id="parts">The parts</h2>
+    <div class="grid">
+      <a class="card" href="concepts.html"><h3>1 · Mental model</h3><p>How the services behave and why, with diagrams and a small interactive piece.</p><ul class="chips"><li class="chip">About 60 min</li></ul></a>
+      <a class="card" href="decisions.html"><h3>2 · Decision guides</h3><p>A phrase-to-answer map, comparison tables, confusable pairs and traps.</p><ul class="chips"><li class="chip">About 35 min</li></ul></a>
+      <a class="card" href="lab.html"><h3>3 · Lab: lock down the scouting vault</h3><p><code>Courtside-Scouting</code> stays: a customer managed KMS key (about $1 a month) and a bucket encrypted with it. A REST API behind a WAF web ACL (<code>Session-Waf</code>) and a Config recorder (<code>Session-Detectors</code>) exist only during the sitting.</p><ul class="chips"><li class="chip">About 2 h 25</li><li class="chip">Built · checked offline</li></ul></a>
+      <a class="card" href="quiz.html"><h3>4 · Quiz</h3><p>Twenty scenario questions in the exam's style. Every option explains why it is right or wrong.</p><ul class="chips"><li class="chip">About 50 min</li><li class="chip">Target 80%</li></ul></a>
+      <a class="card" href="cheatsheet.html"><h3>Cheat sheet</h3><p>The module on one printable page.</p><ul class="chips"><li class="chip">About 5 min</li><li class="chip">Reference</li></ul></a>
+    </div>
+    <h2 id="how-to-work">How to work through it</h2>
+    <ol>
+      <li>Read the mental model and answer each "check yourself" block from memory before opening it.</li>
+      <li>Go through the decision guides. Say each confusable pair's difference out loud before you reveal it.</li>
+      <li>Take the quiz in study mode and read the reason under every option, including the ones you rejected correctly.</li>
+      <li>Come back to the "Missed" set on another day. Skim the cheat sheet the night before the exam.</li>
+    </ol>
+    <div class="callout checkpoint"><span class="label">Verification status</span><p>This module was written in one batch, then verified in two passes: every quiz answer key, explanation and reference link was reviewed, every diagram was rendered and inspected, the mental-model page was read in full and the widget logic traced. Open items are listed in <code>docs/review/</code> in the repository. The lab was built and checked offline: the 11 mechanical checks of <code>tools/check_lab.py</code> (type-check, synthesis of every variant, cfn-lint, Python and unit tests, every command and name on the page, the billing split, parameters and routes), followed by an independent reviewer's cold read of every step against the code. It was then run end to end on a real account. Known rough edges are listed per lab in <code>docs/review/OPEN-ITEMS.md</code>.</p></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

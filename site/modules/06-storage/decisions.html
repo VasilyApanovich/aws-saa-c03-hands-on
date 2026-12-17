@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision guides · Module 6 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the decision guides. Prefix: dec- */
+  .dec-q { margin: 18px 0; padding: 18px 20px 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .dec-q-label { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  mark.dec-m { color: var(--text); background: var(--surface-2); padding: 1px 4px; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  mark.dec-m1 { background: var(--info-soft); box-shadow: inset 0 -2px 0 var(--info); }
+  mark.dec-m2 { background: var(--allow-soft); box-shadow: inset 0 -2px 0 var(--allow); }
+  mark.dec-m3 { background: var(--warn-soft); box-shadow: inset 0 -2px 0 var(--warn); }
+  mark.dec-m4 { background: var(--deny-soft); box-shadow: inset 0 -2px 0 var(--deny); }
+  mark.dec-m sup { font-size: 10px; font-weight: 700; margin-left: 2px; }
+  .dec-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 14px; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+  .dec-legend li { margin: 0; }
+  .dec-legend mark { font-weight: 700; margin-right: 4px; }
+  .dec-options details.reveal > summary { font-weight: 500; align-items: flex-start; }
+  .dec-options details.reveal > summary::before { margin-top: 3px; }
+  main details.reveal > summary::before { flex: none; }
+  .dec-options .dec-letter { flex: none; font-weight: 700; }
+  .dec-verdict { font-weight: 700; }
+  .dec-verdict.dec-ok { color: var(--allow); }
+  .dec-verdict.dec-no { color: var(--deny); }
+  table.dec-map td:first-child { font-weight: 600; width: 30%; }
+  table.dec-map td:nth-child(2) { width: 27%; }
+  table.dec-moves td:first-child { font-weight: 700; color: var(--accent-text); white-space: nowrap; }
+  .dec-guide { margin-top: 44px; }
+  table.dec-moves { min-width: 540px; }
+  table.dec-map { min-width: 640px; }
+  table.compare { min-width: 560px; }
+  table.compare.dec-cols4 { min-width: 660px; }
+  table.compare.dec-cols5 { min-width: 740px; }
+  main table tbody tr:last-child > th { border-bottom: 0; }
+  @media print {
+    table.dec-moves, table.dec-map, table.compare, table.compare.dec-cols4, table.compare.dec-cols5 { min-width: 0; }
+  }
+</style>
+</head>
+<body data-root="../../" data-module="m06" data-page="decisions">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 6 · Decision guides</p>
+    <h1>Choosing the right storage</h1>
+    <p class="lede">This page teaches nothing new. It trains the exam skill: read a storage scenario, find the phrase that decides it, and choose between classes, services and protections that all look reasonable.</p>
+    <ul class="chips"><li class="chip">About 35 min</li><li class="chip accent">Exam tasks 1.3, 3.1, 4.1</li><li class="chip">10 confusable pairs</li><li class="chip">8 traps</li></ul>
+  </div>
+
+  <section>
+    <h2 id="how-to-read">How to read a storage question</h2>
+    <p>Storage questions hide their answer in a handful of words about access pattern, protocol and time. Most options name real services that could hold the data; only one matches the pattern the stem describes. Make four moves before you read the options.</p>
+
+    <div class="table-wrap"><table class="dec-moves">
+      <thead><tr><th>Move</th><th>Ask</th><th>What the answer settles</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><strong>What shape is the data and who mounts it?</strong> Objects over HTTP, a disk for one instance, or a shared file system over NFS or SMB (Server Message Block).</td><td>Object (S3), block (EBS, Elastic Block Store) or file (EFS, FSx). This removes half the options at once.</td></tr>
+        <tr><td>2</td><td><strong>How often is it read, and how fast must a read return?</strong> "Frequently", "rarely", "unpredictable", "within milliseconds", "within 12 hours".</td><td>The storage class. Access frequency picks the cost tier; the retrieval time rules out the archive classes that cannot meet it.</td></tr>
+        <tr><td>3</td><td><strong>What is the qualifier?</strong> "Most cost-effective", "least operational overhead", "most durable" or "most secure".</td><td>Cost questions push you to the coldest class that still meets move 2. Overhead questions push you to lifecycle rules, Intelligent-Tiering and managed transfer services over scripts.</td></tr>
+        <tr><td>4</td><td><strong>Which phrase rules options out?</strong> "Survive the loss of an Availability Zone", "no one, including the root user", "existing on-premises applications", "limited bandwidth".</td><td>The eliminations: One Zone classes, governance mode, a rewrite of the application, or an online transfer that would take months.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout why"><span class="label">Why</span><p>Storage pricing trades storage cost against access cost. A colder class is cheaper per gigabyte-month and dearer per retrieval, and it bills a minimum storage duration. So the right class depends on how the data is used, which is exactly what the stem describes and the options leave out.</p></div>
+
+    <h3>One question, worked through</h3>
+    <p>Choose an option before you open any of them. The numbers on the highlights match the four moves.</p>
+
+    <ul class="dec-legend" aria-label="Highlight legend">
+      <li><mark class="dec-m dec-m1">1</mark>data shape</li>
+      <li><mark class="dec-m dec-m2">2</mark>access and retrieval</li>
+      <li><mark class="dec-m dec-m3">3</mark>the qualifier</li>
+      <li><mark class="dec-m dec-m4">4</mark>the phrase that rules options out</li>
+    </ul>
+
+    <div class="dec-q">
+      <p class="dec-q-label">Practice scenario, written for this course</p>
+      <p>Courtside stores every game film as <mark class="dec-m dec-m1">video objects in Amazon S3<sup>1</sup></mark>. Coaches watch a film heavily for two weeks after the game. After that, <mark class="dec-m dec-m2">a scout opens an old film a few times a year, and the clip must start playing immediately<sup>2</sup></mark>. The league office requires that films <mark class="dec-m dec-m4">survive the loss of an entire Availability Zone<sup>4</sup></mark>.</p>
+      <p><strong>Which solution meets these requirements <mark class="dec-m dec-m3">most cost-effectively<sup>3</sup></mark>?</strong></p>
+    </div>
+
+    <div class="dec-options">
+      <details class="reveal"><summary><span class="dec-letter">A.</span><span>Upload to S3 Standard and add a lifecycle rule that transitions films to S3 Glacier Flexible Retrieval after 14 days.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails on phrase 2.</span> Flexible Retrieval needs a restore that takes minutes at best and hours by default. "Start playing immediately" needs a class with millisecond access.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">B.</span><span>Upload to S3 Standard and add a lifecycle rule that transitions films to S3 One Zone-IA after 30 days.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails on phrase 4.</span> One Zone-IA keeps the data in a single Availability Zone, so losing that zone can lose the film. It is cheap and fast, which is why it tempts.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">C.</span><span>Upload to S3 Standard and add a lifecycle rule that transitions films to S3 Glacier Instant Retrieval after 30 days.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-ok">Correct.</span> Glacier Instant Retrieval returns objects in milliseconds, stores them across multiple Availability Zones, and costs less to store than Standard-IA. A few reads a year is the access pattern it is priced for, and films stay well past its 90-day minimum.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">D.</span><span>Upload to S3 Standard and keep the films there, so every read stays fast and free of retrieval fees.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails on phrase 3.</span> It meets every requirement but pays the highest storage price for data that is almost never read. The qualifier asks for the cheapest option that works.</p></div></details>
+    </div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Read the retrieval time first, the resilience requirement second, and only then pick the coldest class that survives both. Cost is the tiebreaker, never the first filter.</p></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="keyword-map">Keyword map: phrase to answer</h2>
+    <p>Cover the two right-hand columns and say the answer and the reason before you look. The exam rewords phrases, so the reason is what transfers.</p>
+
+    <div class="table-wrap"><table class="dec-map">
+      <thead><tr><th>Phrase in the question</th><th>What it points to</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>"Unknown or changing access patterns"</td><td>S3 Intelligent-Tiering</td><td>It moves each object between tiers by observed access, with no retrieval fees, so you do not have to predict the pattern.</td></tr>
+        <tr><td>"Infrequently accessed, but needs millisecond access when requested"</td><td>S3 Standard-IA, or Glacier Instant Retrieval if accessed about once a quarter or less</td><td>Both are instant. Glacier Instant Retrieval stores cheaper and retrieves dearer, with a longer minimum duration.</td></tr>
+        <tr><td>"Data can be recreated" or "secondary copy"</td><td>S3 One Zone-IA</td><td>Losing one Availability Zone is acceptable when the data exists elsewhere, so you stop paying for multi-zone copies.</td></tr>
+        <tr><td>"Retained for seven years for compliance, retrieval within 12 hours"</td><td>S3 Glacier Deep Archive</td><td>The cheapest class. Standard retrieval completes within 12 hours, and long retention clears its 180-day minimum easily.</td></tr>
+        <tr><td>"Shared file system for Linux instances across Availability Zones"</td><td>Amazon EFS</td><td>Managed NFS that many instances mount at once, stored across zones, and grows without provisioning.</td></tr>
+        <tr><td>"Windows file shares, Active Directory, SMB"</td><td>Amazon FSx for Windows File Server</td><td>A native Windows file server with NTFS permissions and AD integration. EFS does not speak SMB.</td></tr>
+        <tr><td>"High-performance computing, machine learning training, data in S3"</td><td>Amazon FSx for Lustre linked to the S3 bucket</td><td>Lustre gives parallel, sub-millisecond file access and can load from and write back to S3.</td></tr>
+        <tr><td>"Migrate NetApp or multi-protocol (NFS, SMB and iSCSI) storage"</td><td>Amazon FSx for NetApp ONTAP</td><td>It keeps ONTAP features such as snapshots and SnapMirror, and serves every protocol from one file system.</td></tr>
+        <tr><td>"On-premises applications keep using NFS or SMB while data lands in S3"</td><td>Storage Gateway, S3 File Gateway</td><td>The gateway presents a file share locally, caches hot data, and stores each file as an object in S3.</td></tr>
+        <tr><td>"Replace physical tape backups without changing backup software"</td><td>Storage Gateway, Tape Gateway</td><td>It presents a virtual tape library to existing backup software and archives tapes to S3 Glacier classes.</td></tr>
+        <tr><td>"Move or sync large data sets online from on premises, on a schedule"</td><td>AWS DataSync</td><td>A managed agent that copies, verifies and schedules transfers to S3, EFS or FSx, so you do not write copy scripts.</td></tr>
+        <tr><td>"Partners upload files over SFTP"</td><td>AWS Transfer Family</td><td>A managed SFTP, FTPS, FTP or AS2 endpoint that writes to S3 or EFS, so partners keep their existing clients.</td></tr>
+        <tr><td>"Petabytes, limited bandwidth, weeks to transfer"</td><td>An offline device (Snow Family) <span class="chip new">Changed</span></td><td>Shipping a device beats the network when the link would take longer than shipping. See the Snow Family trap below for its current status.</td></tr>
+        <tr><td>"No one, including the root user, may delete or overwrite for N years"</td><td>S3 Object Lock in compliance mode</td><td>Compliance retention cannot be shortened or removed by any user until it expires.</td></tr>
+        <tr><td>"Give a user temporary access to one private object without AWS credentials"</td><td>A presigned URL</td><td>The URL carries the signer's permission for one object and expires, so the bucket stays private.</td></tr>
+        <tr><td>"Faster uploads from users around the world to one bucket"</td><td>S3 Transfer Acceleration, with multipart upload</td><td>Uploads enter at the nearest edge location and ride the AWS backbone. Multipart sends parts in parallel and retries only failed parts.</td></tr>
+        <tr><td>"Audit-ready KMS key usage" or "control who can decrypt"</td><td>SSE-KMS</td><td>Every use of the key is logged in CloudTrail, and the key policy is a second gate on decryption.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="decision-guides">Decision guides</h2>
+    <p>Five comparisons cover most storage choices on the exam. Each ends in a rule short enough to recall under time pressure.</p>
+
+    <div class="dec-guide">
+    <h3 id="guide-classes">S3 storage classes</h3>
+    <div class="table-wrap"><table class="compare dec-cols5">
+      <thead><tr><th></th><th>Standard</th><th>Standard-IA / One Zone-IA</th><th>Glacier Instant Retrieval</th><th>Glacier Flexible Retrieval</th><th>Glacier Deep Archive</th></tr></thead>
+      <tbody>
+        <tr><th>Access pattern</th><td>Frequent</td><td>About monthly</td><td>About quarterly</td><td>A few times a year, can wait</td><td>Rarely, can wait a day</td></tr>
+        <tr><th>First byte</th><td>Milliseconds</td><td>Milliseconds</td><td>Milliseconds</td><td>Minutes (expedited) to hours (standard, bulk)</td><td>Within 12 hours (standard), within 48 hours (bulk)</td></tr>
+        <tr><th>Minimum duration</th><td>None</td><td>30 days</td><td>90 days</td><td>90 days</td><td>180 days</td></tr>
+        <tr><th>Retrieval fee</th><td>No</td><td>Yes</td><td>Yes, higher</td><td>Yes, by speed</td><td>Yes, by speed</td></tr>
+        <tr><th>Availability Zones</th><td>At least three</td><td>At least three, or one for One Zone-IA</td><td>At least three</td><td>At least three</td><td>At least three</td></tr>
+      </tbody>
+    </table></div>
+    <p>Intelligent-Tiering sits beside this table: it charges a small monitoring fee per object and moves objects between frequent, infrequent and archive-instant tiers by itself, with no retrieval fees. Small objects under 128 KB are not moved.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Predictable pattern: lifecycle rules to a named class. Unpredictable pattern: Intelligent-Tiering. A restore that must be instant rules out Flexible Retrieval and Deep Archive.</p></div>
+    </div>
+
+    <div class="dec-guide">
+    <h3 id="guide-block-file">Block or file: EBS, EFS or FSx</h3>
+    <div class="table-wrap"><table class="compare dec-cols5">
+      <thead><tr><th></th><th>EBS</th><th>EFS</th><th>FSx for Windows</th><th>FSx for Lustre</th><th>FSx for ONTAP / OpenZFS</th></tr></thead>
+      <tbody>
+        <tr><th>Protocol</th><td>Block device</td><td>NFS</td><td>SMB</td><td>Lustre client</td><td>ONTAP: NFS, SMB, iSCSI. OpenZFS: NFS</td></tr>
+        <tr><th>Who attaches</th><td>One instance in one zone (Multi-Attach only for io1/io2 in the same zone)</td><td>Thousands of Linux clients across zones</td><td>Windows clients and AD users</td><td>Compute clusters</td><td>Mixed clients, migrated NAS workloads</td></tr>
+        <tr><th>Scope</th><td>One Availability Zone</td><td>Regional, or One Zone</td><td>Single-AZ or Multi-AZ</td><td>Single-AZ, scratch or persistent</td><td>Single-AZ or Multi-AZ</td></tr>
+        <tr><th>Points to it</th><td>"Boot volume", "database on an instance", "IOPS"</td><td>"Shared", "Linux", "scales automatically"</td><td>"Windows", "Active Directory", "DFS"</td><td>"HPC", "parallel", "S3 data set"</td><td>"NetApp", "ZFS", "multi-protocol", "lift and shift NAS"</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>The protocol in the stem picks the service: block means EBS, NFS for Linux means EFS, SMB means FSx for Windows, a parallel compute cluster means Lustre, and an existing NetApp or ZFS system means its FSx twin.</p></div>
+    </div>
+
+    <div class="dec-guide">
+    <h3 id="guide-hybrid">Moving data in, or keeping a hybrid link</h3>
+    <div class="table-wrap"><table class="compare dec-cols4">
+      <thead><tr><th></th><th>DataSync</th><th>Storage Gateway</th><th>Transfer Family</th><th>Offline device</th></tr></thead>
+      <tbody>
+        <tr><th>Job</th><td>Copy or migrate data between storage systems</td><td>Let on-premises apps keep using cloud storage day to day</td><td>Managed file-transfer endpoint for outside parties</td><td>Bulk move when the network is too slow</td></tr>
+        <tr><th>Duration</th><td>One-off or scheduled</td><td>Permanent</td><td>Permanent</td><td>One-off</td></tr>
+        <tr><th>Protocols</th><td>NFS, SMB, HDFS, object stores to S3, EFS, FSx</td><td>NFS, SMB, iSCSI, virtual tape</td><td>SFTP, FTPS, FTP, AS2</td><td>Physical shipment</td></tr>
+        <tr><th>Points to it</th><td>"Migrate", "sync", "verify", "schedule"</td><td>"Low-latency local access", "cache", "existing applications"</td><td>"Partners", "SFTP clients"</td><td>"Petabytes", "limited bandwidth"</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Moving data once or on a schedule: DataSync. Applications that stay on premises and keep reading the data: Storage Gateway. Outsiders pushing files over SFTP: Transfer Family.</p></div>
+    </div>
+
+    <div class="dec-guide">
+    <h3 id="guide-encryption">S3 encryption</h3>
+    <div class="table-wrap"><table class="compare dec-cols4">
+      <thead><tr><th></th><th>SSE-S3</th><th>SSE-KMS</th><th>SSE-C</th><th>Client-side</th></tr></thead>
+      <tbody>
+        <tr><th>Who holds the key</th><td>S3</td><td>AWS KMS (Key Management Service), a key you control</td><td>You, sent with every request</td><td>You, outside AWS</td></tr>
+        <tr><th>Audit of key use</th><td>No</td><td>Yes, in CloudTrail</td><td>No</td><td>Your own</td></tr>
+        <tr><th>Extra access control</th><td>No</td><td>Yes, the key policy</td><td>Possession of the key</td><td>Possession of the key</td></tr>
+        <tr><th>Points to it</th><td>"Default", "no management"</td><td>"Audit", "separation of duties", "rotate"</td><td>"We manage our own keys, AWS encrypts"</td><td>"Data must never reach AWS unencrypted"</td></tr>
+      </tbody>
+    </table></div>
+    <p>With SSE-KMS at high request rates, turn on S3 Bucket Keys: S3 derives a bucket-level key and calls KMS far less often, which cuts cost and avoids KMS request throttling.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Audit or a second permission gate means SSE-KMS. AWS must never see plaintext means client-side. SSE-S3 is the default and is right only when the stem asks for nothing more.</p></div>
+    </div>
+
+    <div class="dec-guide">
+    <h3 id="guide-protect">Protecting objects from loss</h3>
+    <div class="table-wrap"><table class="compare dec-cols4">
+      <thead><tr><th></th><th>Versioning</th><th>Replication</th><th>Object Lock</th><th>AWS Backup</th></tr></thead>
+      <tbody>
+        <tr><th>Protects against</th><td>Overwrite and accidental delete</td><td>Loss of a Region or account, latency, data residency</td><td>Deliberate or malicious deletion, regulation</td><td>Loss across many services, under one policy</td></tr>
+        <tr><th>How</th><td>Keeps every version; delete adds a marker</td><td>Copies new versions to another bucket</td><td>Write once, read many (WORM) retention per version</td><td>Plans, vaults, cross-account and cross-Region copies, Vault Lock</td></tr>
+        <tr><th>Needs</th><td>Nothing</td><td>Versioning on both buckets</td><td>Versioning</td><td>Supported resources</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Versioning undoes mistakes, replication survives the loss of a place, Object Lock stops people, and AWS Backup centralizes it across services. A question that says "even an administrator" wants a lock, not a copy.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="pairs">Confusable pairs</h2>
+    <p>Say the difference out loud before you open a card, then rate yourself. The rating is saved in this browser.</p>
+
+    <div class="pairs">
+      <article class="pair" id="pair-m06-ia-vs-onezone">
+        <h3>S3 Standard-IA <span class="vs">vs</span> One Zone-IA</h3>
+        <div class="pair-body">
+          <p><strong>Same access speed and minimum duration; One Zone-IA keeps data in one Availability Zone and costs less.</strong></p>
+          <p>The exam points to <strong>One Zone-IA</strong> when data is reproducible or a secondary copy, and to <strong>Standard-IA</strong> as soon as the stem mentions resilience or the only copy.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m06-glacier-three">
+        <h3>Glacier Instant <span class="vs">vs</span> Flexible <span class="vs">vs</span> Deep Archive</h3>
+        <div class="pair-body">
+          <p><strong>Instant returns in milliseconds; Flexible needs a restore of minutes to hours; Deep Archive needs up to 12 or 48 hours and is the cheapest.</strong></p>
+          <p>Match the allowed wait to the class: "immediately" means Instant, "within hours" means Flexible, "within a day or two" means Deep Archive.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m06-ebs-vs-efs">
+        <h3>EBS <span class="vs">vs</span> EFS</h3>
+        <div class="pair-body">
+          <p><strong>EBS is a disk for one instance in one zone; EFS is a shared NFS file system across zones.</strong></p>
+          <p>"Many instances need the same files" or "Auto Scaling group shares content" means EFS. "Lowest latency for a database on one instance" means EBS.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m06-efs-vs-fsxw">
+        <h3>EFS <span class="vs">vs</span> FSx for Windows File Server</h3>
+        <div class="pair-body">
+          <p><strong>EFS speaks NFS to Linux; FSx for Windows speaks SMB with Active Directory and NTFS permissions.</strong></p>
+          <p>Any mention of Windows clients, SMB, AD groups or DFS namespaces moves the answer to FSx for Windows.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m06-lustre-vs-efs">
+        <h3>FSx for Lustre <span class="vs">vs</span> EFS</h3>
+        <div class="pair-body">
+          <p><strong>Lustre is built for parallel throughput to compute clusters and links to S3; EFS is general-purpose shared storage.</strong></p>
+          <p>"HPC", "genomics", "model training on a data set in S3" or "scratch space for a short job" means Lustre. Web content and home directories mean EFS.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m06-datasync-vs-gateway">
+        <h3>DataSync <span class="vs">vs</span> Storage Gateway</h3>
+        <div class="pair-body">
+          <p><strong>DataSync moves data; Storage Gateway gives on-premises applications a lasting window into cloud storage.</strong></p>
+          <p>"Migrate then decommission" means DataSync. "Applications stay on premises but storage grows in the cloud" means Storage Gateway.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m06-transfer-vs-datasync">
+        <h3>Transfer Family <span class="vs">vs</span> DataSync</h3>
+        <div class="pair-body">
+          <p><strong>Transfer Family is an endpoint other people push files to; DataSync is a job you run to copy your own data.</strong></p>
+          <p>External partners with SFTP clients point to Transfer Family. Your own file servers point to DataSync.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m06-sse-three">
+        <h3>SSE-S3 <span class="vs">vs</span> SSE-KMS <span class="vs">vs</span> SSE-C</h3>
+        <div class="pair-body">
+          <p><strong>SSE-S3: AWS owns everything. SSE-KMS: a KMS key adds audit and a key policy. SSE-C: you supply the key on each request and AWS does not store it.</strong></p>
+          <p>Audit points to SSE-KMS. "Keys must stay on premises, but S3 can do the encryption" points to SSE-C. Since April 2026, SSE-C is disabled by default on new buckets and must be enabled per bucket; the 2022 exam does not know this.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m06-lock-modes">
+        <h3>Object Lock governance <span class="vs">vs</span> compliance</h3>
+        <div class="pair-body">
+          <p><strong>Governance can be bypassed by users with a special permission; compliance cannot be bypassed by anyone, including the root user.</strong></p>
+          <p>"Regulator", "no one" or "even the root user" means compliance. "Protect against most users, but let a few administrators fix mistakes" means governance. A legal hold has no end date and is removed by hand.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m06-versioning-vs-replication">
+        <h3>Versioning <span class="vs">vs</span> replication</h3>
+        <div class="pair-body">
+          <p><strong>Versioning protects history in one bucket; replication puts a copy somewhere else.</strong></p>
+          <p>Accidental overwrite points to versioning. Regional disaster, lower latency for distant readers or a copy in another account points to replication, which requires versioning anyway.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m06-snow-vs-datasync">
+        <h3>Offline device <span class="vs">vs</span> DataSync</h3>
+        <div class="pair-body">
+          <p><strong>Compare transfer time: data size divided by usable bandwidth. If the network takes weeks longer than shipping, ship.</strong></p>
+          <p>Good bandwidth, or ongoing changes after the initial copy, means DataSync. Petabytes over a thin link means a device. Check the trap below for which devices are still offered.</p>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="traps">Eight exam traps</h2>
+    <p>Each trap is an idea that sounds right and appears as a wrong option. State why it fails, then read the reason.</p>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Transition to Standard-IA after 7 days to save money."</strong> A lifecycle rule cannot move objects from Standard to Standard-IA or One Zone-IA before they are 30 days old. And small objects are billed at a minimum size in the IA classes, so tiering many tiny files can cost more.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Turning on replication copies the bucket."</strong> Replication applies to objects written after the rule exists. Existing objects need S3 Batch Replication. Delete markers are not replicated unless you enable it, and deleting a specific version is never replicated, which protects the copy from a malicious delete.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Delete the object and it is gone."</strong> In a versioned bucket a plain delete only adds a delete marker. Remove the marker and the object is back. Deleting a specific version is what destroys data, and MFA delete (enabled only by the root user) can guard exactly that.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Governance mode stops everyone."</strong> A user with <code>s3:BypassGovernanceRetention</code> can shorten or remove governance retention. When the stem says regulators or "no one", only compliance mode is enough.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Host the HTTPS site directly from the S3 website endpoint."</strong> The website endpoint serves HTTP only. For HTTPS and a custom domain, put CloudFront in front of the bucket.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Use ACLs to grant another account access."</strong> New buckets default to Object Ownership "bucket owner enforced", which disables ACLs. Grant access with a bucket policy or an access point policy instead, because those are the mechanisms that still apply.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"EBS volumes are shared like a network drive."</strong> An EBS volume lives in one Availability Zone and attaches to one instance. Multi-Attach exists only for io1 and io2 within one zone, and needs a cluster-aware file system. For sharing, use EFS or FSx.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Order a Snowball for every large migration."</strong> The exam, written in 2022, still treats Snowball Edge as the answer to "petabytes over limited bandwidth", so recognise it. In practice, Snowball Edge reached end of sale on 7 November 2025 and is closed to new customers, and Snowcone and Snowmobile are retired. A real migration today starts with DataSync over AWS Direct Connect or a partner device.</p></div>
+
+    <div class="callout new"><span class="label">Newer feature</span><p>Recognition only: S3 Express One Zone (a single-zone directory bucket with single-digit millisecond latency), S3 Tables (managed Apache Iceberg tables), Mountpoint for Amazon S3 (mount a bucket as a local file system), conditional writes (<code>If-None-Match</code> to avoid overwrites), and default SSE-S3 encryption of every new object since January 2023.</p></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Lab: zsh fixture · Module 1 · Courtside</title></head>
+<body data-root="../../" data-module="m01" data-page="lab">
+<main class="content">
+<pre data-lang="bash"><code># BAD-COMMENT a whole-line comment
+aws sts get-caller-identity --profile sandbox  # BAD-COMMENT trailing
+echo "not # a comment" 'nor # this' a#b $# ${#x}
+cat &lt;&lt;'EOF2' &gt; /tmp/x.py
+# a heredoc body is data, not a comment
+EOF2</code></pre>
+<div class="expected"><pre data-lang="text" data-nocopy><code># shown, not pasted</code></pre></div>
+<pre data-lang="bash" data-nocopy><code># a nocopy bash block is shown, not pasted</code></pre>
+<pre data-lang="bash"><code>IDS=$(aws ec2 describe-instances --profile sandbox \
+  --query 'Reservations[].Instances[].InstanceId' --output text)
+aws ec2 terminate-instances --profile sandbox --instance-ids "$IDS"
+STOPPED=$(aws ecs list-tasks --profile sandbox --cluster c --desired-status STOPPED --query 'taskArns' --output text)
+aws ecs describe-tasks --profile sandbox --cluster c --tasks $STOPPED
+ids=($(aws ec2 describe-instances --profile sandbox --query 'Reservations[].Instances[].InstanceId' --output text))
+aws ec2 terminate-instances --profile sandbox --instance-ids "${ids[@]}"
+aws ec2 terminate-instances --profile sandbox --instance-ids ${=IDS}
+VPC=$(aws ec2 describe-vpcs --profile sandbox --query 'Vpcs[0].VpcId' --output text)
+aws ec2 describe-vpcs --profile sandbox --vpc-ids "$VPC"
+SUBNETS=$(python tools/lab02.py env --subnet-ids)
+aws ec2 describe-subnets --profile sandbox --subnet-ids $SUBNETS
+aws ec2 describe-vpcs --profile sandbox --query Vpcs[0].VpcId</code></pre>
+</main>
+</body>
+</html>

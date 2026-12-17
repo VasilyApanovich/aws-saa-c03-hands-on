@@ -1,0 +1,207 @@
+{
+ "season": "2026-27",
+ "as_of": "2026-12-07T09:30:00Z",
+ "source": "Athena, workgroup courtside-lake, table courtside_lake.shots",
+ "games": 24,
+ "shots": 5122,
+ "zones": [
+  "restricted_area",
+  "paint",
+  "midrange",
+  "corner_three",
+  "above_break_three",
+  "free_throw"
+ ],
+ "teams": [
+  {
+   "team": "falcons",
+   "name": "Falcons",
+   "attempts": 1303,
+   "makes": 692,
+   "points": 1368,
+   "games": 12,
+   "zones": [
+    {
+     "zone": "restricted_area",
+     "attempts": 315,
+     "makes": 205,
+     "points": 410
+    },
+    {
+     "zone": "paint",
+     "attempts": 177,
+     "makes": 77,
+     "points": 154
+    },
+    {
+     "zone": "midrange",
+     "attempts": 139,
+     "makes": 62,
+     "points": 124
+    },
+    {
+     "zone": "corner_three",
+     "attempts": 115,
+     "makes": 47,
+     "points": 141
+    },
+    {
+     "zone": "above_break_three",
+     "attempts": 326,
+     "makes": 119,
+     "points": 357
+    },
+    {
+     "zone": "free_throw",
+     "attempts": 231,
+     "makes": 182,
+     "points": 182
+    }
+   ]
+  },
+  {
+   "team": "comets",
+   "name": "Comets",
+   "attempts": 1258,
+   "makes": 633,
+   "points": 1266,
+   "games": 12,
+   "zones": [
+    {
+     "zone": "restricted_area",
+     "attempts": 272,
+     "makes": 161,
+     "points": 322
+    },
+    {
+     "zone": "paint",
+     "attempts": 160,
+     "makes": 73,
+     "points": 146
+    },
+    {
+     "zone": "midrange",
+     "attempts": 137,
+     "makes": 63,
+     "points": 126
+    },
+    {
+     "zone": "corner_three",
+     "attempts": 91,
+     "makes": 40,
+     "points": 120
+    },
+    {
+     "zone": "above_break_three",
+     "attempts": 370,
+     "makes": 128,
+     "points": 384
+    },
+    {
+     "zone": "free_throw",
+     "attempts": 228,
+     "makes": 168,
+     "points": 168
+    }
+   ]
+  },
+  {
+   "team": "tide",
+   "name": "Tide",
+   "attempts": 1298,
+   "makes": 685,
+   "points": 1336,
+   "games": 12,
+   "zones": [
+    {
+     "zone": "restricted_area",
+     "attempts": 300,
+     "makes": 187,
+     "points": 374
+    },
+    {
+     "zone": "paint",
+     "attempts": 138,
+     "makes": 63,
+     "points": 126
+    },
+    {
+     "zone": "midrange",
+     "attempts": 142,
+     "makes": 59,
+     "points": 118
+    },
+    {
+     "zone": "corner_three",
+     "attempts": 104,
+     "makes": 37,
+     "points": 111
+    },
+    {
+     "zone": "above_break_three",
+     "attempts": 353,
+     "makes": 134,
+     "points": 402
+    },
+    {
+     "zone": "free_throw",
+     "attempts": 261,
+     "makes": 205,
+     "points": 205
+    }
+   ]
+  },
+  {
+   "team": "pioneers",
+   "name": "Pioneers",
+   "attempts": 1263,
+   "makes": 664,
+   "points": 1305,
+   "games": 12,
+   "zones": [
+    {
+     "zone": "restricted_area",
+     "attempts": 275,
+     "makes": 167,
+     "points": 334
+    },
+    {
+     "zone": "paint",
+     "attempts": 138,
+     "makes": 55,
+     "points": 110
+    },
+    {
+     "zone": "midrange",
+     "attempts": 129,
+     "makes": 53,
+     "points": 106
+    },
+    {
+     "zone": "corner_three",
+     "attempts": 104,
+     "makes": 51,
+     "points": 153
+    },
+    {
+     "zone": "above_break_three",
+     "attempts": 345,
+     "makes": 132,
+     "points": 396
+    },
+    {
+     "zone": "free_throw",
+     "attempts": 272,
+     "makes": 206,
+     "points": 206
+    }
+   ]
+  }
+ ],
+ "query": {
+  "id": "3f1c2a9e-0000-4000-8000-fixture00001",
+  "scanned_bytes": 41873,
+  "run_ms": 912
+ },
+ "state": "ready"
+}

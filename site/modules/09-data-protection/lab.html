@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab: Lock down the scouting vault · Module 9 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  .lab-map { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin: 18px 0; padding: 0; list-style: none; }
+  .lab-map li { margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14.5px; }
+  .lab-map b { display: block; }
+  .lab-map span { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body data-root="../../" data-module="m09" data-page="lab">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 9 · Lab</p>
+    <h1>Lock down the scouting vault</h1>
+    <p class="lede">Add a scouting vault to Courtside, encrypted with a key you control, and see each protection service do its one job on the platform you already run: KMS refuses a read that S3 allowed, RDS rotates the league password while the platform keeps working, WAF stops a noisy client, and GuardDuty and Config each report a different kind of problem.</p>
+    <ul class="chips">
+      <li class="chip">About 2 h 25, plus stretch</li>
+      <li class="chip accent">Exam tasks 1.2, 1.3</li>
+      <li class="chip" data-steps-counter>0 steps done</li>
+    </ul>
+  </div>
+
+  <section class="wide">
+    <div class="callout checkpoint"><span class="label">Verified</span><p>This lab has been run end to end on a real account.</p></div>
+
+    <h2 id="what-you-build">What you build</h2>
+    <p>The league office keeps scouting reports on every team. They go into a new bucket encrypted with a customer managed key (a KMS key you create and whose policy you write), and the league office's other account, your management account, reads them. Then you protect three things the platform already has: the league database's password (Lab 7), a small API, and the account itself.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 420" role="img" aria-labelledby="fig-l09-title"><title id="fig-l09-title">The management account reads a scouting report from the sandbox account. The request passes the bucket policy in S3 and the key policy in KMS. In the sandbox, the Lab 7 Aurora cluster keeps its password in an RDS-managed secret that you rotate, while Parameter Store holds the platform's wiring. A session-only WAF web ACL protects a small REST API for score corrections from a noisy client. GuardDuty and a session-only Config recorder with two rules watch the account.</title>
+        <defs>
+          <marker id="l09-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead"/></marker>
+          <marker id="l09-arrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead-accent"/></marker>
+        </defs>
+        <rect x="10" y="20" width="150" height="110" rx="10" class="d-zone"/>
+        <text x="85" y="44" text-anchor="middle" class="d-title">Management</text>
+        <text x="85" y="62" text-anchor="middle" class="d-title">account</text>
+        <text x="85" y="88" text-anchor="middle" class="d-muted">you, profile default</text>
+        <text x="85" y="108" text-anchor="middle" class="d-mono">aws s3 cp …</text>
+
+        <rect x="190" y="10" width="560" height="400" rx="12" class="d-zone"/>
+        <text x="206" y="32" class="d-muted">Sandbox account (us-west-2)</text>
+
+        <rect x="210" y="46" width="250" height="90" rx="8" class="d-box-accent"/>
+        <text x="335" y="68" text-anchor="middle" class="d-title">Courtside-Scouting</text>
+        <text x="335" y="90" text-anchor="middle" class="d-mono">scouting bucket, SSE-KMS</text>
+        <text x="335" y="108" text-anchor="middle" class="d-muted">bucket key, TLS only</text>
+        <text x="335" y="126" text-anchor="middle" class="d-muted">bucket policy decides</text>
+        <rect x="490" y="46" width="240" height="90" rx="8" class="d-box-accent"/>
+        <text x="610" y="68" text-anchor="middle" class="d-title">alias/courtside-scouting</text>
+        <text x="610" y="90" text-anchor="middle" class="d-muted">customer managed key</text>
+        <text x="610" y="108" text-anchor="middle" class="d-muted">rotation on</text>
+        <text x="610" y="126" text-anchor="middle" class="d-deny">key policy decides</text>
+
+        <rect x="210" y="160" width="250" height="70" rx="8" class="d-box"/>
+        <text x="335" y="184" text-anchor="middle" class="d-title">Aurora cluster (Lab 7)</text>
+        <text x="335" y="204" text-anchor="middle" class="d-muted">sync uses the Data API</text>
+        <text x="335" y="221" text-anchor="middle" class="d-muted">with the secret</text>
+        <rect x="490" y="160" width="240" height="70" rx="8" class="d-box-accent"/>
+        <text x="610" y="184" text-anchor="middle" class="d-title">RDS-managed secret</text>
+        <text x="610" y="204" text-anchor="middle" class="d-accent">you rotate it now</text>
+        <text x="610" y="221" text-anchor="middle" class="d-muted">vs /courtside/… parameters</text>
+
+        <rect x="210" y="254" width="250" height="70" rx="8" class="d-box-accent"/>
+        <text x="335" y="278" text-anchor="middle" class="d-title">Session-Waf</text>
+        <text x="335" y="298" text-anchor="middle" class="d-muted">web ACL → REST API</text>
+        <text x="335" y="315" text-anchor="middle" class="d-accent">session only</text>
+        <rect x="490" y="254" width="240" height="70" rx="8" class="d-box-accent"/>
+        <text x="610" y="278" text-anchor="middle" class="d-title">Session-Detectors</text>
+        <text x="610" y="298" text-anchor="middle" class="d-muted">Config: EBS volumes, 2 rules</text>
+        <text x="610" y="315" text-anchor="middle" class="d-accent">session only</text>
+
+        <rect x="210" y="344" width="250" height="52" rx="8" class="d-box-accent"/>
+        <text x="335" y="366" text-anchor="middle" class="d-title">GuardDuty</text>
+        <text x="335" y="385" text-anchor="middle" class="d-muted">sample findings, off at the end</text>
+        <rect x="490" y="344" width="240" height="52" rx="8" class="d-box-deny"/>
+        <text x="610" y="366" text-anchor="middle" class="d-title">Test volume, 1 GiB</text>
+        <text x="610" y="385" text-anchor="middle" class="d-deny">unencrypted, deleted</text>
+
+        <rect x="20" y="254" width="150" height="70" rx="8" class="d-box"/>
+        <text x="95" y="280" text-anchor="middle" class="d-title">Noisy client</text>
+        <text x="95" y="300" text-anchor="middle" class="d-mono">lab09.py burst</text>
+
+        <path d="M160 80 H208" class="d-line-accent" marker-end="url(#l09-arrow-a)"/>
+        <path d="M460 90 H488" class="d-line-accent" marker-end="url(#l09-arrow-a)"/>
+        <path d="M460 195 H488" class="d-line" marker-end="url(#l09-arrow)"/>
+        <path d="M170 289 H208" class="d-line" marker-end="url(#l09-arrow)"/>
+        <path d="M610 324 V342" class="d-line" marker-end="url(#l09-arrow)"/>
+      </svg>
+      <figcaption>Accent boxes are this lab. The key and the bucket stay; the web ACL and the Config recorder are session stacks; GuardDuty and the test volume are made by hand and undone in the wrap-up.</figcaption>
+    </figure>
+
+    <ul class="lab-map">
+      <li><b>Part 0 · Start of every sitting</b><span>5 min · sign in, ready check</span></li>
+      <li><b>Part 1 · The scouting vault</b><span>20 min · customer managed key, SSE-KMS, bucket key, TLS only</span></li>
+      <li><b>Part 2 · A read from the other account</b><span>25 min · bucket policy vs key policy, the statement you write</span></li>
+      <li><b>Part 3 · Rotate the league password</b><span>25 min · RDS-managed secret, version stages, Parameter Store</span></li>
+      <li><b>Part 4 · The noisy client</b><span>25 min · WAF on a REST API, the rate-based rule you write</span></li>
+      <li><b>Part 5 · Who noticed what</b><span>30 min · GuardDuty sample findings, Config rules on EBS volumes</span></li>
+      <li><b>Stretch X1 · The film archive under the key</b><span>Stretch · 25 min · SSE-KMS and replication</span></li>
+      <li><b>Stretch X2 · Reading the trail</b><span>Stretch · 15 min · CloudTrail Decrypt and GetSecretValue</span></li>
+      <li><b>Stretch X3 · Security Hub</b><span>Stretch · 5 min reading</span></li>
+      <li><b>Stretch X4 · Which rule matched?</b><span>Stretch · 10 min · WAF sampled requests (needs Session-Waf still up)</span></li>
+      <li><b>Part 6 · Wrap up</b><span>15 min · detectors off, session stacks off, what stays</span></li>
+    </ul>
+
+    <div class="callout cost"><span class="label">Cost</span>
+      <p><strong>Platform stack, idle:</strong> <code>Courtside-Scouting</code> adds one always-on cost: the customer managed key, <strong>$1 a month</strong>, prorated by the hour. Automatic rotation adds $1 a month at the key's first rotation and another $1 at its second, then stops growing, so with yearly rotation the key costs $1 a month in its first year, $2 in its second and $3 from then on. Requests cost a few cents per 10,000, and the bucket key keeps the scouting bucket's share of them tiny. The four reports are a few kilobytes of S3. Part 1 says how to stop the key's fee if you would rather not keep it.</p>
+      <p><strong>Session stacks:</strong> <code>Session-Waf</code>'s web ACL costs $5 a month plus $1 a month per rule, billed by the hour it exists, so about a cent per hour, plus $0.60 per million requests inspected. <code>Session-Detectors</code> bills $0.003 per configuration item AWS Config records and $0.001 per rule evaluation; recording one resource type in a sitting comes to a few cents at most. GuardDuty is free for 30 days the first time an account turns it on in a Region, and the protection plans it switches on by default share that trial; this page does not price GuardDuty after the trial (Part 5 says how to see an estimate). The 1 GiB test volume costs a fraction of a cent for the minutes it exists. Part 6 removes all of them.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="part-0">Part 0 · Start of every sitting</h2>
+    <ol class="steps">
+      <li class="step" id="p0-s1">
+        <h3>Sign in and check where you are</h3>
+        <pre data-lang="bash"><code>cd ~/Developer/aws-learning
+aws login --profile default
+aws login --profile sandbox
+source .venv/bin/activate
+aws sts get-caller-identity --profile sandbox --query Account --output text
+aws sts get-caller-identity --profile default --query Account --output text
+python tools/courtside.py ready 09</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>&lt;sandbox-id&gt;
+&lt;management-id&gt;
+Is the platform ready for lab 09?
+  ok    lab00  Courtside-Scores  …
+  …
+  ok    lab07  Courtside-League  …
+  ok    lab08  Courtside-Edge  …
+Ready.</code></pre></div>
+        <p>This lab uses both accounts. The sandbox holds everything you build. The management account (profile <code>default</code>) plays the league office's second account in Part 2, the same way Lab 1 used it, and only reads. If <code>ready</code> lists a missing stack, run the catch-up command it prints. This lab needs Lab 7's cluster and its secret, and Lab 6's film archive for stretch X1.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-1">Part 1 · The scouting vault</h2>
+    <p class="lab-part">Open <code>infra/lib/lab09/scouting-stack.ts</code>. It creates a KMS key with <code>enableKeyRotation: true</code> and the alias <code>alias/courtside-scouting</code>, and a bucket whose default encryption is SSE-KMS with that key and <code>bucketKeyEnabled: true</code>. Both policies come from files: <code>infra/policies/lab09/scouting-bucket-policy.json</code> (read it now) and <code>infra/policies/lab09/scouting-key-policy.json</code>, which is an empty list until Part 2.</p>
+    <ol class="steps">
+      <li class="step" id="p1-s1">
+        <h3>Deploy Courtside-Scouting</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Scouting --profile sandbox)</code></pre>
+        <p>CDK asks you to confirm IAM changes (the bucket policy and the clean-up function's role). About 2 to 3 minutes. While it runs, read the bucket policy file and answer: which principal does it allow, and to do what? Which statement would refuse a request made over plain HTTP?</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code> ✅  Courtside-Scouting
+
+Outputs:
+Courtside-Scouting.KeyAlias = alias/courtside-scouting
+Courtside-Scouting.KeyArn = arn:aws:kms:us-west-2:&lt;sandbox-id&gt;:key/&lt;key-id&gt;
+Courtside-Scouting.KeyId = &lt;key-id&gt;
+Courtside-Scouting.ManagementAccount = &lt;management-id&gt;
+Courtside-Scouting.ScoutingBucket = courtside-scouting-&lt;sandbox-id&gt;-us-west-2</code></pre></div>
+      </li>
+      <li class="step" id="p1-s2">
+        <h3>Write the reports and read how S3 stored them</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab09.py env)"
+python tools/lab09.py reports
+aws s3api head-object --bucket "$SCOUTING_BUCKET" --key reports/falcons.txt --profile sandbox \
+  --query '[ServerSideEncryption,SSEKMSKeyId,BucketKeyEnabled]' --output text
+aws kms get-key-rotation-status --key-id "$KEY_ID" --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Writing scouting reports to s3://courtside-scouting-&lt;sandbox-id&gt;-us-west-2/reports/  (no encryption header: …)
+  wrote  s3://…/reports/falcons.txt  aws:kms, bucket key
+  …
+aws:kms  arn:aws:kms:us-west-2:&lt;sandbox-id&gt;:key/&lt;key-id&gt;  True
+{
+    "KeyRotationEnabled": true,
+    "KeyId": "arn:aws:kms:us-west-2:&lt;sandbox-id&gt;:key/&lt;key-id&gt;",
+    "RotationPeriodInDays": 365,
+    "NextRotationDate": "&lt;a year from today&gt;"
+}</code></pre></div>
+        <p>The tool sent no encryption header, so the bucket's default applied. S3 asked KMS for a data key, encrypted the object with it, and stored the data key encrypted under your KMS key next to the object: envelope encryption. The KMS key itself never leaves KMS.</p>
+        <div class="callout why"><span class="label">Why a bucket key</span><p>Without a bucket key, every object written means a <code>GenerateDataKey</code> call to KMS and every object read means a <code>Decrypt</code> call, each billed and each counted against KMS's request quota. With a bucket key, S3 gets a short-lived key for the whole bucket from KMS and derives per-object keys from it, so most reads and writes never reach KMS. AWS says this can cut KMS request costs by up to 99%. The trade: CloudTrail shows far fewer KMS events, and their encryption context is the bucket's ARN, not the object's.</p></div>
+        <div class="callout why"><span class="label">What rotation does</span><p>Rotation gives the key new key material every 365 days and keeps every old version, so everything encrypted before still decrypts. Nothing gets re-encrypted and nothing that uses the key changes: the key id, ARN and alias stay. That is why rotation is a checkbox and not a migration.</p></div>
+      </li>
+      <li class="step" id="p1-s3">
+        <h3>Prove the vault and its TLS rule</h3>
+        <pre data-lang="bash"><code>python tools/lab09.py check scouting</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Part 1 · the scouting vault
+  PASS  Courtside-Scouting is deployed
+  PASS  The scouting key is a customer managed key and enabled  (CUSTOMER, Enabled)
+  PASS  Automatic rotation is on  (every 365 days)
+  PASS  reports/falcons.txt is SSE-KMS with the scouting key and a bucket key  (aws:kms, bucket key True)
+  PASS  A signed request over plain HTTP is refused (aws:SecureTransport deny)  (denied)
+
+All checks pass.</code></pre></div>
+        <p>The last check signs a perfectly valid request as your administrator, a listing of <code>reports/</code>, and sends it over <code>http://</code>. The <code>DenyInsecureTransport</code> statement refuses it, because an explicit deny beats any allow, even your own. The tool lists rather than reads on purpose: S3 itself refuses to serve or store an SSE-KMS object over plain HTTP, so a read would be refused even without your bucket policy and would prove nothing about it.</p>
+        <div class="callout cost"><span class="label">If you would rather not keep the key</span><p>The key's $1 a month (more after rotations) is the only always-on cost this lab adds. To stop it, schedule its deletion; KMS waits at least 7 days before deleting a key, and a key waiting for deletion is not billed:</p>
+          <pre data-lang="bash"><code>aws kms schedule-key-deletion --key-id "$KEY_ID" --pending-window-in-days 7 --profile sandbox</code></pre>
+          <p>Know what that does to the bucket: from that moment the key cannot be used, so every report is unreadable and every new upload fails, and after 7 days the reports are unreadable for good, because the only copy of their data keys is encrypted under a key that no longer exists. <code>python tools/lab09.py check scouting</code> and <code>check all</code> fail from then on. Within the 7 days, <code>aws kms cancel-key-deletion --key-id "$KEY_ID" --profile sandbox</code> followed by <code>aws kms enable-key --key-id "$KEY_ID" --profile sandbox</code> brings it back. Do this, if at all, after Part 6: Part 2 needs the key.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-2">Part 2 · A read from the other account</h2>
+    <p class="lab-part">The bucket policy already lets the management account list <code>reports/</code> and get the objects in it. Try it, signed in as yourself in that account.</p>
+    <ol class="steps">
+      <li class="step" id="p2-s1">
+        <h3>Break 1: allowed by S3, refused anyway</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab09.py env)"
+aws sts get-caller-identity --profile default --query Arn --output text
+aws s3 ls "s3://$SCOUTING_BUCKET/reports/" --profile default
+aws s3 cp "s3://$SCOUTING_BUCKET/reports/falcons.txt" - --profile default</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>arn:aws:sts::&lt;management-id&gt;:assumed-role/AccountFullAccessRole/&lt;session-id&gt;
+&lt;date&gt; &lt;time&gt;        &lt;size&gt; comets.txt
+&lt;date&gt; &lt;time&gt;        &lt;size&gt; falcons.txt
+&lt;date&gt; &lt;time&gt;        &lt;size&gt; pioneers.txt
+&lt;date&gt; &lt;time&gt;        &lt;size&gt; tide.txt
+download failed: s3://courtside-scouting-&lt;sandbox-id&gt;-us-west-2/reports/falcons.txt to - An error occurred (AccessDenied) when calling the GetObject operation: User: arn:aws:sts::&lt;management-id&gt;:assumed-role/AccountFullAccessRole/&lt;session-id&gt; is not authorized to perform: kms:Decrypt on resource: arn:aws:kms:us-west-2:&lt;sandbox-id&gt;:key/&lt;key-id&gt; because no resource-based policy allows the kms:Decrypt action</code></pre></div>
+        <p><strong>Symptom:</strong> the listing works, the download does not, and the message is about KMS, not S3. S3 answered the request and passed on the refusal it got when it asked KMS to decrypt the object's data key on your behalf. Read the end of the message: "no resource-based policy allows" means the policy attached to the key itself, not your own permissions.</p>
+        <p><strong>Where AWS tells you why:</strong> the key's policy.</p>
+        <pre data-lang="bash"><code>aws kms get-key-policy --key-id "$KEY_ID" --policy-name default --profile sandbox --query Policy --output text | python -m json.tool</code></pre>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>The policy has one statement. Its principal is <code>arn:aws:iam::&lt;sandbox-id&gt;:root</code>. Does anything in it mention the management account? For a KMS key, which policy is the only one that can let another account in?</p></div></details>
+        <details class="reveal"><summary>Answer</summary><div class="reveal-body"><p>A cross-account read of an SSE-KMS object needs three yeses: the bucket policy (S3, in the sandbox: yes), the key policy (KMS, in the sandbox: no), and the caller's own identity policy in the management account (your <code>AccountFullAccessRole</code> session has full access, which allows <code>s3:*</code> and <code>kms:*</code> on any resource: yes). A KMS key is unusual: no IAM policy can grant access to it unless its key policy allows it. The one statement there lets the sandbox account's own IAM policies grant use of the key; nothing lets another account's policies do so.</p></div></details>
+      </li>
+      <li class="step" id="p2-s2">
+        <h3>Write the key policy statement</h3>
+        <p>Replace the empty list in <code>infra/policies/lab09/scouting-key-policy.json</code> with one statement: allow the management account to use the key to decrypt, and only when the request comes through S3 in this Region. Use the placeholders <code>__MANAGEMENT_ACCOUNT__</code> and <code>__REGION__</code>; the stack fills them in. In a key policy, <code>"Resource": "*"</code> means "this key".</p>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>The principal is an account, written as its root ARN. The action is the one in the error. The condition key that says "only through this service" is <code>kms:ViaService</code>, and S3's value in us-west-2 is <code>s3.us-west-2.amazonaws.com</code>.</p></div></details>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="json"><code>[
+  {
+    "Sid": "ManagementAccountDecryptsThroughS3",
+    "Effect": "Allow",
+    "Principal": { "AWS": "arn:aws:iam::__MANAGEMENT_ACCOUNT__:root" },
+    "Action": "kms:Decrypt",
+    "Resource": "*",
+    "Condition": {
+      "StringEquals": { "kms:ViaService": "s3.__REGION__.amazonaws.com" }
+    }
+  }
+]</code></pre><p>The same file is in <code>infra/policies/lab09-solutions/</code>. If you use it, copy it into <code>infra/policies/lab09/scouting-key-policy.json</code>, or run <code>python tools/courtside.py solutions 09 on</code>, which makes every later deploy of <code>Courtside-Scouting</code> use the worked answers. Do not deploy once with <code>-c solutions=true</code> instead: the next plain deploy reads your file again and takes the statement away.</p></div></details>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Scouting --profile sandbox)
+aws s3 cp "s3://$SCOUTING_BUCKET/reports/falcons.txt" - --profile default
+python tools/lab09.py check crossaccount</code></pre>
+        <p>About a minute. If the read is still refused, wait ten seconds and try again: a changed key policy can take a few seconds to apply everywhere.</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Scouting report: &lt;team name&gt;
+Arena: …
+…
+Part 2 · the management account reads a report
+  PASS  The management account lists reports/ (bucket policy)  (allowed)
+  PASS  The management account reads reports/falcons.txt (bucket policy and key policy)  (allowed)
+
+All checks pass.</code></pre></div>
+        <div class="callout why"><span class="label">Why the account, not your role</span><p><code>arn:aws:iam::&lt;id&gt;:root</code> in a policy means the account, not its root user: "trust that account, and let its own IAM policies decide who in it may act". That is why your administrator role works without being named, and why the third yes (the caller's identity policy) matters. Naming one role would be tighter, but Identity Center roles carry a generated suffix and are replaced when a permission set changes, so a key policy that names one breaks silently.</p></div>
+        <div class="callout trap"><span class="label">Exam trap</span><p>"Objects are encrypted with the AWS managed key <code>aws/s3</code>; give another account read access" has no answer by policy, because nobody can edit an AWS managed key's policy. The fix is to encrypt with a customer managed key and add the other account to its key policy. Fixing only the bucket policy, as here, still ends in <code>kms:Decrypt</code> AccessDenied.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-3">Part 3 · Rotate the league password</h2>
+    <p class="lab-part">Lab 7's cluster was created with <code>manageMasterUserPassword</code>: RDS generated the master password and keeps it in a Secrets Manager secret it owns. <code>tools/lab07.py sync</code> never sees the password; it passes the secret's ARN to the Data API, which reads the secret each time it is called. So a rotation should change nothing for the platform. Prove it.</p>
+    <ol class="steps">
+      <li class="step" id="p3-s1">
+        <h3>Look at the secret before</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab09.py env)"
+aws secretsmanager describe-secret --secret-id "$SECRET_ARN" --profile sandbox \
+  --query '{Owner:OwningService,Rotation:RotationEnabled,Rules:RotationRules,LastRotated:LastRotatedDate}'
+python tools/lab09.py stages</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>{
+    "Owner": "rds",
+    "Rotation": &lt;true or false&gt;,
+    "Rules": &lt;the schedule, if any&gt;,
+    "LastRotated": &lt;a date or null&gt;
+}
+League secret rds!cluster-&lt;…&gt;  (version ids and stages only; never the value)
+&lt;hh:mm:ss&gt;  cluster available, secret active
+    &lt;version-a&gt;…  AWSCURRENT               &lt;created&gt;</code></pre></div>
+        <p>Note the version id marked <code>AWSCURRENT</code>. A secret's versions are labelled with staging labels: <code>AWSCURRENT</code> is what a reader gets by default, <code>AWSPREVIOUS</code> the one before, and <code>AWSPENDING</code> a version being created during a rotation.</p>
+      </li>
+      <li class="step" id="p3-s2">
+        <h3>Rotate it now</h3>
+        <p>The secret's owner is RDS, so RDS rotates it: RDS must change the password in the database and in the secret together. Its documentation does that through the cluster, with the cluster's own "rotate now" option, which must be applied immediately:</p>
+        <pre data-lang="bash"><code>aws rds modify-db-cluster --db-cluster-identifier "$LEAGUE_CLUSTER" --rotate-master-user-password --apply-immediately \
+  --profile sandbox --query 'DBCluster.[Status,MasterUserSecret.SecretStatus]' --output text
+python tools/lab09.py stages --watch 600 --until-done</code></pre>
+        <p>The tool prints a line each time something changes and stops when a new version carries <code>AWSCURRENT</code> and the cluster is <code>available</code> again. Expect it to wake the database: the new password has to be set inside the engine, and AWS lists changes to a cluster's properties among the things that resume a paused Aurora Serverless v2 instance (rotation is not named in that list, so this is inferred, not confirmed). A woken instance pauses again after Lab 7's idle timeout, so the cost is minutes of minimum capacity. Plan on a few minutes; the tool gives up after ten and says so. Meanwhile, predict: will the standings panel on the site break during the rotation?</p>
+        <div class="expected"><span class="label">Expected, at the end</span><pre data-lang="text" data-nocopy><code>&lt;status, for example resetting-master-credentials&gt;  &lt;secret status&gt;
+…
+&lt;hh:mm:ss&gt;  cluster available, secret active
+    &lt;version-b&gt;…  AWSCURRENT               &lt;created&gt;
+    &lt;version-a&gt;…  AWSPREVIOUS              &lt;created&gt;
+Rotation finished: the cluster is available and the secret active.</code></pre></div>
+        <p>The secret's ARN did not change, so neither did <code>/courtside/league/secret-arn</code> nor anything that reads it. The new password is in the version now marked <code>AWSCURRENT</code>; the old one is kept as <code>AWSPREVIOUS</code>.</p>
+        <details class="reveal"><summary>Answer to the prediction</summary><div class="reveal-body"><p>No. The standings route reads a snapshot from DynamoDB and never touches the database or the secret, so it cannot tell you anything about the password. The proof has to be something that logs in: the next step.</p></div></details>
+        <div class="callout why"><span class="label">And Secrets Manager's own rotate-secret?</span><p>Not in this lab: if you create a secret yourself, Secrets Manager only stores it and does not know how to change the password where it is used. Rotation then needs a rotation Lambda function (from an AWS template for common databases, or code you write), and <code>RotateSecret</code> runs it. This lab's secret is different: RDS created it in Lab 7 and rotates it itself, so there is no function to configure, and you rotate it through the cluster, which is the step above. On the exam, "rotate database credentials automatically with no code" is Secrets Manager with managed or built-in rotation; Parameter Store has no rotation.</p></div>
+      </li>
+      <li class="step" id="p3-s3">
+        <h3>Prove the platform survived</h3>
+        <pre data-lang="bash"><code>python tools/lab07.py sync
+python tools/lab09.py check secret</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Syncing the league database from the scoreboard (through the Data API)
+  schema: teams, players, games, heartbeat
+  …
+Done.  Run it again whenever games finish; it only ever upserts.
+
+Part 3 · the league password after rotation
+  PASS  The league secret is owned by RDS  (OwningService rds, last rotated &lt;today&gt;)
+  PASS  Exactly one version is AWSCURRENT  (&lt;version-b&gt;…)
+  PASS  The Data API connects with the current password (SELECT 1)  (allowed)
+
+All checks pass.</code></pre></div>
+        <p>Nothing was redeployed and no code changed. The Data API fetched <code>AWSCURRENT</code> when <code>sync</code> called it. Strictly, this is strong evidence rather than proof: a database connection opened before the rotation keeps working after the password changes, and the Data API does not say whether it reused one. The rotation woke the database, though, so any older connection had been closed by the pause before it, and <code>check all</code> in Part 6 repeats the test later. An application that read the password once at start-up and cached it forever would now fail to log in; that is the failure rotation exposes, and why code should fetch the secret at use time or refresh on an authentication error.</p>
+      </li>
+      <li class="step" id="p3-s4">
+        <h3>Secrets Manager next to Parameter Store</h3>
+        <p>The platform has used Parameter Store since Lab 0 for its wiring. Look at the parameter that points at this secret, and at its neighbours:</p>
+        <pre data-lang="bash"><code>aws ssm get-parameter --name /courtside/league/secret-arn --profile sandbox \
+  --query 'Parameter.[Name,Type,Version,LastModifiedDate]' --output text
+aws ssm get-parameters-by-path --path /courtside/league --profile sandbox --query 'Parameters[].Name' --output text</code></pre>
+        <p>The parameter is a plain <code>String</code> holding an ARN, version 1, unchanged by the rotation. It is wiring: where to find something, readable by anyone allowed <code>ssm:GetParameter</code>. The secret is the thing itself.</p>
+        <div class="table-wrap"><table class="compare">
+          <thead><tr><th></th><th>Secrets Manager</th><th>Parameter Store</th></tr></thead>
+          <tbody>
+            <tr><th>Holds in Courtside</th><td>The league database's master password</td><td>Every <code>/courtside/…</code> value: ids, names, URLs, ARNs</td></tr>
+            <tr><th>Rotation</th><td>Built in: managed by RDS here, or a Lambda function for your own secrets</td><td>None; you would build it yourself</td></tr>
+            <tr><th>Versions</th><td>Staging labels: AWSCURRENT, AWSPREVIOUS, AWSPENDING</td><td>Numbered versions and labels you add</td></tr>
+            <tr><th>Encryption</th><td>Always, with a KMS key</td><td><code>SecureString</code> uses KMS; <code>String</code> is plain</td></tr>
+            <tr><th>Cost</th><td>A monthly fee per secret, plus API calls</td><td>Standard parameters are free</td></tr>
+            <tr><th>Exam signal</th><td>"rotate automatically", "database credentials", cross-account secret sharing</td><td>"configuration", "free", "hierarchy", values that rarely change</td></tr>
+          </tbody>
+        </table></div>
+        <div class="callout why"><span class="label">One bridge</span><p>Parameter Store can hand out a secret through the reserved path <code>/aws/reference/secretsmanager/&lt;secret-name&gt;</code>, so code that only knows Parameter Store can read a rotating secret. The secret still lives, and rotates, in Secrets Manager.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-4">Part 4 · The noisy client</h2>
+    <p class="lab-part">The league wants a small API for score corrections, and one scorer's script polls it in a tight loop. Read <code>infra/lib/lab09/waf-stack.ts</code>: a REST API with one mock route, <code>GET /corrections</code>, and a web ACL attached to its stage. The ACL's default action is Allow and its rules come from <code>infra/policies/lab09/waf-rules.json</code>, which is empty.</p>
+    <div class="callout trap"><span class="label">Exam trap</span><p>WAF attaches to a REST API stage, an Application Load Balancer, a CloudFront distribution, an AppSync API, a Cognito user pool and a few others, but <strong>not to an HTTP API</strong>. Courtside's shared API is an HTTP API, so this lab brings its own REST API. To protect the shared API you would put WAF on the CloudFront distribution in front of it (a CloudFront web ACL lives in us-east-1).</p></div>
+    <ol class="steps">
+      <li class="step" id="p4-s1">
+        <h3>Deploy Session-Waf</h3>
+        <p>A session stack: you destroy it in Part 6, in this sitting.</p>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Session-Waf --profile sandbox)</code></pre>
+        <p>About 2 minutes. If it fails on <code>AclOnStage</code> with <code>WAFUnavailableEntityException</code>, WAF was asked to attach to the stage before API Gateway had finished creating it; run the same deploy again.</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code> ✅  Session-Waf
+
+Outputs:
+Session-Waf.CorrectionsEndpoint… = https://&lt;rest-id&gt;.execute-api.us-west-2.amazonaws.com/prod/
+Session-Waf.CorrectionsUrl = https://&lt;rest-id&gt;.execute-api.us-west-2.amazonaws.com/prod/corrections
+Session-Waf.RuleCount = 0
+Session-Waf.WebAclArn = arn:aws:wafv2:us-west-2:&lt;sandbox-id&gt;:regional/webacl/courtside-corrections/&lt;acl-id&gt;
+Session-Waf.WebAclName = courtside-corrections</code></pre></div>
+      </li>
+      <li class="step" id="p4-s2">
+        <h3>Break 2: the noisy client gets everything</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab09.py env)"
+curl -s "$CORRECTIONS_URL"; echo
+python tools/lab09.py burst --seconds 60</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>{"corrections": [{"game_id": "g003", …}], "source": "mock integration, Session-Waf"}
+The noisy client: 5 requests a second for 60 s, from this machine's IP
+  …
+    1s  requests    5  errors   0  p50 &lt;n&gt; ms
+  …
+300 requests in 60 s, 0 errors (0.0%); …; [200: 300]
+Every request got through.  Nothing in the web ACL limits this client yet.</code></pre></div>
+        <p><strong>Symptom:</strong> 300 requests in a minute from one address, every one answered. <strong>Where AWS tells you why:</strong> the web ACL's rules.</p>
+        <pre data-lang="bash"><code>aws wafv2 get-web-acl --name courtside-corrections --scope REGIONAL --id "${WEB_ACL_ARN##*/}" --profile sandbox \
+  --query '{Default:WebACL.DefaultAction,Rules:WebACL.Rules}'</code></pre>
+        <p><code>${WEB_ACL_ARN##*/}</code> is the part of the ARN after the last slash, the ACL's id.</p>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>No rules, default Allow. You want to block one client that sends too many requests, without blocking anyone who uses the API normally. WAF has a rule type that counts requests per aggregation key (here, the source IP) over a sliding window.</p></div></details>
+        <details class="reveal"><summary>Answer</summary><div class="reveal-body"><p>A rate-based rule, aggregated by IP, with action Block. Its limit is the most requests one IP may send in the evaluation window; the lowest allowed is 10, and the window can be 60, 120, 300 (the default) or 600 seconds. A person correcting scores sends a few requests a minute, the script 300, so 100 per 60 seconds separates them with room to spare.</p></div></details>
+      </li>
+      <li class="step" id="p4-s3">
+        <h3>Write the rate-based rule</h3>
+        <p>Replace the empty list in <code>infra/policies/lab09/waf-rules.json</code> with one rule, in the WAF API's JSON (the shape the console's JSON editor shows): name <code>noisy-client</code>, priority 0, a <code>RateBasedStatement</code> with limit 100, evaluation window 60 seconds and aggregation by IP, action Block, and a visibility configuration with sampled requests and metrics on and the metric name <code>noisy-client</code>.</p>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="json"><code>[
+  {
+    "Name": "noisy-client",
+    "Priority": 0,
+    "Statement": {
+      "RateBasedStatement": {
+        "Limit": 100,
+        "EvaluationWindowSec": 60,
+        "AggregateKeyType": "IP"
+      }
+    },
+    "Action": { "Block": {} },
+    "VisibilityConfig": {
+      "SampledRequestsEnabled": true,
+      "CloudWatchMetricsEnabled": true,
+      "MetricName": "noisy-client"
+    }
+  }
+]</code></pre><p>The same file is in <code>infra/policies/lab09-solutions/</code>. Copy it into <code>infra/policies/lab09/waf-rules.json</code>: <code>Session-Waf</code> is deployed again in later sittings only if you choose to, but a plain deploy always reads your file.</p></div></details>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Session-Waf --profile sandbox)
+python tools/lab09.py check waf</code></pre>
+        <p>One to two minutes. The stack copies your JSON into the template unchanged, after a quick check at synth time: a camelCase or misspelled key, a missing <code>Name</code>, <code>Priority</code>, <code>Statement</code>, <code>Action</code> or <code>VisibilityConfig</code>, a limit under 10 or a window WAF does not offer stops <code>cdk deploy</code> before it starts, with a message naming the rule. Anything that check misses fails the CloudFormation update instead, and the stack rolls back to the rules it had.</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Part 4 · the web ACL
+  PASS  Session-Waf is deployed
+  PASS  The web ACL has a rate-based rule  (noisy-client)
+  PASS  Rule noisy-client blocks by IP  (limit 100 per 60 s, action Block)
+  PASS  The web ACL is attached to the corrections API's stage  (arn:aws:apigateway:…/stages/prod)
+
+All checks pass.</code></pre></div>
+      </li>
+      <li class="step" id="p4-s4">
+        <h3>Trip it</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab09.py env)"
+python tools/lab09.py burst --seconds 120
+curl -s -i "$CORRECTIONS_URL" | head -1
+curl -s "$CORRECTIONS_URL"; echo</code></pre>
+        <p>Two minutes. Predict before you run it: at 5 a second the client passes 100 requests in its first 20 seconds. Will the first refusal come at second 21?</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>    …
+   &lt;n&gt;s  requests    5  errors   5  p50 -
+    …
+600 requests in 120 s, &lt;m&gt; errors (…); …; [200: &lt;…&gt;, 403: &lt;m&gt;]
+&lt;m&gt; request(s) answered 403  (first in second &lt;n&gt;)
+HTTP/&lt;1.1 or 2&gt; 403
+{"message":"Forbidden"}</code></pre></div>
+        <p>Not exactly at 21. WAF estimates each client's rate every few seconds, weighting recent requests more, and AWS says the detection can lag the real rate, usually by under 30 seconds. Expect the first red line somewhere between about second 20 and second 60, then every request blocked until the burst ends. A blocked request never reaches API Gateway's integration: it gets API Gateway's <code>WAF_FILTERED</code> gateway response, whose default status is <code>403</code>; its body should be <code>{"message":"Forbidden"}</code> (not confirmed without deploying). If the burst ends with no 403 at all, a just-deployed rule may not have applied yet (about 30 seconds): run the burst again.</p>
+      </li>
+      <li class="step" id="p4-s5">
+        <h3>Watch it let go</h3>
+        <pre data-lang="bash"><code>sleep 60; curl -s -o /dev/null -w '%{http_code}\n' "$CORRECTIONS_URL"</code></pre>
+        <p>Once your rate falls below the limit, WAF stops blocking after its next estimate, usually within a minute or two of the burst ending. Repeat the line until it prints <code>200</code>. Rate-based rules block a client only while it misbehaves; to block an address for good you would add it to an IP set rule.</p>
+        <div class="callout why"><span class="label">WAF, throttling or Shield?</span><p>API Gateway's stage throttle (50 a second here) protects the backend from everyone together and answers <code>429</code>; it cannot tell one noisy client from a crowd. A WAF rate-based rule counts per client and blocks only that one, before the request reaches the API. Shield Standard, free and always on, absorbs network and transport-layer floods. Shield Advanced adds DDoS response and cost protection for a large monthly fee on a one-year commitment: an exam answer, never a lab step.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-5">Part 5 · Who noticed what</h2>
+    <p class="lab-part">Two detectors, two kinds of answer. GuardDuty reads the account's activity (CloudTrail management events, VPC flow logs, DNS queries) and reports threats: <em>something is happening</em>. AWS Config records how resources are configured and judges them against rules: <em>something is misconfigured</em>.</p>
+    <ol class="steps">
+      <li class="step" id="p5-s1">
+        <h3>Turn on GuardDuty and generate sample findings</h3>
+        <pre data-lang="bash"><code>python tools/lab09.py guardduty status
+aws guardduty create-detector --enable --tags project=courtside,lab=lab09 --profile sandbox --query DetectorId --output text</code></pre>
+        <p>If <code>status</code> already lists a detector, skip <code>create-detector</code>: an account has one detector per Region, and a second one is refused with a <code>BadRequestException</code>. The wrap-up's <code>guardduty off</code> deletes only a detector tagged <code>lab=lab09</code>, so one you had before is left alone.</p>
+        <pre data-lang="bash"><code>DETECTOR_ID=$(aws guardduty list-detectors --profile sandbox --query 'DetectorIds[0]' --output text)
+aws guardduty create-sample-findings --detector-id "$DETECTOR_ID" --profile sandbox \
+  --finding-types 'Recon:EC2/PortProbeUnprotectedPort' 'UnauthorizedAccess:IAMUser/InstanceCredentialExfiltration.OutsideAWS'
+aws guardduty get-findings --detector-id "$DETECTOR_ID" --profile sandbox \
+  --finding-ids $(aws guardduty list-findings --detector-id "$DETECTOR_ID" --max-items 50 --profile sandbox --query 'FindingIds' --output text) \
+  --query 'Findings[].[Type,Severity,Title]' --output table</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>---------------------------------------------------------------------------
+|                               GetFindings                               |
++-----------------------------------------------------+-------+-----------+
+|  Recon:EC2/PortProbeUnprotectedPort                  |  &lt;n&gt;  |  &lt;title&gt;  |
+|  UnauthorizedAccess:IAMUser/InstanceCredentialExfiltration.OutsideAWS | &lt;n&gt; | &lt;title&gt; |
++-----------------------------------------------------+-------+-----------+</code></pre></div>
+        <p>Read both in the console too: GuardDuty, Findings (Region US West (Oregon)). Each is marked as a sample and points at made-up resources. For each, answer: what would have to be happening for this to be real, and what would you do first? The first says an EC2 instance has a port open to the internet that known scanners are probing. The second says credentials that belong to an instance's role were used from outside AWS: someone took them off the instance. Severity is a number (low, medium, high bands); the type name reads <code>ThreatPurpose:ResourceType/ThreatFamily</code>.</p>
+        <div class="callout cost"><span class="label">Keep GuardDuty or turn it off?</span><p>The first 30 days in a Region are free for an account that has never used GuardDuty. After that, foundational detection is billed per million CloudTrail management events analysed ($4 per million in the pricing page's US East example) and per GB of VPC flow and DNS logs ($1 per GB for the first 500 GB), and the extra protection plans that a new detector turns on by default (S3, RDS, Lambda and others) bill on their own meters, which this lab did not price. For an account as quiet as the sandbox the foundational part should be small, but I could not verify a total. GuardDuty's console has a <strong>Usage</strong> page that shows the estimated monthly cost by data source during the trial: if you want to keep it, leave it on for a week and read that page. Part 6 asks you to choose.</p></div>
+      </li>
+      <li class="step" id="p5-s2">
+        <h3>Check before Config: one recorder per Region</h3>
+        <pre data-lang="bash"><code>python tools/lab09.py detectors preflight</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Can Session-Detectors create a Config recorder in this Region?
+Clear. No other recorder or delivery channel: deploy Session-Detectors.</code></pre></div>
+        <p>An account can have one configuration recorder you manage, and one delivery channel, per Region. If the tool prints <code>STOP</code>, something already records here; it prints the commands that remove it, for when the recorder is yours from an experiment. If someone else relies on it, do not deploy; read the rest of this part. Recorders that another AWS service runs for you (marked with a service principal) do not count, and the tool ignores them.</p>
+        <p>If the tool notes that <strong>EBS encryption by default</strong> is on, no unencrypted volume can be created in this Region, which is the right setting for an account. Leave it on: <code>volume create</code> then makes an encrypted volume, the custom rule calls it <code>COMPLIANT</code>, <code>check detectors</code> expects exactly that, and you read the expected output below as the description of what an unencrypted one gets.</p>
+      </li>
+      <li class="step" id="p5-s3">
+        <h3>Deploy Session-Detectors and create an unencrypted volume</h3>
+        <p>A session stack: you destroy it in Part 6. Read <code>infra/lib/lab09/detectors-stack.ts</code> while it deploys: the recorder records only <code>AWS::EC2::Volume</code>, and there are two rules. <code>courtside-encrypted-volumes</code> is the AWS managed rule the exam names; <code>courtside-volume-encrypted</code> is a custom policy rule, five lines of Guard, no Lambda function.</p>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Session-Detectors --profile sandbox)
+python tools/lab09.py volume create
+python tools/lab09.py compliance --wait 600</code></pre>
+        <p>The deploy takes 2 to 3 minutes. Then Config must notice the new volume, record it, and run both rules on it, which usually takes a few minutes; the tool checks every 20 seconds for up to ten. Meanwhile, read the managed rule's description in the Config console (Rules, <code>courtside-encrypted-volumes</code>) and predict what it will say about a volume that is not attached to anything.</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Created vol-&lt;…&gt;  1 GiB gp3 in us-west-2a, never attached, encrypted False
+What each rule says about vol-&lt;…&gt;  (checking every 20 s for up to 600 s)
+  &lt;hh:mm:ss&gt;  courtside-encrypted-volumes: no result   courtside-volume-encrypted: no result
+  …
+  &lt;hh:mm:ss&gt;  courtside-encrypted-volumes: &lt;no result or NOT_APPLICABLE&gt;   courtside-volume-encrypted: NON_COMPLIANT</code></pre></div>
+        <pre data-lang="bash"><code>aws configservice get-compliance-details-by-config-rule --config-rule-name courtside-volume-encrypted --profile sandbox \
+  --query 'EvaluationResults[].[EvaluationResultIdentifier.EvaluationResultQualifier.ResourceId,ComplianceType]' --output text
+python tools/lab09.py check detectors</code></pre>
+        <p>The managed rule checks <em>attached</em> volumes only (its documentation says so), so an unattached volume never shows up as noncompliant there: you see no result or <code>NOT_APPLICABLE</code>. The custom rule checks every volume and flags this one. Read a managed rule's description before you trust its silence.</p>
+      </li>
+      <li class="step" id="p5-s4">
+        <h3>Fix it the only way you can</h3>
+        <pre data-lang="bash"><code>python tools/lab09.py volume delete</code></pre>
+        <p>You cannot switch encryption on for an existing volume. The fix is a snapshot, a copy of the snapshot with encryption, and a new volume from it, then swapping it in. This volume holds nothing, so deleting it is the fix. Config records the deletion and the result goes away.</p>
+        <div class="table-wrap"><table class="compare">
+          <thead><tr><th></th><th>GuardDuty</th><th>AWS Config</th><th>Inspector</th><th>Macie</th></tr></thead>
+          <tbody>
+            <tr><th>Answers</th><td>Is something bad happening?</td><td>Is something configured wrong, and since when?</td><td>Does my software have known vulnerabilities?</td><td>Is there sensitive data in my S3 buckets?</td></tr>
+            <tr><th>Reads</th><td>CloudTrail events, VPC flow logs, DNS queries</td><td>Resource configurations, recorded over time</td><td>EC2 instances, container images, Lambda functions</td><td>Objects in S3</td></tr>
+            <tr><th>Here</th><td>Sample findings</td><td>Two rules on EBS volumes</td><td>Named, not built</td><td>Named, not built</td></tr>
+          </tbody>
+        </table></div>
+        <p>CloudTrail is the record of who called which API (stretch X2). Security Hub gathers the findings of all of these in one place (stretch X3).</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x1">Stretch X1 · The film archive under the key</h2>
+    <p class="lab-part">Optional. Lab 6's film archive uses SSE-S3 and replicates new films to us-east-1. Switch its default encryption to your key, upload a film, and see replication stop. This part ends by putting the archive back on SSE-S3, because the change replication needs belongs to Lab 6's stack, and Lab 6's <code>check all</code> must pass again before the wrap-up.</p>
+    <ol class="steps">
+      <li class="step" id="x1-s1">
+        <h3>Encrypt new films with the scouting key</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab09.py env)"
+aws s3api put-bucket-encryption --bucket "$FILM_BUCKET" --profile sandbox \
+  --server-side-encryption-configuration "{\"Rules\":[{\"ApplyServerSideEncryptionByDefault\":{\"SSEAlgorithm\":\"aws:kms\",\"KMSMasterKeyID\":\"$KEY_ARN\"},\"BucketKeyEnabled\":true}]}"
+python tools/lab06.py upload --game g003 --force
+python tools/lab06.py check replication</code></pre>
+        <p>The upload writes a new version of g003's film, now SSE-KMS. That version is outside the replication rule, so <code>check replication</code> waits two minutes and fails. It prints <code>PENDING</code> when S3 reports no replication status at all, which is what this page expects for an object the rule does not cover (not confirmed without deploying); <code>FAILED</code> means the same thing for this exercise. Existing versions are untouched: changing a bucket's default encryption affects only new writes.</p>
+        <details class="reveal"><summary>What replication of SSE-KMS objects needs</summary><div class="reveal-body"><p>S3 does not replicate SSE-KMS objects unless the rule opts in, because the destination must be able to encrypt them and the replication role must be able to decrypt them. Four changes: the rule's <code>SourceSelectionCriteria</code> with <code>SseKmsEncryptedObjects</code> enabled; a destination <code>EncryptionConfiguration</code> naming a key in us-east-1 (a KMS key is Regional; a multi-Region key would give you a related key there); <code>kms:Decrypt</code> on this key for the replication role, allowed by both the role's policy and the key policy; and <code>kms:Encrypt</code> on the destination key. The rule and the role are Lab 6's, so this lab does not change them.</p></div></details>
+      </li>
+      <li class="step" id="x1-s2">
+        <h3>Put the archive back and prove Lab 6 is healthy</h3>
+        <pre data-lang="bash"><code>aws s3api put-bucket-encryption --bucket "$FILM_BUCKET" --profile sandbox \
+  --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}'
+python tools/lab06.py upload --game g003 --force
+python tools/lab06.py check all</code></pre>
+        <p>A fresh SSE-S3 version of g003 becomes the newest film, replicates, and is the one <code>check replication</code> tests. The SSE-KMS version stays in the archive's history, unreplicated, which harms nothing. <code>check all</code> waits for replication, so allow a minute or two.</p>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p><code>python tools/lab06.py check all</code> passes, and <code>python tools/lab09.py check all</code> in Part 6 confirms the archive is on SSE-S3.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x2">Stretch X2 · Reading the trail</h2>
+    <p class="lab-part">Optional. KMS calls and Secrets Manager reads are management events, so CloudTrail's event history (the last 90 days, free, no trail needed) has them. Events take a few minutes to appear.</p>
+    <ol class="steps">
+      <li class="step" id="x2-s1">
+        <h3>Who used the scouting key?</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab09.py env)"
+aws cloudtrail lookup-events --lookup-attributes AttributeKey=ResourceName,AttributeValue="$KEY_ARN" --max-results 50 \
+  --profile sandbox --query 'Events[].[EventTime,EventName,Username]' --output text</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>&lt;time&gt;  GenerateDataKey  &lt;your session&gt;
+&lt;time&gt;  PutKeyPolicy     AWSCloudFormation
+&lt;time&gt;  GenerateDataKey  &lt;your session&gt;
+&lt;time&gt;  CreateAlias      AWSCloudFormation
+…
+&lt;time&gt;  CreateKey        AWSCloudFormation</code></pre></div>
+        <p>Every call that named this key, newest first: CloudFormation creating it (Part 1) and replacing its policy (Part 2), and <code>GenerateDataKey</code> when objects were written under it (Part 1's reports, X1's film if you ran it). The writes are logged under your own identity even though S3 made the call: S3 calls KMS on your behalf, and the full event's <code>sourceIPAddress</code> says <code>fas.s3.amazonaws.com</code>.</p>
+        <p>Expect few or no <code>Decrypt</code> events, even after all the reads in Parts 1 and 2. With a bucket key, S3 gets one bucket-level key from KMS and keeps it for a while, so most reads never reach KMS. That is the cost saving, and the price is audit detail: KMS events cannot tell you who read which report. Per-object reads are S3 data events, which a trail records only if you turn them on (and pay for them).</p>
+        <div class="callout trap"><span class="label">Why not search by event name?</span><p>A lookup on <code>EventName=Decrypt</code> returns every key in the account. In a real run it was filled with the AWS managed key <code>aws/lambda</code>, which Lambda uses to decrypt functions' environment variables whenever a function starts or a service such as Config reads its settings. To audit one key, filter by the key.</p></div>
+      </li>
+      <li class="step" id="x2-s2">
+        <h3>Who read the league secret?</h3>
+        <pre data-lang="bash"><code>aws cloudtrail lookup-events --lookup-attributes AttributeKey=EventName,AttributeValue=GetSecretValue --max-results 10 \
+  --profile sandbox --query 'Events[].[EventTime,Username]' --output text</code></pre>
+        <p>The last 10 reads of a Secrets Manager secret's value: time and caller. Look for the reads around Part 3, when <code>sync</code> proved the platform still worked after the rotation. The platform reaches the database through the RDS Data API with the secret, so expect some reads made by a service on your behalf rather than by you directly.</p>
+      </li>
+      <li class="step" id="x2-s3">
+        <h3>Read one whole event</h3>
+        <pre data-lang="bash"><code>aws cloudtrail lookup-events --lookup-attributes AttributeKey=EventName,AttributeValue=GetSecretValue --max-results 1 \
+  --profile sandbox --query 'Events[0].CloudTrailEvent' --output text | python -m json.tool</code></pre>
+        <p>The complete record of the most recent <code>GetSecretValue</code>; the first two steps showed only two or three of its fields. Read <code>userIdentity</code> (which role, in which account), <code>sourceIPAddress</code> (an IP address means a person or script; a service name such as <code>….amazonaws.com</code> means an AWS service called for you), <code>invokedBy</code> (present when a service acted on someone's behalf) and <code>requestParameters</code> (which secret). Notice what is missing: the secret's value. CloudTrail records that a secret was read, never the secret.</p>
+        <div class="callout why"><span class="label">Why</span><p>CloudTrail answers who did what, when and from where, for every key use and every secret read, free for 90 days in event history. That is why "audit every use of the key" points to a customer managed key: its use is logged in your account.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x3">Stretch X3 · Security Hub</h2>
+    <p class="lab-part">Optional reading; nothing to deploy. Security Hub collects findings from GuardDuty, Config, Inspector, Macie and others into one format and one list, across accounts and Regions, and runs its own security standard checks (which use Config rules underneath, so they need a recorder). On the exam it is the answer to "one place to see and prioritise security findings across the organization". It is not a detector itself, and turning it on starts its own free trial and then its own charges, so this lab only names it.</p>
+  </section>
+
+  <section>
+    <h2 id="stretch-x4">Stretch X4 · Which rule matched?</h2>
+    <p class="lab-part">Optional, about 10 minutes, and only while <code>Session-Waf</code> is still deployed (before Part 6). WAF keeps sampled requests for three hours: if the Part 4 burst is older than that, run <code>python tools/lab09.py burst</code> again first. Both commands below use <code>--no-cli-pager</code>, so the output prints straight to the terminal instead of waiting in a pager for you to press <kbd>q</kbd>.</p>
+    <ol class="steps">
+      <li class="step" id="x4-s1">
+        <h3>What your rule blocked</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab09.py env)"
+aws wafv2 get-sampled-requests --web-acl-arn "$WEB_ACL_ARN" --rule-metric-name noisy-client --scope REGIONAL \
+  --time-window StartTime=$(( $(date +%s) - 1800 )),EndTime=$(date +%s) --max-items 20 --profile sandbox --no-cli-pager \
+  --query 'SampledRequests[].[Timestamp,Action,Request.ClientIP,Request.URI]' --output text</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>&lt;time&gt;  BLOCK  &lt;your public IP&gt;  /prod/corrections
+…</code></pre></div>
+        <p>Asked by the rule's metric name (<code>noisy-client</code> in the worked answer; use yours if you named it differently), WAF returns requests that rule acted on: every line is <code>BLOCK</code>, from your one public IP. Note the earliest time: that is when the rate-based rule started blocking, a little after the burst began. The lines are not in time order, because this is a sample, not a log.</p>
+      </li>
+      <li class="step" id="x4-s2">
+        <h3>What the default action allowed</h3>
+        <pre data-lang="bash"><code>aws wafv2 get-sampled-requests --web-acl-arn "$WEB_ACL_ARN" --rule-metric-name courtside-corrections --scope REGIONAL \
+  --time-window StartTime=$(( $(date +%s) - 1800 )),EndTime=$(date +%s) --max-items 20 --profile sandbox --no-cli-pager \
+  --query 'SampledRequests[].[Timestamp,Action,Request.ClientIP,Request.URI]' --output text</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>&lt;time&gt;  ALLOW  &lt;your public IP&gt;  /prod/corrections
+…</code></pre></div>
+        <p>Asked by the web ACL's own metric name, WAF returns requests that no rule matched, which the default action allowed. Expect <code>ALLOW</code> lines from the same IP, timed before the first <code>BLOCK</code> of the previous step: the same client was let through until it crossed the rate, then blocked. The console shows both under WAF, Web ACLs (Region US West (Oregon)), <code>courtside-corrections</code>, in the sampled requests view, with a column for the matching rule. For every request rather than a sample, turn on WAF logging.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-6">Part 6 · Wrap up</h2>
+    <ol class="steps">
+      <li class="step" id="p6-s1">
+        <h3>Undo what you did by hand, and choose on GuardDuty</h3>
+        <pre data-lang="bash"><code>python tools/lab09.py volume delete
+python tools/lab09.py guardduty off</code></pre>
+        <p><code>guardduty off</code> deletes the detector you created in Part 5 (tagged <code>lab=lab09</code>) and with it the sample findings. If you decided to keep GuardDuty for a week to read its Usage page, skip that line: <code>courtside.py status</code> will list the detector under monthly fees as a reminder, and <code>python tools/lab09.py guardduty off</code> removes it whenever you like.</p>
+      </li>
+      <li class="step" id="p6-s2">
+        <h3>Prove the platform is healthy</h3>
+        <pre data-lang="bash"><code>python tools/lab09.py check all</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Lab 9 · the scouting vault is healthy
+  PASS  Courtside-Scouting is deployed
+  …
+  PASS  The management account reads reports/falcons.txt (bucket policy and key policy)  (allowed)
+  PASS  The league secret is owned by RDS  …
+  PASS  The Data API connects with the current password (SELECT 1)  (allowed)
+  PASS  The unencrypted test volume is gone
+  PASS  The film archive is back on SSE-S3 (Lab 6's replication relies on it)  (default encryption AES256)
+
+All checks pass.</code></pre></div>
+        <p>It tests what stays: the key and the bucket, the cross-account read your statement allows, the rotated password through the Data API (this wakes the database once; it pauses again after Lab 7's idle timeout), and that nothing you changed by hand is left behind. It needs both sign-ins: the cross-account read runs as profile <code>default</code>. If it stops with a sign-in message, run <code>aws login --profile default</code> (and <code>aws login --profile sandbox</code> if the message names that profile) and run it again.</p>
+      </li>
+      <li class="step" id="p6-s3">
+        <h3>Switch off the session stacks</h3>
+        <pre data-lang="bash"><code>python tools/lab09.py detectors off
+(cd infra &amp;&amp; npx cdk destroy Session-Waf --profile sandbox)
+(cd infra &amp;&amp; npx cdk destroy Session-Detectors --profile sandbox)
+python tools/courtside.py status</code></pre>
+        <p><code>detectors off</code> stops the Config recorder first. AWS Config will not delete the last delivery channel while a recorder is running, and CloudFormation deletes the channel before the recorder it depends on, so without this step the destroy can end in <code>DELETE_FAILED</code> (if it does, run <code>detectors off</code> and the destroy again). Answer <code>y</code> to each destroy. A few minutes in all: the web ACL is detached and deleted, the rules, channel and recorder go, and the delivery bucket empties itself.</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>…
+Has a monthly fee  (reported; does not fail status)
+  us-west-2  KMS customer managed key         &lt;key-id&gt;  Enabled. Courtside: encrypts the scouting reports (lab 09).
+  us-west-2  Secrets Manager secret           rds!cluster-&lt;…&gt;
+  …
+Nothing is billing by the hour. Only the platform is up.</code></pre></div>
+      </li>
+      <li class="step" id="p6-s4">
+        <h3>What stays</h3>
+        <p><strong>Stays:</strong> <code>Courtside-Scouting</code>, the key and the scouting bucket with its four reports, readable from the management account through your key policy statement. It costs $1 a month for the key, rising by $1 at each of the key's first two yearly rotations, plus cents of storage. Part 1's cost callout has the command that schedules the key's deletion if you would rather not keep it, and what that does to the reports. Lab 7's secret has a new password and nothing noticed.</p>
+        <p><strong>Gone:</strong> <code>Session-Waf</code>, <code>Session-Detectors</code>, the test volume, and GuardDuty unless you chose to keep it.</p>
+      </li>
+      <li class="step" id="p6-s5">
+        <h3>Say it back</h3>
+        <div class="check-yourself">
+          <h3>Check yourself</h3>
+          <details class="reveal"><summary>Another account's administrator can list your SSE-KMS bucket but gets AccessDenied on GetObject, and the error names kms:Decrypt. What is missing, and where?</summary>
+            <div class="reveal-body"><p>A key policy statement on your customer managed key that allows <code>kms:Decrypt</code> to the other account (its root ARN, or a named principal there). The bucket policy already allows the read, and the caller's own identity policy must also allow both actions; for an administrator it does. An AWS managed key cannot be shared this way.</p></div></details>
+          <details class="reveal"><summary>You rotate an RDS-managed master password. Why does code that uses the Data API with the secret's ARN keep working, and what kind of code would break?</summary>
+            <div class="reveal-body"><p>The Data API reads the secret's AWSCURRENT version every time it is called, and the secret's ARN does not change. Code that fetched the password once and cached it would break at its next new connection, until it fetched the secret again.</p></div></details>
+          <details class="reveal"><summary>Why does this lab need its own REST API to show WAF, and how would you protect Courtside's shared HTTP API?</summary>
+            <div class="reveal-body"><p>WAF cannot be associated with an API Gateway HTTP API, only with REST API stages and other resources such as ALBs and CloudFront. Courtside's shared API sits behind CloudFront from Lab 8, so a web ACL on the distribution (created in us-east-1) would protect it.</p></div></details>
+          <details class="reveal"><summary>A rate-based rule set to 100 requests per 60 seconds lets a client send 150 requests before blocking it. Is the rule broken?</summary>
+            <div class="reveal-body"><p>No. WAF estimates rates every few seconds and does not guarantee an exact limit; detection can lag, usually by under 30 seconds. Rate-based rules stop floods, not precise quotas. A lower limit or a shorter window reacts sooner.</p></div></details>
+          <details class="reveal"><summary>An unencrypted EBS volume exists, and the encrypted-volumes managed rule reports nothing about it. Why, and which service would tell you if someone were exfiltrating data from an instance?</summary>
+            <div class="reveal-body"><p>The managed rule checks only attached volumes. A rule that checks every volume (a custom policy rule, as here) flags it. Exfiltration is activity, not configuration: GuardDuty reports it from CloudTrail, flow logs and DNS.</p></div></details>
+        </div>
+      </li>
+    </ol>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

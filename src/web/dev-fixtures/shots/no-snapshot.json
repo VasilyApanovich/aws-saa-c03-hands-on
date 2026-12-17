@@ -1,0 +1,6 @@
+{
+ "state": "no-snapshot",
+ "as_of": null,
+ "teams": [],
+ "message": "No shot chart yet. Run: python tools/lab11.py publish"
+}

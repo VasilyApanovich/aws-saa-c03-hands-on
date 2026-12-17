@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision guides · Module 12 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the decision guides. Prefix: dec- */
+  .dec-q { margin: 18px 0; padding: 18px 20px 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .dec-q-label { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  mark.dec-m { color: var(--text); background: var(--surface-2); padding: 1px 4px; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  mark.dec-m1 { background: var(--info-soft); box-shadow: inset 0 -2px 0 var(--info); }
+  mark.dec-m2 { background: var(--allow-soft); box-shadow: inset 0 -2px 0 var(--allow); }
+  mark.dec-m3 { background: var(--warn-soft); box-shadow: inset 0 -2px 0 var(--warn); }
+  mark.dec-m4 { background: var(--deny-soft); box-shadow: inset 0 -2px 0 var(--deny); }
+  mark.dec-m sup { font-size: 10px; font-weight: 700; margin-left: 2px; }
+  .dec-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 14px; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+  .dec-legend li { margin: 0; }
+  .dec-legend mark { font-weight: 700; margin-right: 4px; }
+  .dec-options details.reveal > summary { font-weight: 500; align-items: flex-start; }
+  .dec-options details.reveal > summary::before { margin-top: 3px; }
+  main details.reveal > summary::before { flex: none; }
+  .dec-options .dec-letter { flex: none; font-weight: 700; }
+  .dec-verdict { font-weight: 700; }
+  .dec-verdict.dec-ok { color: var(--allow); }
+  .dec-verdict.dec-no { color: var(--deny); }
+  table.dec-map td:first-child { font-weight: 600; width: 30%; }
+  table.dec-map td:nth-child(2) { width: 27%; }
+  table.dec-moves td:first-child { font-weight: 700; color: var(--accent-text); white-space: nowrap; }
+  .dec-guide { margin-top: 44px; }
+  table.dec-moves { min-width: 540px; }
+  table.dec-map { min-width: 640px; }
+  table.compare { min-width: 560px; }
+  table.compare.dec-cols4 { min-width: 660px; }
+  table.compare.dec-cols5 { min-width: 740px; }
+  main table tbody tr:last-child > th { border-bottom: 0; }
+  @media print {
+    table.dec-moves, table.dec-map, table.compare, table.compare.dec-cols4, table.compare.dec-cols5 { min-width: 0; }
+  }
+</style>
+</head>
+<body data-root="../../" data-module="m12" data-page="decisions">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 12 · Decision guides</p>
+    <h1>Choosing the cheapest design that still meets the requirement</h1>
+    <p class="lede">This page teaches nothing new. It trains the exam skill for cost and migration questions: find the constraint that a cheaper option cannot meet, then pick the cheapest option that meets every other one.</p>
+    <ul class="chips"><li class="chip">About 30 min</li><li class="chip accent">Exam tasks 4.1–4.4</li><li class="chip">10 confusable pairs</li><li class="chip">8 traps</li></ul>
+  </div>
+
+  <section>
+    <h2 id="how-to-read">How to read a cost question</h2>
+    <p>Domain 4 is 20% of the exam, but "most cost-effective" also shows up as the qualifier in questions from the other three domains. That qualifier never overrides a stated requirement: the cheapest option that fails a requirement is simply wrong. So the job is always the same two steps, filter then rank. Make four moves, in this order.</p>
+
+    <div class="table-wrap"><table class="dec-moves">
+      <thead><tr><th>Move</th><th>Ask</th><th>What the answer settles</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><strong>What is the usage shape?</strong> Steady 24/7, predictable but growing, spiky, idle most of the time, a one-off batch, or interruptible.</td><td>The purchasing model. Steady use earns a commitment discount; spiky or idle use wants pay-per-request or serverless; interruptible work wants Spot.</td></tr>
+        <tr><td>2</td><td><strong>What is the meter?</strong> Compute hours, storage GB-months, requests, or data moving across a boundary (AZ, Region, internet, NAT gateway).</td><td>Which lever matters. You cannot fix a data-transfer bill by right-sizing instances.</td></tr>
+        <tr><td>3</td><td><strong>Which requirement must survive?</strong> Availability ("must tolerate an AZ failure"), retrieval time ("within milliseconds"), durability, a deadline, or a bandwidth limit.</td><td>The eliminations. The cheapest storage class, one NAT gateway or Spot alone usually fails here.</td></tr>
+        <tr><td>4</td><td><strong>How much change is allowed?</strong> "Without changing the application", "minimal operational overhead", "in the shortest time".</td><td>Between two cheap options, the one that needs no rewrite and nothing new to run wins.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout why"><span class="label">Why</span><p>Question writers build cost questions by taking a working design and offering a cheaper variant that quietly breaks one requirement (Spot for a job that cannot be interrupted, One Zone-IA for data that must survive an AZ loss). Move 3 is where you catch that variant. If you rank by price first, it is the option you pick.</p></div>
+
+    <h3>One question, worked through</h3>
+    <p>Read the scenario and choose before you open any option. The numbers on the highlights match the four moves.</p>
+
+    <ul class="dec-legend" aria-label="Highlight legend">
+      <li><mark class="dec-m dec-m1">1</mark>usage shape</li>
+      <li><mark class="dec-m dec-m2">2</mark>the meter</li>
+      <li><mark class="dec-m dec-m3">3</mark>requirement that must survive</li>
+      <li><mark class="dec-m dec-m4">4</mark>allowed change</li>
+    </ul>
+
+    <div class="dec-q">
+      <p class="dec-q-label">Practice scenario, written for this course</p>
+      <p>Courtside runs its stats workers on EC2 instances in private subnets across three Availability Zones. The workers <mark class="dec-m dec-m1">run around the clock<sup>1</sup></mark> and pull several terabytes a day of game footage from an S3 bucket in the same Region. The monthly bill shows the <mark class="dec-m dec-m2">largest line is NAT gateway data processing<sup>2</sup></mark>.</p>
+      <p>The league office wants to cut this cost <mark class="dec-m dec-m4">without changing application code<sup>4</sup></mark>, and the workers <mark class="dec-m dec-m3">must keep running if one AZ fails<sup>3</sup></mark>.</p>
+      <p><strong>Which solution is the most cost-effective?</strong></p>
+    </div>
+
+    <div class="dec-options">
+      <details class="reveal"><summary><span class="dec-letter">A.</span><span>Replace the three NAT gateways with a single NAT gateway in one AZ and route all private subnets through it.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails on phrase 3, and misses the meter.</span> It saves two hourly charges, but the per-GB processing charge is unchanged because the same terabytes still pass through a NAT gateway, and now cross-AZ transfer is added. Worse, if that AZ fails the workers in the other AZs lose their route out.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">B.</span><span>Create an S3 gateway VPC endpoint and add it to the route tables of the private subnets.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-ok">Correct.</span> A gateway endpoint for S3 has no hourly or per-GB charge, and S3 traffic stops going through the NAT gateways. It is a route-table change, so the SDK calls in the code stay the same, and it is a regional construct with no single-AZ failure point.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">C.</span><span>Create an S3 interface endpoint (AWS PrivateLink) in each AZ and point the workers at the endpoint DNS name.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Works, but costs more and needs a change.</span> Interface endpoints charge per hour per AZ and per GB processed. They are the right tool for on-premises access to S3 over Direct Connect, not for EC2 in the same Region. Endpoint-specific DNS names can also mean a configuration change.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">D.</span><span>Buy a Compute Savings Plan that covers the steady worker usage.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Right lever, wrong meter.</span> The usage is steady, so a Savings Plan is a good idea in general, but it discounts compute. The bill's biggest line is data processing, which a Savings Plan does not touch.</p></div></details>
+    </div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Match the lever to the line on the bill. Data through NAT to S3 or DynamoDB means a gateway endpoint; steady compute means a commitment; idle compute means serverless or a schedule.</p></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="keyword-map">Keyword map: phrase to tool</h2>
+    <p>Phrases that point to one answer in cost and migration questions. Each points somewhere because of a property, not by convention, so learn the "why" column.</p>
+    <div class="table-wrap"><table class="dec-map">
+      <thead><tr><th>Phrase in the question</th><th>Points to</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>"Steady-state", "runs 24/7 for the next three years"</td><td>Savings Plan or Reserved Instance</td><td>A commitment is only cheaper if you would have used the capacity anyway.</td></tr>
+        <tr><td>"Can be interrupted", "fault-tolerant batch", "stateless"</td><td>Spot Instances</td><td>Spot is spare capacity with a two-minute reclaim notice; only work that can restart can take that risk.</td></tr>
+        <tr><td>"May change instance family", "may move to Fargate or Lambda"</td><td>Compute Savings Plan</td><td>It applies across families, Regions, Fargate and Lambda; the EC2 Instance plan does not.</td></tr>
+        <tr><td>"Need guaranteed capacity in a specific AZ"</td><td>On-Demand Capacity Reservation (with a Savings Plan for the discount)</td><td>Savings Plans and Regional RIs discount but do not reserve capacity.</td></tr>
+        <tr><td>"Unknown or changing access patterns" on S3</td><td>S3 Intelligent-Tiering</td><td>It moves objects between tiers by observed access, with no retrieval fees.</td></tr>
+        <tr><td>"Rarely accessed, retrieval in hours is fine"</td><td>S3 Glacier Flexible Retrieval or Deep Archive</td><td>The cheaper the storage, the slower and costlier the retrieval.</td></tr>
+        <tr><td>"Rarely accessed, but needed within milliseconds"</td><td>S3 Glacier Instant Retrieval or Standard-IA</td><td>These keep millisecond access while charging per GB retrieved.</td></tr>
+        <tr><td>"Can be recreated", "secondary copy"</td><td>S3 One Zone-IA</td><td>Losing one AZ loses the data, which is acceptable only when you can rebuild it.</td></tr>
+        <tr><td>"Alert when forecast spend exceeds"</td><td>AWS Budgets</td><td>Budgets compare actual or forecast spend to a threshold you set.</td></tr>
+        <tr><td>"Automatically stop or restrict when the budget is exceeded"</td><td>Budget actions</td><td>An action applies an IAM policy or SCP, or stops EC2/RDS instances, when a threshold is crossed.</td></tr>
+        <tr><td>"Unusual spend", "without setting thresholds"</td><td>Cost Anomaly Detection</td><td>It learns a baseline with machine learning and flags deviations.</td></tr>
+        <tr><td>"Most granular billing data", "query with Athena"</td><td>Cost and Usage Report (Data Exports)</td><td>It is line-item data delivered to S3, built for your own analysis.</td></tr>
+        <tr><td>"Charge back costs per team or project"</td><td>Cost allocation tags</td><td>Activated tags become a dimension in Cost Explorer and the CUR.</td></tr>
+        <tr><td>"Over-provisioned instances", "right-size based on utilization"</td><td>AWS Compute Optimizer</td><td>It analyzes CloudWatch metrics and recommends specific instance types.</td></tr>
+        <tr><td>"Lift and shift servers with minimal downtime"</td><td>AWS Application Migration Service</td><td>Continuous block-level replication, then a short cutover.</td></tr>
+        <tr><td>"Migrate database, keep source online", "change engine"</td><td>AWS DMS (plus Schema Conversion for a new engine)</td><td>DMS copies data and replicates ongoing changes; schema conversion handles heterogeneous moves.</td></tr>
+        <tr><td>"Petabytes", "limited bandwidth", "weeks to transfer over the network"</td><td>AWS Snowball Edge</td><td>Shipping disks beats a slow link when the data is large. (Snowball Edge is now closed to new customers; the 2022 exam still expects it.)</td></tr>
+        <tr><td>"SFTP clients must keep working"</td><td>AWS Transfer Family</td><td>Managed SFTP/FTPS/FTP endpoints in front of S3 or EFS, so partners change nothing.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="decision-guides">Decision guides</h2>
+
+    <div class="dec-guide">
+      <h3>Compute purchasing model</h3>
+      <div class="table-wrap"><table class="compare dec-cols5">
+        <thead><tr><th></th><th>On-Demand</th><th>Compute Savings Plan</th><th>EC2 Instance Savings Plan / Standard RI</th><th>Spot</th></tr></thead>
+        <tbody>
+          <tr><th>Commitment</th><td>None</td><td>$/hour for 1 or 3 years</td><td>1 or 3 years, tied to a family in a Region</td><td>None</td></tr>
+          <tr><th>Flexibility</th><td>Total</td><td>Any family, size, Region, OS; also Fargate and Lambda</td><td>Size and OS within the family (Savings Plan); RIs are narrower</td><td>Total, but capacity can vanish</td></tr>
+          <tr><th>Discount</th><td>None</td><td>Good</td><td>Higher</td><td>Highest</td></tr>
+          <tr><th>Risk</th><td>Paying full price</td><td>Paying for unused commitment</td><td>Locked to a family you may outgrow</td><td>Two-minute interruption</td></tr>
+          <tr><th>Exam fit</th><td>Short, unpredictable, or new workloads</td><td>Steady spend, architecture still changing</td><td>Steady spend, stable family</td><td>Batch, CI, stateless fleets with retries</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>Cover the steady baseline with a commitment, the peaks with On-Demand or Spot, and nothing with Spot that cannot be interrupted. A mixed Auto Scaling group does all three.</p></div>
+    </div>
+
+    <div class="dec-guide">
+      <h3>Data-transfer path</h3>
+      <div class="table-wrap"><table class="compare dec-cols4">
+        <thead><tr><th></th><th>Charged?</th><th>Cheaper alternative</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><th>Internet into AWS</th><td>Free</td><td>—</td><td>AWS wants your data in.</td></tr>
+          <tr><th>Same AZ, private IP</th><td>Free</td><td>—</td><td>Traffic stays inside one data-centre group.</td></tr>
+          <tr><th>Across AZs in a Region</th><td>Charged, each direction</td><td>Keep chatty tiers AZ-local where availability allows</td><td>Inter-AZ links are real infrastructure.</td></tr>
+          <tr><th>Across Regions</th><td>Charged</td><td>Replicate only what must be replicated</td><td>Long-haul links cost more.</td></tr>
+          <tr><th>Out to the internet</th><td>Charged</td><td>CloudFront</td><td>Origin to CloudFront is free, and CloudFront egress is cheaper and cached.</td></tr>
+          <tr><th>Through a NAT gateway</th><td>Hourly plus per GB processed</td><td>Gateway endpoints for S3 and DynamoDB</td><td>Gateway endpoints are free and bypass NAT.</td></tr>
+          <tr><th>On-premises to AWS, steady and large</th><td>Port hours plus lower egress rate</td><td>Direct Connect over VPN when volume is high</td><td>Direct Connect egress is cheaper per GB than internet egress.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>Data coming in is free; data leaving an AZ, a Region or AWS is charged. Every "reduce data-transfer cost" answer either keeps traffic inside a boundary or moves it onto a cheaper path (endpoint, CloudFront, Direct Connect).</p></div>
+    </div>
+
+    <div class="dec-guide">
+      <h3>S3 storage class</h3>
+      <div class="table-wrap"><table class="compare dec-cols5">
+        <thead><tr><th></th><th>Standard</th><th>Intelligent-Tiering</th><th>Standard-IA / One Zone-IA</th><th>Glacier tiers</th></tr></thead>
+        <tbody>
+          <tr><th>Access pattern</th><td>Frequent</td><td>Unknown or changing</td><td>Infrequent, known</td><td>Archive</td></tr>
+          <tr><th>Retrieval fee</th><td>No</td><td>No</td><td>Yes, per GB</td><td>Yes; Instant is milliseconds, Flexible minutes to hours, Deep Archive hours</td></tr>
+          <tr><th>Minimum duration</th><td>None</td><td>None (small monitoring fee per object)</td><td>30 days</td><td>90 days (Instant, Flexible), 180 days (Deep Archive)</td></tr>
+          <tr><th>AZ resilience</th><td>Multi-AZ</td><td>Multi-AZ</td><td>Multi-AZ / single AZ</td><td>Multi-AZ</td></tr>
+          <tr><th>Exam fit</th><td>Hot data</td><td>"Unpredictable access"</td><td>Backups read occasionally; One Zone for re-creatable copies</td><td>Compliance archives</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>Known pattern: a lifecycle rule. Unknown pattern: Intelligent-Tiering. Then check two things that break the cheap answer: retrieval time and whether the data must survive an AZ loss.</p></div>
+    </div>
+
+    <div class="dec-guide">
+      <h3>Cost visibility tools</h3>
+      <div class="table-wrap"><table class="compare dec-cols5">
+        <thead><tr><th></th><th>Cost Explorer</th><th>Budgets</th><th>Cost Anomaly Detection</th><th>Cost and Usage Report</th></tr></thead>
+        <tbody>
+          <tr><th>Question it answers</th><td>Where did the money go, and what is the trend?</td><td>Are we over the number we set?</td><td>Is this spend unusual?</td><td>Every line item, for my own analysis</td></tr>
+          <tr><th>Trigger</th><td>You look</td><td>Threshold you set (actual or forecast)</td><td>Learned baseline</td><td>Delivered to S3 on a schedule</td></tr>
+          <tr><th>Can act</th><td>No</td><td>Yes, budget actions</td><td>Alerts only</td><td>No</td></tr>
+          <tr><th>Exam fit</th><td>"Visualize", "forecast", RI and Savings Plan recommendations</td><td>"Notify when", "prevent further spend"</td><td>"Detect unexpected spend without thresholds"</td><td>"Most detailed", "Athena", "Amazon Quick"</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>Look back: Cost Explorer. Draw a line: Budgets. Catch surprises: Anomaly Detection. Build your own reports: CUR in S3 with Athena.</p></div>
+    </div>
+
+    <div class="dec-guide">
+      <h3>Moving data into AWS</h3>
+      <div class="table-wrap"><table class="compare dec-cols5">
+        <thead><tr><th></th><th>DataSync</th><th>Snowball Edge</th><th>Storage Gateway</th><th>Transfer Family</th></tr></thead>
+        <tbody>
+          <tr><th>What moves</th><td>Files and objects over the network</td><td>Bulk data, shipped on a device</td><td>Ongoing hybrid access to cloud storage</td><td>Files from partners over SFTP/FTPS/FTP</td></tr>
+          <tr><th>One-off or ongoing</th><td>Both (scheduled tasks)</td><td>One-off</td><td>Ongoing</td><td>Ongoing</td></tr>
+          <tr><th>Deciding phrase</th><td>"Online", "schedule", "NFS/SMB to S3, EFS or FSx"</td><td>"Limited bandwidth", "petabytes", "disconnected site"</td><td>"On-premises apps keep using local file/volume/tape interfaces"</td><td>"Existing SFTP clients"</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>Do the arithmetic: data size divided by usable bandwidth. If the answer is weeks and the deadline is days, ship a device; otherwise use DataSync.</p></div>
+    </div>
+
+    <div class="dec-guide">
+      <h3>Migrating servers and databases</h3>
+      <div class="table-wrap"><table class="compare dec-cols4">
+        <thead><tr><th></th><th>Application Migration Service</th><th>DMS</th><th>DMS Schema Conversion / SCT</th></tr></thead>
+        <tbody>
+          <tr><th>Unit of migration</th><td>A whole server (block-level)</td><td>Database data, with ongoing replication</td><td>Schema and code objects</td></tr>
+          <tr><th>Strategy (seven Rs)</th><td>Rehost</td><td>Rehost or replatform the data</td><td>Refactor the database to a new engine</td></tr>
+          <tr><th>Deciding phrase</th><td>"Lift and shift", "minimal changes", "VMware or physical servers"</td><td>"Minimal downtime", "source stays online"</td><td>"Oracle to Aurora PostgreSQL", "heterogeneous"</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>A server goes with Application Migration Service; a database's data goes with DMS; a database changing engine needs schema conversion first and DMS second.</p></div>
+      <div class="callout new"><span class="label">Newer feature</span><p>AWS Transform (AI-assisted migration and modernization) and Cost Optimization Hub (one place for savings recommendations across accounts) postdate the exam. Know the names; expect the classic services in answers.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="pairs">Confusable pairs</h2>
+    <p>Each pair is two real features that solve neighbouring problems. Say the difference out loud before you open a card, then rate yourself.</p>
+
+    <div class="pairs">
+      <article class="pair" id="pair-m12-sp-vs-ri">
+        <h3>Savings Plans <span class="vs">vs</span> Reserved Instances</h3>
+        <div class="pair-body"><p>Both trade a one- or three-year commitment for a discount. A Savings Plan commits to dollars per hour and applies automatically to matching usage; an RI commits to a specific instance configuration. Savings Plans are AWS's recommended default for compute. RIs still matter for services Savings Plans do not cover, such as RDS, ElastiCache, Redshift and OpenSearch, and a zonal RI is the one discount that also reserves capacity.</p></div>
+      </article>
+      <article class="pair" id="pair-m12-compute-vs-instance-sp">
+        <h3>Compute Savings Plan <span class="vs">vs</span> EC2 Instance Savings Plan</h3>
+        <div class="pair-body"><p>The Compute plan applies to any instance family, size, Region and OS, plus Fargate and Lambda. The EC2 Instance plan is fixed to one family in one Region and pays back with a deeper discount. Pick Compute when the question mentions migrating to containers, changing families, or multiple Regions; pick EC2 Instance when the fleet is stable.</p></div>
+      </article>
+      <article class="pair" id="pair-m12-spot-vs-reserved">
+        <h3>Spot <span class="vs">vs</span> Reserved</h3>
+        <div class="pair-body"><p>Spot is the deepest discount with no commitment, paid for with interruption risk. Reserved (or a Savings Plan) is a smaller discount with no interruption, paid for with commitment. Interruptible and flexible: Spot. Steady and must not stop: Reserved.</p></div>
+      </article>
+      <article class="pair" id="pair-m12-explorer-vs-budgets">
+        <h3>Cost Explorer <span class="vs">vs</span> Budgets</h3>
+        <div class="pair-body"><p>Cost Explorer is for analysis: you open it and slice cost by service, account or tag, and see a forecast. Budgets watches a number for you and notifies or acts when you cross it. "Analyze" or "visualize" points to Cost Explorer; "alert" or "stop" points to Budgets.</p></div>
+      </article>
+      <article class="pair" id="pair-m12-budgets-vs-anomaly">
+        <h3>Budgets <span class="vs">vs</span> Cost Anomaly Detection</h3>
+        <div class="pair-body"><p>Budgets needs you to choose a threshold, and only fires when total spend crosses it. Anomaly Detection learns normal spend per service or account and flags a spike even when the total is under budget. A runaway resource in month one, before any budget is crossed, is an anomaly question.</p></div>
+      </article>
+      <article class="pair" id="pair-m12-cur-vs-explorer">
+        <h3>Cost and Usage Report <span class="vs">vs</span> Cost Explorer</h3>
+        <div class="pair-body"><p>Cost Explorer is a ready-made console view with limited granularity. The CUR is the raw line-item dataset delivered to S3, which you query with Athena or visualize in Amazon Quick. "Most granular", "custom analysis" or "combine with other data" points to the CUR.</p></div>
+      </article>
+      <article class="pair" id="pair-m12-optimizer-vs-ta">
+        <h3>Compute Optimizer <span class="vs">vs</span> Trusted Advisor</h3>
+        <div class="pair-body"><p>Compute Optimizer does one thing deeply: it uses utilization metrics to recommend instance types and sizes for EC2, Auto Scaling groups, EBS, Lambda and more. Trusted Advisor runs broad checks across cost, security, fault tolerance, performance and service limits, such as idle load balancers or unattached volumes. The full set of Trusted Advisor checks needs Business Support or higher.</p></div>
+      </article>
+      <article class="pair" id="pair-m12-mgn-vs-dms">
+        <h3>Application Migration Service <span class="vs">vs</span> DMS</h3>
+        <div class="pair-body"><p>Application Migration Service replicates whole servers at block level and launches them as EC2 instances: the rehost tool. DMS moves the data inside a database, optionally to a different engine, with change data capture to keep the source live. A database running on a server you want to move unchanged can go either way; a move to RDS or Aurora is DMS.</p></div>
+      </article>
+      <article class="pair" id="pair-m12-datasync-vs-snowball">
+        <h3>DataSync <span class="vs">vs</span> Snowball Edge</h3>
+        <div class="pair-body"><p>DataSync moves data over the network, with scheduling, verification and incremental copies. Snowball Edge moves it on a physical device when the network is too slow or absent. The deciding fact is time: size divided by usable bandwidth against the deadline.</p></div>
+      </article>
+      <article class="pair" id="pair-m12-one-nat-vs-per-az">
+        <h3>One NAT gateway <span class="vs">vs</span> one per AZ</h3>
+        <div class="pair-body"><p>One NAT gateway saves the hourly charge for the others but makes one AZ a single point of failure for outbound traffic and adds cross-AZ transfer. One per AZ costs more and keeps each AZ independent. Development or "cost over availability": one. Production or "highly available": one per AZ.</p></div>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="traps">Eight exam traps</h2>
+    <p>Each trap is a tempting wrong option. Read the idea, say why it fails, then check.</p>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Use Spot to cut cost on the database."</strong> A stateful database cannot tolerate a two-minute reclaim. Spot belongs to work that can restart; databases get Reserved capacity, Aurora Serverless or on-demand modes.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Move rarely read logs to Glacier Deep Archive" when the stem says they must be readable within minutes.</strong> Deep Archive retrieval takes hours. The cheapest class that meets the retrieval time is the answer, not the cheapest class.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"A lifecycle rule to Standard-IA after 7 days."</strong> Standard-IA cannot be a lifecycle target until objects are at least 30 days old, and it has a 30-day minimum charge. Very short-lived or tiny objects can cost more in IA than in Standard.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Budgets will stop the overspend."</strong> A plain budget only notifies. Only a budget action applies a policy or stops instances, and even then it acts on what you configured, not on every service.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"An interface endpoint is the cheap way for EC2 to reach S3."</strong> For EC2 in the same Region, the gateway endpoint is free and the interface endpoint is billed. The interface endpoint wins only when the caller is on premises or in another Region.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Serve downloads straight from S3 to save the CloudFront charge."</strong> For popular content, CloudFront usually lowers the total: origin fetches to CloudFront are free and cached objects never touch S3 again.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Every account buys its own Reserved Instances."</strong> With consolidated billing in AWS Organizations, RI and Savings Plan discounts are shared across accounts by default, and usage is aggregated for volume tiers. Buying per account wastes the shared discount.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Snowball because the data is large."</strong> Size alone does not decide. Ten terabytes over a fast Direct Connect link moves in about a day; DataSync is simpler. Snowball wins when the transfer time over the available link misses the deadline.</p></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

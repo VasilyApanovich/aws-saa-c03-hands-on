@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision guides · Module 5 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the decision guides. Prefix: dec- */
+  .dec-q { margin: 18px 0; padding: 18px 20px 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .dec-q-label { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  mark.dec-m { color: var(--text); background: var(--surface-2); padding: 1px 4px; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  mark.dec-m1 { background: var(--info-soft); box-shadow: inset 0 -2px 0 var(--info); }
+  mark.dec-m2 { background: var(--allow-soft); box-shadow: inset 0 -2px 0 var(--allow); }
+  mark.dec-m3 { background: var(--warn-soft); box-shadow: inset 0 -2px 0 var(--warn); }
+  mark.dec-m4 { background: var(--deny-soft); box-shadow: inset 0 -2px 0 var(--deny); }
+  mark.dec-m sup { font-size: 10px; font-weight: 700; margin-left: 2px; }
+  .dec-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 14px; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+  .dec-legend li { margin: 0; }
+  .dec-legend mark { font-weight: 700; margin-right: 4px; }
+  .dec-options details.reveal > summary { font-weight: 500; align-items: flex-start; }
+  .dec-options details.reveal > summary::before { margin-top: 3px; }
+  main details.reveal > summary::before { flex: none; }
+  .dec-options .dec-letter { flex: none; font-weight: 700; }
+  .dec-verdict { font-weight: 700; }
+  .dec-verdict.dec-ok { color: var(--allow); }
+  .dec-verdict.dec-no { color: var(--deny); }
+  table.dec-map td:first-child { font-weight: 600; width: 30%; }
+  table.dec-map td:nth-child(2) { width: 27%; }
+  table.dec-moves td:first-child { font-weight: 700; color: var(--accent-text); white-space: nowrap; }
+  .dec-guide { margin-top: 44px; }
+  table.dec-moves { min-width: 540px; }
+  table.dec-map { min-width: 640px; }
+  table.compare { min-width: 560px; }
+  table.compare.dec-cols4 { min-width: 660px; }
+  table.compare.dec-cols5 { min-width: 740px; }
+  main table tbody tr:last-child > th { border-bottom: 0; }
+  @media print {
+    table.dec-moves, table.dec-map, table.compare, table.compare.dec-cols4, table.compare.dec-cols5 { min-width: 0; }
+  }
+</style>
+</head>
+<body data-root="../../" data-module="m05" data-page="decisions">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 5 · Decision guides</p>
+    <h1>Choosing the right messaging and API service</h1>
+    <p class="lede">This page teaches nothing new. It trains the exam skill for this module: spot the phrase that says "queue", "fan-out", "route by content", "stream" or "orchestrate", and pick the service built for exactly that.</p>
+    <ul class="chips"><li class="chip">About 30 min</li><li class="chip accent">Exam tasks 1.2, 2.1, 3.2</li><li class="chip">10 confusable pairs</li><li class="chip">8 traps</li></ul>
+  </div>
+
+  <section>
+    <h2 id="how-to-read">How to read an events and APIs question</h2>
+    <p>Integration questions almost always describe a shape before they name a service: one producer and one worker, one event and many reactions, a stream of records that several readers replay, a multi-step process with retries. Name the shape first and the service usually follows. Make four moves, in this order.</p>
+
+    <div class="table-wrap"><table class="dec-moves">
+      <thead><tr><th>Move</th><th>Ask</th><th>What the answer settles</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><strong>How many consumers, and do they each need every message?</strong> One worker pool sharing the load, several independent subscribers, or several readers replaying the same ordered data.</td><td>Queue (SQS), fan-out (SNS or EventBridge), or stream (Kinesis Data Streams). A queue gives each message to one consumer; the other two give every consumer its own copy.</td></tr>
+        <tr><td>2</td><td><strong>What does delivery have to guarantee?</strong> Order, no duplicates, survival through a consumer outage, replay of the past.</td><td>Standard vs FIFO, whether you need a dead-letter queue (DLQ), whether you need a stream's retention or EventBridge archive.</td></tr>
+        <tr><td>3</td><td><strong>What is the qualifier?</strong> "Least operational overhead", "most cost-effective", "decoupled", "highly available".</td><td>Managed and serverless wins: SQS over a self-run broker, Step Functions over a hand-written state machine, HTTP API over REST API when no REST-only feature is asked for.</td></tr>
+        <tr><td>4</td><td><strong>Which phrase rules options out?</strong> "Existing JMS application", "exactly once", "SaaS partner", "per-client quotas", "within a VPC only", "workflow runs for days".</td><td>The eliminations. Each of these phrases belongs to exactly one service or feature.</td></tr>
+      </tbody>
+    </table></div>
+
+    <ul>
+      <li><strong>Least operational overhead:</strong> prefer the native integration over glue code. An SNS subscription to SQS beats a Lambda function that copies messages; an EventBridge rule beats polling an API on a cron.</li>
+      <li><strong>Decoupled or resilient:</strong> put a durable buffer between the tiers, because a queue keeps accepting work while the consumer is down or slow, and the consumer drains it later at its own pace.</li>
+      <li><strong>Most cost-effective:</strong> long polling over short polling, HTTP API over REST API, Express over Standard for short high-volume workflows.</li>
+    </ul>
+
+    <h3>One question, worked through</h3>
+    <ul class="dec-legend" aria-label="Highlight legend">
+      <li><mark class="dec-m dec-m1">1</mark>consumers</li>
+      <li><mark class="dec-m dec-m2">2</mark>delivery guarantee</li>
+      <li><mark class="dec-m dec-m3">3</mark>the qualifier</li>
+      <li><mark class="dec-m dec-m4">4</mark>the phrase that rules options out</li>
+    </ul>
+
+    <div class="dec-q">
+      <p class="dec-q-label">Practice scenario, written for this course</p>
+      <p>During games, Courtside's scorer app publishes a play-by-play event for each play. <mark class="dec-m dec-m1">Three separate services must each process every event<sup>1</sup></mark>: the scoreboard updater, the stats aggregator and the fan-notification sender. The notification sender is often slow and sometimes down for minutes, and <mark class="dec-m dec-m2">no event may be lost while it is unavailable<sup>2</sup></mark>. <mark class="dec-m dec-m4">A failure in one service must not slow down the others<sup>4</sup></mark>.</p>
+      <p><strong>Which solution meets these requirements with the <mark class="dec-m dec-m3">least operational overhead<sup>3</sup></mark>?</strong></p>
+    </div>
+
+    <div class="dec-options">
+      <details class="reveal"><summary><span class="dec-letter">A.</span><span>Send each event to one SQS standard queue and run all three services as consumers of that queue.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails on phrase 1.</span> A queue hands each message to one consumer. The three services would compete for events and each would see only about a third of them.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">B.</span><span>Publish each event to an SNS topic and subscribe an SQS queue for each service; each service polls its own queue.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-ok">Correct.</span> SNS copies every event to every subscribed queue (fan-out), and each queue buffers durably for its own consumer, so a slow notification sender only grows its own backlog. Nothing is custom code.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">C.</span><span>Publish each event to an SNS topic and subscribe the three services' HTTPS endpoints directly.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails on phrase 2.</span> SNS retries HTTPS delivery for a while, then gives up (or sends the message to a subscription DLQ if you set one). It is not a buffer that holds work until a consumer comes back. The queue behind the topic is what makes the outage harmless.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">D.</span><span>Have the scorer app call each of the three services' APIs in turn and retry failed calls.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails on phrases 3 and 4.</span> The producer is now coupled to every consumer: a down notification sender stalls or complicates the publish path, and you own the retry code.</p></div></details>
+    </div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>"Every service gets every message" plus "survive a consumer outage" is SNS fan-out to SQS. The topic copies; the queues buffer.</p></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="keyword-map">Keyword map: phrase to service</h2>
+    <p>Cover the two right-hand columns and test yourself. The reason matters more than the name, because the exam rewords the phrase.</p>
+    <div class="table-wrap"><table class="dec-map">
+      <thead><tr><th>Phrase in the question</th><th>What it points to</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>"Decouple the web tier from the processing tier"; "absorb traffic spikes"</td><td>SQS queue between the tiers</td><td>The queue accepts work at any rate and the workers drain it at theirs, so a spike becomes a backlog instead of errors.</td></tr>
+        <tr><td>"Processed in the exact order sent"; "no duplicates"</td><td>SQS FIFO queue (or SNS FIFO topic for fan-out)</td><td>FIFO keeps order within a message group and drops duplicates within the deduplication interval. Standard is at-least-once and best-effort order.</td></tr>
+        <tr><td>"One event must trigger several independent processes"</td><td>SNS topic with SQS subscribers</td><td>Pub/sub: each subscriber gets its own copy, and the queues isolate the consumers from each other.</td></tr>
+        <tr><td>"Each subscriber only wants some of the messages"</td><td>SNS subscription filter policy, or EventBridge rule pattern</td><td>Filtering in the service removes the need for consumers to receive and discard messages they do not care about.</td></tr>
+        <tr><td>"React to events from AWS services or SaaS partners"; "route on event content"</td><td>Amazon EventBridge</td><td>EventBridge receives AWS service events and partner events natively and routes them with content-based rules to many target types.</td></tr>
+        <tr><td>"Run on a schedule" (a cron-like trigger)</td><td>EventBridge scheduled rule or EventBridge Scheduler</td><td>Managed time-based triggering with no server running cron.</td></tr>
+        <tr><td>"Replay past events"; "multiple consumers read the same ordered records"; "real-time clickstream"</td><td>Kinesis Data Streams</td><td>A stream keeps records for its retention period and each consumer tracks its own position, so readers can re-read and work independently.</td></tr>
+        <tr><td>"Messages fail repeatedly and block processing"</td><td>Dead-letter queue with a max receive count</td><td>After N failed receives the poison message is moved aside, so the rest of the queue keeps flowing and you can inspect the failure.</td></tr>
+        <tr><td>"Consumer sees the same message twice while still processing"</td><td>Raise the visibility timeout (and make the consumer idempotent)</td><td>The message reappears when the timeout expires before the consumer deletes it. Duplicates are still possible in standard queues, so idempotency is the real fix.</td></tr>
+        <tr><td>"Reduce empty responses and cost of polling"</td><td>Long polling (receive wait time up to 20 seconds)</td><td>The receive call waits for a message instead of returning empty immediately, so fewer billed requests.</td></tr>
+        <tr><td>"Coordinate several steps with retries, branches and human approval"</td><td>AWS Step Functions (Standard workflow)</td><td>The state machine holds state, retries and catches errors declaratively, and Standard can wait up to a year.</td></tr>
+        <tr><td>"Migrate an application that uses JMS, AMQP or MQTT without code changes"</td><td>Amazon MQ</td><td>Managed ActiveMQ or RabbitMQ speaks the standard protocols the app already uses; SQS would need a rewrite.</td></tr>
+        <tr><td>"Transfer data from Salesforce or another SaaS app into S3 or Redshift"</td><td>Amazon AppFlow</td><td>Managed SaaS connectors with scheduling and mapping, no integration code.</td></tr>
+        <tr><td>"API keys and per-customer request quotas"</td><td>API Gateway REST API with usage plans</td><td>Usage plans attach throttling and quotas to API keys; HTTP APIs do not have them.</td></tr>
+        <tr><td>"API reachable only from inside the VPC"</td><td>API Gateway private REST API with an interface VPC endpoint</td><td>Private endpoint type exists for REST APIs only and is reached through the execute-api VPC endpoint with a resource policy.</td></tr>
+        <tr><td>"Real-time two-way communication with clients" (chat, live scores)</td><td>API Gateway WebSocket API</td><td>A persistent connection lets the server push to the client without polling.</td></tr>
+        <tr><td>"Users sign in to the app"; "temporary AWS credentials for app users"</td><td>Cognito user pool; Cognito identity pool</td><td>The user pool authenticates and issues tokens; the identity pool exchanges an identity for temporary IAM credentials.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="decision-guides">Decision guides</h2>
+    <p>Five comparisons cover most choices in this module. Each ends in a rule short enough to recall under time pressure.</p>
+
+    <h3 id="guide-transport">Which transport: SQS, SNS, EventBridge or Kinesis Data Streams</h3>
+    <div class="table-wrap"><table class="compare dec-cols5">
+      <thead><tr><th></th><th>SQS</th><th>SNS</th><th>EventBridge</th><th>Kinesis Data Streams</th></tr></thead>
+      <tbody>
+        <tr><th>Model</th><td>Queue, pull</td><td>Pub/sub, push</td><td>Event bus with rules, push</td><td>Ordered stream, pull</td></tr>
+        <tr><th>Who gets a message</th><td>One consumer</td><td>Every subscriber</td><td>Every matching rule's targets</td><td>Every consumer, each at its own position</td></tr>
+        <tr><th>Holds data for consumers</th><td>Yes, until deleted or retention ends</td><td>No (retries only; since 2023 FIFO topics can optionally archive and replay, newer than the exam)</td><td>No (retries; optional archive)</td><td>Yes, for the retention period, re-readable</td></tr>
+        <tr><th>Filtering</th><td>None</td><td>Filter policies on subscriptions</td><td>Rich content patterns</td><td>None (consumer decides)</td></tr>
+        <tr><th>Sources</th><td>Your code</td><td>Your code, some AWS services</td><td>AWS services, SaaS partners, your code</td><td>Your producers</td></tr>
+        <tr><th>Scaling</th><td>Automatic</td><td>Automatic</td><td>Automatic</td><td>Shards or on-demand mode</td></tr>
+        <tr><th>Exam signal</th><td>Buffer, decouple, work queue</td><td>Fan-out, notifications</td><td>React to AWS or SaaS events, route by content</td><td>Real-time analytics, replay, ordering per key</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>One consumer pool: SQS. Everyone gets a copy: SNS, or EventBridge if the source is an AWS service or SaaS app or the routing depends on content. Re-read and order at volume: Kinesis.</p></div>
+
+    <h3 id="guide-sqs-type" class="dec-guide">SQS standard or FIFO</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Standard</th><th>FIFO</th></tr></thead>
+      <tbody>
+        <tr><th>Delivery</th><td>At least once; occasional duplicates</td><td>Exactly-once processing within the deduplication interval (5 minutes)</td></tr>
+        <tr><th>Order</th><td>Best effort</td><td>Strict within a message group ID</td></tr>
+        <tr><th>Throughput</th><td>Nearly unlimited</td><td>Limited per API action; batching and high-throughput mode raise it</td></tr>
+        <tr><th>Name</th><td>Any</td><td>Must end in <code>.fifo</code></td></tr>
+        <tr><th>Parallelism</th><td>Any consumer takes any message</td><td>One message group is processed in order; use many group IDs to parallelise</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Choose FIFO only when the question states order or no-duplicates. Otherwise standard, because it scales without limits and costs less. You cannot convert an existing queue between the two; you create a new one.</p></div>
+
+    <h3 id="guide-orchestrate" class="dec-guide">Orchestrate or choreograph: Step Functions Standard, Express, or plain events</h3>
+    <div class="table-wrap"><table class="compare dec-cols4">
+      <thead><tr><th></th><th>Step Functions Standard</th><th>Step Functions Express</th><th>Events only (SNS, SQS, EventBridge)</th></tr></thead>
+      <tbody>
+        <tr><th>Duration</th><td>Up to one year</td><td>Up to five minutes</td><td>Each hop independent</td></tr>
+        <tr><th>Execution semantics</th><td>Exactly once</td><td>At least once (async) or at most once (sync)</td><td>At least once per hop</td></tr>
+        <tr><th>Billing</th><td>Per state transition</td><td>Per request, duration and memory</td><td>Per message or event</td></tr>
+        <tr><th>Visibility</th><td>Full execution history in the console</td><td>Through CloudWatch Logs</td><td>You stitch it together</td></tr>
+        <tr><th>Fits</th><td>Order processing, human approval, long waits</td><td>High-volume, short event processing, IoT ingestion</td><td>Loosely coupled reactions with no central state</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Need a central picture of a multi-step process with retries and catches: Step Functions. Long or must-not-repeat: Standard. Short, high-volume, idempotent: Express.</p></div>
+
+    <h3 id="guide-api" class="dec-guide">API Gateway: REST, HTTP or WebSocket</h3>
+    <div class="table-wrap"><table class="compare dec-cols4">
+      <thead><tr><th></th><th>REST API</th><th>HTTP API</th><th>WebSocket API</th></tr></thead>
+      <tbody>
+        <tr><th>Communication</th><td>Request and response</td><td>Request and response</td><td>Persistent, two-way</td></tr>
+        <tr><th>Cost and latency</th><td>Higher</td><td>Lower</td><td>Per message and connection minute</td></tr>
+        <tr><th>Usage plans and API keys</th><td>Yes</td><td>No</td><td>No</td></tr>
+        <tr><th>Response caching</th><td>Yes</td><td>No</td><td>No</td></tr>
+        <tr><th>AWS WAF</th><td>Yes</td><td>No</td><td>No</td></tr>
+        <tr><th>Private endpoint</th><td>Yes</td><td>No</td><td>No</td></tr>
+        <tr><th>Authorizers</th><td>IAM, Cognito user pool, Lambda</td><td>IAM, JWT (Cognito or any OIDC issuer), Lambda</td><td>IAM, Lambda (on connect)</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>HTTP API is the default for a simple proxy to Lambda or HTTP backends because it is cheaper. Any of caching, usage plans, WAF or private endpoints in the question forces REST. Server push forces WebSocket.</p></div>
+
+    <h3 id="guide-auth" class="dec-guide">Who can call the API: IAM, Cognito or a Lambda authorizer</h3>
+    <div class="table-wrap"><table class="compare dec-cols4">
+      <thead><tr><th></th><th>IAM (SigV4)</th><th>Cognito user pool authorizer</th><th>Lambda authorizer</th></tr></thead>
+      <tbody>
+        <tr><th>Caller</th><td>AWS principals: services, roles, other accounts</td><td>Users of your app signed in to the pool</td><td>Anyone presenting a token or header you can validate</td></tr>
+        <tr><th>You write code</th><td>No</td><td>No</td><td>Yes</td></tr>
+        <tr><th>Fits</th><td>Service-to-service, cross-account</td><td>Mobile and web app users</td><td>Third-party identity provider, custom header, legacy token</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Caller is AWS software: IAM. Caller is your app's user: Cognito. Caller brings a token nothing built-in understands: Lambda authorizer.</p></div>
+  </section>
+
+  <section>
+    <h2 id="pairs">Confusable pairs</h2>
+    <p>Say the difference out loud before you open a card, then rate yourself. The rating is saved in this browser.</p>
+
+    <div class="pairs">
+      <article class="pair" id="pair-m05-sqs-vs-sns">
+        <h3>SQS <span class="vs">vs</span> SNS</h3>
+        <div class="pair-body">
+          <p><strong>SQS stores messages until one consumer pulls and deletes them; SNS pushes a copy to every subscriber right away and stores nothing.</strong></p>
+          <p>The exam points to <strong>SQS</strong> for buffering, load levelling and worker pools; to <strong>SNS</strong> for "notify several systems". Together they make fan-out with durability.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m05-standard-vs-fifo">
+        <h3>SQS standard <span class="vs">vs</span> SQS FIFO</h3>
+        <div class="pair-body">
+          <p><strong>Standard trades order and uniqueness for unlimited throughput; FIFO guarantees order per message group and removes duplicates, with a throughput ceiling.</strong></p>
+          <p>"Exact order" or "processed exactly once" points to FIFO. "Millions of messages" with no ordering words points to standard.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m05-sns-vs-eventbridge">
+        <h3>SNS <span class="vs">vs</span> EventBridge</h3>
+        <div class="pair-body">
+          <p><strong>Both fan out. SNS is built for high-throughput pub/sub to many subscribers, including people (email, SMS, mobile push); EventBridge is built for routing structured events from AWS services and SaaS partners by content, with schemas, archive and replay.</strong></p>
+          <p>"React to an AWS service event", "SaaS partner", "replay" or "schedule" point to EventBridge. "Email or SMS to users" or simple fan-out to queues point to SNS.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m05-sqs-vs-kinesis">
+        <h3>SQS <span class="vs">vs</span> Kinesis Data Streams</h3>
+        <div class="pair-body">
+          <p><strong>SQS deletes a message once it is processed and has no replay; Kinesis keeps records for the retention period, ordered per shard, and many consumers read the same records independently.</strong></p>
+          <p>Task queue: SQS. Real-time analytics, several applications on the same data, or replay: Kinesis.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m05-sfn-standard-vs-express">
+        <h3>Step Functions Standard <span class="vs">vs</span> Express</h3>
+        <div class="pair-body">
+          <p><strong>Standard runs up to a year with exactly-once steps and per-transition billing; Express runs up to five minutes, at-least-once when async, billed by requests and duration.</strong></p>
+          <p>"Waits for approval" or "runs for days" points to Standard. "Thousands of short executions per second" points to Express.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m05-rest-vs-http">
+        <h3>REST API <span class="vs">vs</span> HTTP API</h3>
+        <div class="pair-body">
+          <p><strong>HTTP API is the cheaper, lower-latency subset; REST API carries the full feature set: usage plans and API keys, caching, request validation, WAF, private endpoints.</strong></p>
+          <p>Pick HTTP unless the question names a REST-only feature.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m05-user-pool-vs-identity-pool">
+        <h3>Cognito user pool <span class="vs">vs</span> identity pool</h3>
+        <div class="pair-body">
+          <p><strong>A user pool is a user directory that signs people in and issues tokens; an identity pool exchanges a token (from a user pool, a social provider or guest access) for temporary AWS credentials.</strong></p>
+          <p>"Sign-up and sign-in", "protect an API": user pool. "App users upload directly to S3": identity pool.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m05-mq-vs-sqs">
+        <h3>Amazon MQ <span class="vs">vs</span> SQS</h3>
+        <div class="pair-body">
+          <p><strong>Amazon MQ is a managed broker (ActiveMQ or RabbitMQ) for apps that already speak JMS, AMQP, MQTT or STOMP; SQS is a serverless queue with its own API.</strong></p>
+          <p>"Migrate without rewriting messaging code" points to MQ. A new cloud application points to SQS, because there is no broker to size or patch.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m05-visibility-vs-delay">
+        <h3>Visibility timeout <span class="vs">vs</span> delay queue</h3>
+        <div class="pair-body">
+          <p><strong>Visibility timeout hides a message after a consumer receives it, so others do not take it while it is processed; delay hides a new message before anyone can receive it the first time.</strong></p>
+          <p>"Duplicate processing of slow jobs": raise visibility timeout. "Postpone processing of new messages": delay queue or per-message timer.</p>
+        </div>
+      </article>
+      <article class="pair" id="pair-m05-eventbridge-vs-alarm">
+        <h3>EventBridge <span class="vs">vs</span> CloudWatch alarms</h3>
+        <div class="pair-body">
+          <p><strong>An alarm watches a metric cross a threshold over time; EventBridge reacts to a discrete event such as a state change or an API call.</strong></p>
+          <p>"CPU above 80% for 10 minutes": alarm. "An instance changed to stopped" or "a tag was removed": EventBridge rule. Alarm state changes are themselves events, so the two compose.</p>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="traps">Eight exam traps</h2>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Several services read from one SQS queue so each gets every message."</strong> A queue delivers each message to one consumer and the message is gone once deleted. Every-consumer-gets-a-copy needs a topic or a bus in front of one queue per consumer.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Use FIFO so the consumer never needs to handle duplicates."</strong> FIFO deduplicates on the way in, within a five-minute window, but a consumer that fails to delete in time can still see a message again. Design consumers to be idempotent anyway; it is also what standard queues require.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Lower the visibility timeout so failed messages retry faster."</strong> If it drops below the real processing time, healthy messages reappear while still in flight and get processed twice. Set it longer than the worst-case processing time; a Lambda event source's queue should be several times the function timeout.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Delete the message, then process it."</strong> If the consumer crashes after the delete, the work is lost. Process first, delete last; the visibility timeout is what brings back a message whose consumer died.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Turn on caching (or usage plans) on the HTTP API."</strong> HTTP APIs have neither. The moment the question needs caching, API keys with quotas, WAF or a private endpoint, the answer is a REST API.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Kinesis Data Streams to decouple a web tier from background workers."</strong> It works, but you manage shards or pay for on-demand capacity and checkpoint positions yourself. For a plain work queue SQS is simpler and cheaper; Kinesis earns its place with replay, ordering per key or multiple readers.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Use a Cognito user pool so the mobile app can write to S3."</strong> A user pool issues tokens, not AWS credentials. S3 needs signed requests from an IAM principal, which is what an identity pool hands out.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"API Gateway throttling stops one noisy customer."</strong> Stage and account throttling protect the backend as a whole. Limiting one customer needs that customer to have an API key in a usage plan with its own rate and quota.</p></div>
+
+    <div class="callout new"><span class="label">Newer feature</span><p>EventBridge Pipes (point-to-point source to target with filtering and enrichment), EventBridge Scheduler (one-off and recurring schedules at scale) and Step Functions Distributed Map (run a map step over millions of S3 objects) all postdate the exam's writing. Recognise them in an option; do not expect them to be the deciding answer.</p></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

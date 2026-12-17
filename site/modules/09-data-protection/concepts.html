@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mental model: data protection and threat detection · Module 9 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+/* Page-local styles. Everything is prefixed dp- (data protection). */
+figure.diagram.dp-fig { overflow-x: auto; }
+figure.diagram.dp-fig svg { min-width: 600px; }
+
+.dp-play { margin: 24px 0; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.dp-hint { margin: 0 0 12px; font-size: 14.5px; color: var(--muted); }
+.dp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.dp-item { display: grid; grid-template-columns: 1fr 190px; gap: 8px 14px; align-items: center; padding: 10px 12px; background: var(--surface-2); border: 1.5px solid var(--border-strong); border-radius: 8px; }
+.dp-item.dp-ok { border-color: var(--allow); background: var(--allow-soft); }
+.dp-item.dp-bad { border-color: var(--deny); background: var(--deny-soft); }
+.dp-finding { margin: 0; font-size: 14.5px; }
+.dp-item select { width: 100%; padding: 6px 8px; font: inherit; font-size: 14px; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px; }
+.dp-why { grid-column: 1 / -1; margin: 0; font-size: 13.5px; color: var(--muted); }
+.dp-why:empty { display: none; }
+.dp-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+.dp-score { font-weight: 650; }
+@media (max-width: 480px) {
+  .dp-play { padding: 14px; }
+  .dp-item { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body data-root="../../" data-module="m09" data-page="concepts">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 9 · Mental model</p>
+    <h1>Data protection and threat detection</h1>
+    <p class="lede">After this page you can say who holds the key to a piece of data, which layer stops which attack, and which detection service would raise a given finding. You can also predict why a cross-account read of encrypted data fails, and what to change so it works.</p>
+    <ul class="chips"><li class="chip">About 60 min</li><li class="chip accent">Exam tasks 1.2, 1.3</li><li class="chip">Feeds the lab</li></ul>
+  </div>
+
+  <section>
+    <p>This module has more service names than any other in the course, and the exam leans on that: many security questions are really "which of these five similar-sounding services does this job?" The way through is not a list. It is three questions you ask of every scenario.</p>
+    <ol>
+      <li><strong>Protect:</strong> who can read the data, and who controls the key that makes it readable?</li>
+      <li><strong>Block:</strong> at which layer (edge, load balancer, subnet, instance) should the bad traffic stop?</li>
+      <li><strong>Detect and prove:</strong> what is watching, what does it watch, and how do you show an auditor what happened?</li>
+    </ol>
+    <p>The page follows that order. Courtside appears where it helps: the platform stores scouting reports that teams must not read about each other, a public API that fans hammer on game night, and a league office that has to answer to an auditor.</p>
+  </section>
+
+  <section>
+    <h2 id="at-rest">At rest and in transit</h2>
+    <p>Encryption <em>in transit</em> protects data while it moves between two points: browser to load balancer, service to database. On AWS that almost always means TLS (Transport Layer Security), and the certificates come from AWS Certificate Manager. Encryption <em>at rest</em> protects data where it is stored: an S3 object, an EBS volume, a database file. On AWS that almost always means AWS Key Management Service (KMS).</p>
+    <p>The two protect against different threats, which is why a question can ask for one and not the other.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>In transit</th><th>At rest</th></tr></thead>
+      <tbody>
+        <tr><th>Threat it stops</th><td>Someone reading or altering traffic on the network path</td><td>Someone who gets the disk, the snapshot or the object without permission to use the key</td></tr>
+        <tr><th>Usual AWS tool</th><td>TLS with ACM certificates; VPN or MACsec for links</td><td>KMS keys used by the storage service; CloudHSM when you must hold the keys</td></tr>
+        <tr><th>How you enforce it</th><td>HTTPS listeners, <code>aws:SecureTransport</code> condition in bucket policies, <code>rds.force_ssl</code>-style parameters</td><td>Default encryption settings, account-level "encrypt new EBS volumes", Config rules that flag unencrypted resources</td></tr>
+        <tr><th>Courtside</th><td>Fans reach the API only over HTTPS</td><td>Scouting reports in S3 are encrypted with a key each team cannot use for another team's data</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout why"><span class="label">Why</span><p>Encryption at rest is only as strong as the control on the key. If every role in the account can call <code>kms:Decrypt</code>, encryption still protects a stolen disk, but it does nothing against a role that should not read the data. That is why the rest of this section is about key policies, not ciphers.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Encrypt data in transit between clients and S3" is not answered by turning on SSE-KMS; that is at rest. The transit answer is a bucket policy that denies any request where <code>aws:SecureTransport</code> is false.</p></div>
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A bucket uses SSE-KMS. A question asks how to make sure no client can upload over plain HTTP. What do you add?</summary>
+        <div class="reveal-body"><p>A bucket policy statement that denies all S3 actions when <code>aws:SecureTransport</code> is <code>false</code>. Server-side encryption covers storage, not the network hop.</p></div></details>
+      <details class="reveal"><summary>Why does encryption at rest not protect against an over-permissive IAM role?</summary>
+        <div class="reveal-body"><p>Because the service decrypts transparently for any caller who is allowed both the data action and the key's <code>kms:Decrypt</code>. The protection comes from who may use the key, not from the encryption itself.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="kms">KMS: keys, policies and envelopes</h2>
+    <p>First, the box the keys live in. A <strong>hardware security module (HSM)</strong> is a dedicated, tamper-resistant computer whose only job is to store cryptographic keys and use them. A key goes in and never comes out in readable form: you hand the HSM data, it encrypts, decrypts or signs it inside itself, and it hands back only the result. Opening the case or probing the chips makes it wipe its keys. So stealing a server, a backup or a memory dump never yields the key, which is why banks, card networks and certificate authorities have used HSMs for decades. <strong>FIPS 140</strong> is the US government standard that certifies them; Level 3 means certified tamper-resistant hardware, and that is the number exam questions quote.</p>
+    <p>KMS is a managed service that holds keys inside hardware security modules (HSMs) and never lets the key material leave them in plain form. You never download a KMS key. You send data or a data key to KMS and it performs the operation for you, after checking your permission and writing a CloudTrail event. Those two facts, "the key stays in KMS" and "every use is checked and logged", explain almost every KMS behaviour on the exam.</p>
+
+    <h3>Three kinds of key ownership</h3>
+    <p>Any encryption system has to settle two things about a key: where it lives, and who decides how it is used (who may use it, when it changes, when it is deleted). KMS gives three answers, and these are AWS's official names. Two of them sound almost the same, so read them this way:</p>
+    <ul>
+      <li><strong>AWS owned</strong>: AWS owns the key and keeps it in an account AWS runs. You never see it.</li>
+      <li><strong>… managed</strong>: the key sits in <em>your</em> account, and the word in front says who writes its rules. An <strong>AWS managed</strong> key is written by AWS and named <code>aws/&lt;service&gt;</code>. A <strong>customer managed</strong> key is written by you.</li>
+    </ul>
+    <p>The question that decides most exam answers is: <em>can I edit this key's policy?</em> Only for a customer managed key. Separately, "S3 managed keys" (SSE-S3) are not KMS keys at all; S3 handles them itself, and the storage section below covers them.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>AWS owned key</th><th>AWS managed key</th><th>Customer managed key</th></tr></thead>
+      <tbody>
+        <tr><th>Where it lives</th><td>In an AWS service account; you never see it</td><td>In your account, named like <code>aws/s3</code>, <code>aws/ebs</code></td><td>In your account; you create it</td></tr>
+        <tr><th>Key policy</th><td>Not visible</td><td>Written by AWS; you cannot change it</td><td>Yours to write</td></tr>
+        <tr><th>Use in CloudTrail</th><td>Not logged in your account</td><td>Logged</td><td>Logged</td></tr>
+        <tr><th>Rotation</th><td>AWS decides</td><td>Automatic, every year</td><td>Optional automatic rotation, on-demand rotation, or manual</td></tr>
+        <tr><th>Cross-account use</th><td>No</td><td>No, because you cannot edit its policy</td><td>Yes, through the key policy (and grants)</td></tr>
+        <tr><th>Cost</th><td>None</td><td>No monthly fee; requests may be charged</td><td>Monthly fee per key plus requests</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>If the question needs any of: control of who may use the key, cross-account access, disabling or deleting the key, a custom rotation schedule, or auditing every use, the answer is a customer managed key. The AWS managed key gives you encryption with none of those controls.</p></div>
+
+    <h3>Key policies and grants</h3>
+    <p>KMS is unusual among AWS services: the key policy is the primary access control. In most services an IAM policy alone can grant access. For a KMS key, an IAM policy works only if the key policy allows it, which the default key policy does with a statement that trusts the account root (<code>arn:aws:iam::111122223333:root</code>). That statement does not mean "only the root user". It means "let IAM policies in this account decide".</p>
+    <p>If you delete that statement and name only specific roles, IAM policies in the account stop mattering for this key. That is how you lock a key to the scouting team's role, and also how people lock themselves out; KMS warns about it for that reason.</p>
+    <p><strong>Grants</strong> are a second, narrower mechanism: a temporary, programmatic permission for one principal to use one key for listed operations. AWS services use grants under the hood. When you attach an encrypted EBS volume, EBS creates a grant so the EC2 host can decrypt the volume's data key for as long as the volume is attached, then retires it. You rarely write grants yourself on the exam; you need to recognise them as "delegated, revocable, per-use permission that a service creates for you".</p>
+
+    <h3>Envelope encryption</h3>
+    <p>Encryption at rest turns data into ciphertext with a key, which leaves the question of where to keep that key. Next to the data is pointless: whoever steals the disk gets both. Inside KMS is safe, but KMS sits behind a network call and its <code>Encrypt</code> call takes at most 4 KB, so you cannot push a 5 GB video through it.</p>
+    <p><strong>Envelope encryption</strong> uses two layers of keys. A fresh <em>data key</em> encrypts the data locally, at any size. The KMS key encrypts only that small data key, which is all KMS ever sees. Think of a chest locked with a padlock, with the padlock's key sealed in an envelope that only the bank can open, taped to the chest.</p>
+    <ul>
+      <li><strong>Write:</strong> the service calls <code>GenerateDataKey</code> and gets the data key twice, plaintext and encrypted. It encrypts the data with the plaintext copy, throws that copy away, and stores the encrypted copy beside the ciphertext (for S3, in the object's metadata).</li>
+      <li><strong>Read:</strong> the service sends the encrypted data key to KMS <code>Decrypt</code>, gets the plaintext key back, decrypts locally, and throws the key away again.</li>
+    </ul>
+    <p>Every read therefore passes through KMS, which checks the key policy and logs the call. That is why the key policy acts as a second door on the data, after the bucket policy.</p>
+
+    <figure class="diagram dp-fig">
+      <svg viewBox="0 0 760 330" role="img" aria-labelledby="fig-dp-env-title">
+        <title id="fig-dp-env-title">Envelope encryption: KMS returns a plaintext data key and an encrypted copy; the service encrypts the data locally and stores the encrypted data key beside the ciphertext</title>
+        <defs>
+          <marker id="dp-ah-env" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="dp-ah-env-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-zone" x="20" y="20" width="220" height="140" rx="10"/>
+        <text class="d-muted" x="34" y="42">AWS KMS (inside HSMs)</text>
+        <rect class="d-box-accent" x="50" y="60" width="160" height="56" rx="8"/>
+        <text class="d-title" x="130" y="84" text-anchor="middle">KMS key</text>
+        <text class="d-muted" x="130" y="102" text-anchor="middle">never leaves KMS</text>
+        <text class="d-muted" x="130" y="142" text-anchor="middle">checks policy, logs call</text>
+
+        <rect class="d-box" x="300" y="60" width="180" height="56" rx="8"/>
+        <text class="d-title" x="390" y="84" text-anchor="middle">Service (S3, EBS)</text>
+        <text class="d-muted" x="390" y="102" text-anchor="middle">calls GenerateDataKey</text>
+        <path class="d-line-accent" d="M300 78H216" marker-end="url(#dp-ah-env-acc)"/>
+        <path class="d-line" d="M210 100H294" marker-end="url(#dp-ah-env)"/>
+        <text class="d-accent" x="256" y="70" text-anchor="middle">1</text>
+        <text class="d-muted" x="256" y="118" text-anchor="middle">2</text>
+
+        <rect class="d-box-info" x="540" y="30" width="200" height="44" rx="8"/>
+        <text x="640" y="57" text-anchor="middle">Plaintext data key</text>
+        <rect class="d-box" x="540" y="104" width="200" height="44" rx="8"/>
+        <text x="640" y="131" text-anchor="middle">Encrypted data key</text>
+        <path class="d-line" d="M480 80L534 54" marker-end="url(#dp-ah-env)"/>
+        <path class="d-line" d="M480 96L534 124" marker-end="url(#dp-ah-env)"/>
+
+        <rect class="d-box" x="300" y="210" width="180" height="50" rx="8"/>
+        <text x="390" y="240" text-anchor="middle">Your data</text>
+        <path class="d-line" d="M740 52H752V180H390V204" marker-end="url(#dp-ah-env)"/>
+        <text class="d-muted" x="520" y="172" text-anchor="middle">3 encrypt locally, then discard</text>
+
+        <rect class="d-zone" x="530" y="200" width="210" height="110" rx="10"/>
+        <text class="d-muted" x="544" y="222">What is stored</text>
+        <rect class="d-box-allow" x="544" y="232" width="182" height="30" rx="6"/>
+        <text x="635" y="252" text-anchor="middle">Ciphertext</text>
+        <rect class="d-box" x="544" y="268" width="182" height="30" rx="6"/>
+        <text x="635" y="288" text-anchor="middle">Encrypted data key</text>
+        <path class="d-line" d="M480 235H524" marker-end="url(#dp-ah-env)"/>
+        <text class="d-muted" x="150" y="240" text-anchor="middle">To read: send the encrypted</text>
+        <text class="d-muted" x="150" y="258" text-anchor="middle">data key to KMS Decrypt,</text>
+        <text class="d-muted" x="150" y="276" text-anchor="middle">get the plaintext key back</text>
+      </svg>
+      <figcaption>Only the small data key ever travels to KMS. Whoever cannot call Decrypt on the KMS key holds ciphertext and a locked key, and nothing else.</figcaption>
+    </figure>
+
+    <div class="callout why"><span class="label">Why</span><p>Envelope encryption keeps bulk data off the network to KMS (fast, and no size limit), and it means rotating or disabling one KMS key controls access to terabytes without re-encrypting them. Disabling the key makes every stored data key undecryptable at once. Rotation only changes the outer seal: KMS keeps the old key material, so old envelopes still open.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Encrypt large files in our application with KMS" means <code>GenerateDataKey</code> and local encryption, not the <code>Encrypt</code> call. "An SSE-KMS bucket is throttled by KMS or the KMS bill is too high" means <strong>S3 Bucket Keys</strong>: S3 gets one bucket-level key from KMS and makes each object's data key from it, cutting KMS requests by up to 99%. Lab 9's scouting bucket turns it on.</p></div>
+
+    <h3>Rotation</h3>
+    <p>Automatic rotation creates new key material for the same key ID and keeps the old material, so data encrypted years ago still decrypts. Nothing in your application changes and nothing is re-encrypted. Customer managed symmetric keys can rotate automatically on a schedule you set (yearly by default) or on demand; AWS managed keys rotate every year and you cannot change that.</p>
+    <p>Manual rotation means creating a new key and pointing an alias at it. Applications that use the alias pick up the new key; you must keep the old key enabled for as long as old data needs it. This is the classic answer for keys where automatic rotation does not apply: asymmetric keys, keys in a custom key store, and keys with imported key material. (Since 2025, an imported key can also rotate on demand: import new material into the same key, then call <code>RotateKeyOnDemand</code>. Exam questions usually still expect the new-key-and-alias answer.)</p>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Rotate the key every year with the least effort" does not need a Lambda function or a new key. It needs automatic rotation turned on for the customer managed key. Answers that re-encrypt all data are doing work that rotation was designed to avoid.</p></div>
+
+    <h3>Multi-Region keys</h3>
+    <p>A KMS key is Regional: it never leaves the Region it was created in. A multi-Region key is a set of keys in different Regions that share the same key ID and key material, so ciphertext made in <code>us-west-2</code> decrypts with the replica in <code>eu-west-1</code> without a call back across Regions. Each replica is still its own resource with its own key policy.</p>
+    <p>You create a <strong>primary</strong> key and replicate it to the Regions you choose; each <strong>replica</strong> has its own key policy, aliases and monthly fee, rotation is driven from the primary, and a replica can be promoted to primary if the primary's Region is lost. A key must be created as multi-Region; an existing single-Region key cannot be converted.</p>
+    <p>You rarely need one when an AWS service moves the data. S3 Cross-Region Replication, EBS snapshot copy and RDS cross-Region replicas re-encrypt with a key you name in the destination Region. Multi-Region keys matter when <em>your own code</em> encrypts data that travels between Regions.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Multi-Region keys are for data that moves between Regions encrypted (global tables, cross-Region disaster recovery, client-side encryption in several Regions). For data that never leaves a Region, a single-Region key is simpler and AWS recommends it.</p></div>
+
+    <h3>Imported key material</h3>
+    <p>You can create a key with no material and import your own (often called bring your own key). You then own durability: you can set the material to expire, delete it immediately, and you must keep a copy, because AWS cannot recover it. Choose this when a policy says the key must be generated in your own HSM or that you must be able to remove it from AWS instantly. It is more operational work, which is why it is rarely the "least overhead" answer.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A role has an IAM policy allowing <code>kms:Decrypt</code> on a key, but calls fail with access denied. The key policy names only the security team's role. Why?</summary>
+        <div class="reveal-body"><p>The key policy is the primary control. Without the statement that delegates to the account (trusting the account root), IAM policies in the account have no effect on that key.</p></div></details>
+      <details class="reveal"><summary>After a year of automatic rotation, can objects written before rotation still be read?</summary>
+        <div class="reveal-body"><p>Yes. Rotation adds new material under the same key ID and keeps the old material; KMS picks the right one from the ciphertext's metadata.</p></div></details>
+      <details class="reveal"><summary>Why is 4 KB not a limit on the size of S3 objects you can encrypt with KMS?</summary>
+        <div class="reveal-body"><p>S3 uses envelope encryption. KMS only generates and decrypts the data key; the object itself is encrypted by S3 with that data key.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="kms-services">How services use KMS, and crossing accounts</h2>
+    <p>Each storage service hides the envelope differently, and the exam probes the edges where that hiding shows.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>S3</th><th>EBS</th><th>RDS and Aurora</th></tr></thead>
+      <tbody>
+        <tr><th>Options</th><td>SSE-S3 (S3-managed keys, the default for new objects since January 2023; older exam questions may still treat encryption as opt-in), SSE-KMS, DSSE-KMS (two layers), SSE-C (you send the key with each request), client-side</td><td>Encrypted with an AWS managed or customer managed KMS key; account setting can force encryption of every new volume</td><td>Encrypted storage, automated backups, snapshots and replicas with a KMS key</td></tr>
+        <tr><th>When you choose</th><td>Per bucket default, overridable per object</td><td>At volume creation</td><td>At instance or cluster creation only</td></tr>
+        <tr><th>The edge case</th><td>SSE-KMS at high request rates can hit KMS request quotas; S3 Bucket Keys cut KMS calls (and cost) by deriving object keys from a bucket-level key</td><td>Snapshots of an encrypted volume are encrypted; volumes made from them are encrypted. You can change the key while copying a snapshot</td><td>You cannot turn on encryption for an existing unencrypted database. Snapshot it, copy the snapshot with encryption, restore from the copy</td></tr>
+        <tr><th>Who you can share with</th><td>Other accounts, if both bucket policy and key policy allow them</td><td>Encrypted snapshots can be shared only if they use a customer managed key, and the other account is allowed in the key policy</td><td>Same as EBS: share snapshots encrypted with a customer managed key</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Share an encrypted snapshot with the disaster-recovery account" fails if the snapshot uses the AWS managed key (<code>aws/ebs</code> or <code>aws/rds</code>), because you cannot add the other account to that key's policy. Copy the snapshot with a customer managed key first, then share it.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>SSE-C means you manage the key outside AWS and send it with every request over HTTPS; S3 does not store it. It is the answer to "the company must manage keys itself and AWS must not store them", not to "least operational overhead". Current reality: since April 2026 S3 disables SSE-C by default on new buckets (and on existing buckets in accounts that never used it), so you must enable it on the bucket first; the 2022 exam assumes it simply works.</p></div>
+
+    <h3>Cross-account access: two doors</h3>
+    <p>Reading encrypted data from another account needs permission at both the data and the key, and each of those needs both sides to agree. That is four checks in all, and missing any one fails with access denied.</p>
+
+    <figure class="diagram dp-fig">
+      <svg viewBox="0 0 760 300" role="img" aria-labelledby="fig-dp-xacct-title">
+        <title id="fig-dp-xacct-title">A cross-account read of an SSE-KMS object needs the bucket policy and key policy in the owning account and an IAM policy in the reading account that allows both the S3 and KMS actions</title>
+        <defs>
+          <marker id="dp-ah-x" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-allow" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="dp-ah-x-deny" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-deny" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-zone" x="20" y="20" width="250" height="260" rx="10"/>
+        <text class="d-muted" x="34" y="42">Scouting account (reader)</text>
+        <rect class="d-box" x="45" y="60" width="200" height="50" rx="8"/>
+        <text class="d-title" x="145" y="90" text-anchor="middle">Scout role</text>
+        <rect class="d-box-info" x="45" y="140" width="200" height="120" rx="8"/>
+        <text class="d-title" x="145" y="164" text-anchor="middle">IAM policy must allow</text>
+        <text class="d-mono" x="145" y="192" text-anchor="middle">s3:GetObject</text>
+        <text class="d-mono" x="145" y="214" text-anchor="middle">kms:Decrypt</text>
+        <text class="d-muted" x="145" y="240" text-anchor="middle">on the other account's ARNs</text>
+
+        <rect class="d-zone" x="490" y="20" width="250" height="260" rx="10"/>
+        <text class="d-muted" x="504" y="42">Data account (owner)</text>
+        <rect class="d-box" x="515" y="60" width="200" height="50" rx="8"/>
+        <text class="d-title" x="615" y="84" text-anchor="middle">Bucket policy</text>
+        <text class="d-muted" x="615" y="101" text-anchor="middle">allows scouting account</text>
+        <rect class="d-box-accent" x="515" y="150" width="200" height="50" rx="8"/>
+        <text class="d-title" x="615" y="174" text-anchor="middle">Key policy</text>
+        <text class="d-muted" x="615" y="191" text-anchor="middle">allows scouting account</text>
+        <text class="d-muted" x="615" y="236" text-anchor="middle">Must be a customer</text>
+        <text class="d-muted" x="615" y="254" text-anchor="middle">managed key</text>
+
+        <path class="d-line-allow" d="M245 85H509" marker-end="url(#dp-ah-x)"/>
+        <text class="d-allow" x="377" y="76" text-anchor="middle">GetObject: door 1</text>
+        <path class="d-line-deny" d="M245 175H509" marker-end="url(#dp-ah-x-deny)"/>
+        <text class="d-deny" x="377" y="166" text-anchor="middle">Decrypt: door 2</text>
+        <text class="d-muted" x="377" y="198" text-anchor="middle">the usual missing piece</text>
+      </svg>
+      <figcaption>S3 calls KMS on the reader's behalf, so the reader needs permission on the key as well as the bucket. Fixing only the bucket policy leaves door 2 shut.</figcaption>
+    </figure>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>The bucket policy allows the scouting account, the scout role's IAM policy allows <code>s3:GetObject</code>, and the read still fails. Objects use SSE-KMS with a customer managed key. What is missing?</summary>
+        <div class="reveal-body"><p><code>kms:Decrypt</code>: in the key policy for the scouting account, and in the scout role's IAM policy for that key ARN. S3 needs the key to return plaintext.</p></div></details>
+      <details class="reveal"><summary>How do you encrypt an existing unencrypted RDS instance?</summary>
+        <div class="reveal-body"><p>Take a snapshot, copy it with encryption enabled and a KMS key chosen, restore a new instance from the encrypted copy, and cut over. Encryption is fixed at creation.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="cloudhsm">CloudHSM: when you must hold the keys</h2>
+    <p>AWS CloudHSM gives you dedicated, single-tenant HSMs in your VPC. AWS manages the hardware and its availability; you manage the users, the keys and the cluster. AWS cannot use or see your keys. You talk to it with standard crypto interfaces, not with the KMS API. These are libraries an application already uses to reach any HSM, so code written for an HSM in your own data center can point at CloudHSM instead: <strong>PKCS #11</strong> (the common C/C++ interface), <strong>JCE</strong> (Java Cryptography Extension, Java's), <strong>CNG</strong> (Cryptography API: Next Generation, Windows'), and OpenSSL (the library most Linux web servers use for TLS).</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>KMS</th><th>CloudHSM</th></tr></thead>
+      <tbody>
+        <tr><th>Tenancy</th><td>Multi-tenant service on AWS-managed HSMs</td><td>Single-tenant HSMs in your VPC</td></tr>
+        <tr><th>Who controls key users</th><td>IAM and key policies</td><td>You, through HSM users the cloud provider cannot administer</td></tr>
+        <tr><th>Integration</th><td>Native in almost every AWS service</td><td>Your applications; services only through a KMS custom key store</td></tr>
+        <tr><th>Availability</th><td>Managed by AWS</td><td>You add HSMs across AZs in a cluster</td></tr>
+        <tr><th>Typical trigger</th><td>Default for encryption at rest</td><td>"Exclusive control", "single-tenant", "AWS must have no access", Oracle TDE, SSL offload with your own HSM, a regulator that names HSM ownership</td></tr>
+      </tbody>
+    </table></div>
+    <p>Two trigger phrases in that last row need a definition. <strong>Oracle TDE</strong> (Transparent Data Encryption) is the Oracle database's built-in encryption of its data files; it can keep its master key in an HSM, so "Oracle TDE with keys in an HSM we control" points to CloudHSM. <strong>SSL/TLS offload</strong> means moving the expensive part of HTTPS (the private-key operations in each handshake) off the web servers and onto an HSM, so the site's private key never sits on a web server's disk.</p>
+    <p>A <strong>custom key store</strong> joins the two: KMS keys whose material lives in your CloudHSM cluster. AWS services keep calling the KMS API, and the cryptography happens in HSMs you control. It costs more and adds work (if the cluster is down, the keys are unusable), so choose it only when the requirement says so.</p>
+    <div class="callout trap"><span class="label">Exam trap</span><p>Older study material says "FIPS 140-2 Level 3 means CloudHSM". KMS's own HSMs are now validated at FIPS 140-3 Level 3 as well, so a FIPS level alone no longer separates them. Look for single tenancy and exclusive control of the keys; those still point only at CloudHSM.</p></div>
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>The league's regulator requires that no cloud provider staff can ever use the encryption keys, but the team wants S3 and EBS to keep encrypting natively. What fits?</summary>
+        <div class="reveal-body"><p>A KMS custom key store backed by a CloudHSM cluster. Services keep using KMS; the key material lives in single-tenant HSMs you control.</p></div></details>
+      <details class="reveal"><summary>Why is CloudHSM rarely the "least operational overhead" answer?</summary>
+        <div class="reveal-body"><p>You manage HSM users, key backups and cluster sizing across AZs, and you integrate it with your code. KMS does all of that for you.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="acm">ACM: certificates for TLS</h2>
+    <p>TLS encrypts the connection, but the client also needs proof of who is on the other end. The server holds a <strong>private key</strong> it never shares and hands out the matching <strong>public key</strong>, which can check signatures the private key makes. A <strong>certificate</strong> ties that public key to a domain name for a fixed period and is signed by a <strong>certificate authority (CA)</strong>, a company that checked who owns the domain and that browsers trust from a built-in list. Think of a passport: the name and photo are the domain and public key, and the government's stamp is the CA's signature. <strong>X.509</strong> is just the name of the standard certificate format; in practice every TLS certificate is an X.509 certificate. To <strong>terminate TLS</strong> is to be the place where the encrypted connection ends and traffic is decrypted, such as a load balancer in front of your instances.</p>
+    <p>AWS Certificate Manager (ACM) issues and stores X.509 certificates and attaches them to AWS services that terminate TLS. Its value is renewal: an ACM certificate attached to a supported service renews and redeploys itself, so nobody gets paged when a certificate expires on a Sunday.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Public certificate</th><th>Private certificate</th></tr></thead>
+      <tbody>
+        <tr><th>Trusted by</th><td>Browsers and the public internet</td><td>Only clients that trust your private CA</td></tr>
+        <tr><th>Issued by</th><td>ACM, after you prove you control the domain (DNS or email validation)</td><td>AWS Private CA, which you create and pay for</td></tr>
+        <tr><th>Cost</th><td>Free for use with integrated services</td><td>Private CA has a monthly charge plus per certificate</td></tr>
+        <tr><th>Used for</th><td>Public sites and APIs</td><td>Internal services, mutual TLS, devices</td></tr>
+      </tbody>
+    </table></div>
+    <p>A <strong>private CA</strong> is a CA that only your own machines trust, for names browsers never see. <strong>Mutual TLS</strong> means the client presents a certificate too, so both sides prove who they are; it is common between internal services and for devices.</p>
+    <p><strong>Where they attach:</strong> CloudFront, Application and Network Load Balancers, API Gateway custom domains, App Runner (closed to new customers since April 2026; the 2022 exam may still list it) and a few others. Not directly to an EC2 instance's web server: the classic design terminates TLS at the load balancer or CloudFront with an ACM certificate, and if traffic must stay encrypted to the instance, the instance uses its own certificate behind the load balancer.</p>
+    <p><strong>Regional scope:</strong> ACM certificates are Regional resources. A certificate for an ALB must be in the ALB's Region. A certificate for CloudFront must be in <code>us-east-1</code>, because CloudFront is a global service configured from that Region.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>CloudFront certificate: request it in us-east-1. Load balancer certificate: request it in the load balancer's Region. Use DNS validation so renewal needs nobody.</p></div>
+    <div class="callout why"><span class="label">Why</span><p>DNS validation works by a CNAME record that stays in place; ACM checks it again at renewal and renews without asking. Email validation needs a person to click a link every time, which is exactly the failure ACM exists to remove.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>A certificate imported into ACM (one issued elsewhere) is not renewed by ACM. ACM can only warn you before it expires, through EventBridge and the Health dashboard. Automatic renewal applies to certificates ACM issued.</p></div>
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>The Courtside API runs behind an ALB in eu-west-1 and CloudFront in front of it, both on HTTPS. How many ACM certificates, and where?</summary>
+        <div class="reveal-body"><p>Two: one in us-east-1 for the CloudFront distribution and one in eu-west-1 for the ALB. Certificates are Regional and CloudFront reads only from us-east-1.</p></div></details>
+      <details class="reveal"><summary>Internal microservices must use mutual TLS with certificates that browsers need not trust. What issues them?</summary>
+        <div class="reveal-body"><p>AWS Private CA, with private certificates managed through ACM. Public certificates are for names on the public internet.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="secrets">Secrets Manager and Parameter Store</h2>
+    <p>Both store a value your code needs at run time instead of in the code or an environment file. Both encrypt with KMS, both are controlled by IAM, both log access in CloudTrail. The difference is what they do with the value after you store it.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Secrets Manager</th><th>Systems Manager Parameter Store</th></tr></thead>
+      <tbody>
+        <tr><th>Built for</th><td>Credentials that should change: database passwords, API keys</td><td>Configuration and simple secrets: feature flags, URLs, a token that rarely changes</td></tr>
+        <tr><th>Rotation</th><td>Built in: AWS-provided rotation function templates for RDS, Aurora, Redshift and DocumentDB (or managed rotation with no Lambda when RDS manages the master password); your own Lambda function for anything else</td><td>None built in; you would build it</td></tr>
+        <tr><th>Database integration</th><td>RDS and Aurora can manage the master password in Secrets Manager for you</td><td>No</td></tr>
+        <tr><th>Cross-account and Region</th><td>Resource policies for cross-account; replicate secrets to other Regions</td><td>Advanced tier parameters can be shared; no replication</td></tr>
+        <tr><th>Cost</th><td>Per secret per month plus API calls</td><td>Standard tier free; advanced tier charged</td></tr>
+        <tr><th>Secret type</th><td>Always encrypted</td><td><code>SecureString</code> is encrypted; <code>String</code> is not</td></tr>
+      </tbody>
+    </table></div>
+    <p>Rotation with Secrets Manager works in four steps (create a new version, set it on the database, test it, mark it current), and staging labels (<code>AWSCURRENT</code>, <code>AWSPENDING</code>, <code>AWSPREVIOUS</code>) let applications keep reading the working password throughout. Applications should fetch the secret at run time and cache it briefly, never copy it into configuration at deploy time, or the first rotation breaks them.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>"Rotate automatically" or "database credentials" points to Secrets Manager. "Store configuration cheaply" or "hierarchical parameters" points to Parameter Store.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>Parameter Store can hold a database password as a SecureString, so it is a plausible distractor. It fails the moment the question says the password must rotate on a schedule with minimal effort.</p></div>
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>The league office wants the Courtside database password rotated every 30 days with no custom code. Which service and setting?</summary>
+        <div class="reveal-body"><p>Secrets Manager with a 30-day rotation schedule: either let RDS manage the master password in Secrets Manager (managed rotation, no Lambda at all) or turn on rotation with the AWS-provided RDS rotation function template. Neither needs code you write.</p></div></details>
+      <details class="reveal"><summary>Why should an application read the secret at run time rather than at deploy time?</summary>
+        <div class="reveal-body"><p>Because rotation changes the value. A copy baked in at deploy time becomes wrong at the next rotation.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="edge">Edge and network protection</h2>
+    <p>Four services filter traffic. They are not alternatives; they sit at different layers and see different things. Placing each one on the request path is the fastest way to tell them apart.</p>
+
+    <figure class="diagram dp-fig">
+      <svg viewBox="0 0 760 330" role="img" aria-labelledby="fig-dp-edge-title">
+        <title id="fig-dp-edge-title">Layers on the request path: Shield at the edge, WAF on CloudFront, ALB or API Gateway, Network Firewall at the VPC subnet boundary, security groups at the instance, with Firewall Manager applying policies across accounts</title>
+        <defs>
+          <marker id="dp-ah-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-box" x="20" y="110" width="90" height="50" rx="8"/>
+        <text x="65" y="140" text-anchor="middle">Internet</text>
+        <path class="d-line" d="M110 135H146" marker-end="url(#dp-ah-edge)"/>
+
+        <rect class="d-box-info" x="150" y="100" width="130" height="70" rx="8"/>
+        <text class="d-title" x="215" y="126" text-anchor="middle">CloudFront</text>
+        <text class="d-muted" x="215" y="146" text-anchor="middle">or API Gateway</text>
+        <path class="d-line" d="M280 135H316" marker-end="url(#dp-ah-edge)"/>
+
+        <rect class="d-box-info" x="320" y="100" width="110" height="70" rx="8"/>
+        <text class="d-title" x="375" y="140" text-anchor="middle">ALB</text>
+        <path class="d-line" d="M430 135H466" marker-end="url(#dp-ah-edge)"/>
+
+        <rect class="d-zone" x="305" y="60" width="435" height="130" rx="10"/>
+        <text class="d-muted" x="319" y="80">VPC</text>
+        <rect class="d-box-info" x="484" y="100" width="110" height="70" rx="8"/>
+        <text class="d-title" x="539" y="130" text-anchor="middle">Firewall</text>
+        <text class="d-title" x="539" y="148" text-anchor="middle">subnet</text>
+        <path class="d-line" d="M594 135H620" marker-end="url(#dp-ah-edge)"/>
+        <rect class="d-box" x="624" y="100" width="104" height="70" rx="8"/>
+        <text class="d-title" x="676" y="140" text-anchor="middle">Instances</text>
+
+        <rect class="d-box-accent" x="150" y="20" width="280" height="34" rx="8"/>
+        <text x="290" y="42" text-anchor="middle">Shield: DDoS, layers 3 and 4</text>
+        <path class="d-line-accent" d="M215 54V98M375 54V98"/>
+
+        <rect class="d-box-allow" x="150" y="200" width="280" height="34" rx="8"/>
+        <text x="290" y="222" text-anchor="middle">WAF: HTTP rules, layer 7</text>
+        <path class="d-line-accent" d="M215 172V198M375 172V198"/>
+
+        <rect class="d-box-allow" x="484" y="236" width="110" height="34" rx="8"/>
+        <text x="539" y="258" text-anchor="middle">Network Firewall</text>
+        <path class="d-line-accent" d="M539 172V234"/>
+        <rect class="d-box-allow" x="624" y="236" width="104" height="34" rx="8"/>
+        <text x="676" y="258" text-anchor="middle">Security group</text>
+        <path class="d-line-accent" d="M676 172V234"/>
+
+        <rect class="d-box-new" x="150" y="284" width="578" height="34" rx="8"/>
+        <text x="439" y="306" text-anchor="middle">Firewall Manager: pushes WAF, Shield, NFW and SG policies across every account</text>
+      </svg>
+      <figcaption>Shield and WAF act at the edge and at the load balancer, before traffic reaches your instances; Network Firewall and security groups act inside the VPC. Firewall Manager does not filter anything itself. Network Firewall can also sit in front of the load balancer, with ingress routing from the internet gateway; both placements are valid.</figcaption>
+    </figure>
+
+    <h3>AWS WAF</h3>
+    <p>A web application firewall reads HTTP requests: headers, URI, query string, body, source IP, country. A web ACL holds rules, each with an action (allow, block, count, CAPTCHA or challenge). Three kinds of rule matter for the exam:</p>
+    <ul>
+      <li><strong>Match rules</strong> you write: block an IP set, allow only some countries, block a path.</li>
+      <li><strong>Managed rule groups</strong> from AWS or Marketplace sellers: the core rule set, known bad inputs, SQL injection, IP reputation, bot control. You get protection against common exploits without writing patterns, and the provider keeps them current.</li>
+      <li><strong>Rate-based rules</strong>: count requests per source (IP, or a header, or a combination) over a rolling window and block sources above a limit. This is the WAF answer to a single client flooding an API or brute-forcing a login.</li>
+    </ul>
+    <p>WAF attaches to CloudFront, Application Load Balancers, API Gateway REST APIs, AppSync GraphQL APIs, Cognito user pools, App Runner (closed to new customers since April 2026) and Verified Access. It does not attach to a Network Load Balancer or an EC2 instance, because those do not see requests as HTTP.</p>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Block SQL injection on an application behind a Network Load Balancer" has no WAF answer at the NLB. Put CloudFront or an ALB in front and attach WAF there, or filter inside the VPC with Network Firewall's intrusion prevention rules.</p></div>
+
+    <h3>Shield Standard and Shield Advanced</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Shield Standard</th><th>Shield Advanced</th></tr></thead>
+      <tbody>
+        <tr><th>Cost</th><td>Free, on for every account</td><td>Paid subscription with a one-year commitment, per organization, plus data transfer</td></tr>
+        <tr><th>Protects</th><td>Common layer 3 and 4 attacks (SYN floods, UDP reflection) against all AWS endpoints</td><td>Named resources: CloudFront, Route 53 hosted zones, Global Accelerator, ALB, NLB via Elastic IP, EC2 Elastic IPs</td></tr>
+        <tr><th>Extras</th><td>None</td><td>Shield Response Team (SRT) help during attacks, DDoS cost protection (credits for scaling charges), detailed attack visibility, automatic layer 7 mitigation using WAF, WAF included for protected resources</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Shield Advanced appears when the question mentions DDoS plus any of: expert help during an attack, protection against the bill from scaling under attack, or attack reporting. Plain "protect against DDoS" with nothing else is already covered by Shield Standard and good architecture (CloudFront, Route 53, Auto Scaling).</p></div>
+
+    <h3>Firewall Manager and Network Firewall</h3>
+    <p><strong>AWS Firewall Manager</strong> is the organization-wide policy engine. You write a policy once (this WAF web ACL on every ALB tagged <code>public</code>; this security group baseline on every VPC) and it applies the policy to current and future resources in every account, and reports what does not comply. It requires AWS Organizations and AWS Config, since it learns about resources from Config. It is the answer whenever the question says "across all accounts" and "automatically for new resources".</p>
+    <p><strong>AWS Network Firewall</strong> is a managed, stateful firewall you insert in the VPC's routing, in its own subnet. It inspects all traffic types, not only HTTP: stateful rules, domain allow and deny lists for outbound traffic (only let instances reach <code>*.courtside.example</code> and package mirrors), and Suricata-compatible intrusion prevention signatures. Choose it when the requirement is about traffic in and out of a VPC, especially egress filtering by domain, which neither security groups nor network ACLs can express.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Security group</th><th>Network ACL</th><th>Network Firewall</th><th>WAF</th></tr></thead>
+      <tbody>
+        <tr><th>Layer</th><td>3 and 4, per ENI</td><td>3 and 4, per subnet</td><td>3 to 7, VPC routes</td><td>7, HTTP only</td></tr>
+        <tr><th>State</th><td>Stateful</td><td>Stateless</td><td>Stateful and stateless</td><td>Per request</td></tr>
+        <tr><th>Can say "deny"</th><td>No, allow only</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+        <tr><th>Knows domains, URIs</th><td>No</td><td>No</td><td>Domains (SNI, Host)</td><td>Full URI, headers, body</td></tr>
+      </tbody>
+    </table></div>
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>On game night one IP sends thousands of requests a minute to the Courtside API Gateway endpoint. Which control blocks just that client?</summary>
+        <div class="reveal-body"><p>A WAF rate-based rule on the API's web ACL. Security groups cannot attach to API Gateway, and Shield targets volumetric network attacks, not one noisy HTTP client.</p></div></details>
+      <details class="reveal"><summary>The security team wants a standard WAF web ACL on every public ALB in 40 accounts, including ALBs created next month. What do you use?</summary>
+        <div class="reveal-body"><p>Firewall Manager with a WAF policy scoped by tag or resource type. It needs Organizations and Config, and it applies to new resources automatically.</p></div></details>
+      <details class="reveal"><summary>Instances in private subnets may reach only two external domains. Which service can enforce that?</summary>
+        <div class="reveal-body"><p>Network Firewall with a domain allow list on the egress path. Security groups and network ACLs work on IP addresses and ports, not names.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="detection">Detection services: who watches what</h2>
+    <p>Five services produce or gather security findings. Each is defined by what it reads. Once you know the input, the finding follows.</p>
+
+    <figure class="diagram dp-fig">
+      <svg viewBox="0 0 760 340" role="img" aria-labelledby="fig-dp-detect-title">
+        <title id="fig-dp-detect-title">Detection services by input: GuardDuty reads logs and activity, Inspector reads software on workloads, Macie reads S3 object contents; all send findings to Security Hub, and Detective builds a graph for investigation</title>
+        <defs>
+          <marker id="dp-ah-det" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <text class="d-muted" x="110" y="26" text-anchor="middle">What it reads</text>
+        <text class="d-muted" x="350" y="26" text-anchor="middle">Service</text>
+        <text class="d-muted" x="620" y="26" text-anchor="middle">Where findings go</text>
+
+        <rect class="d-box" x="20" y="40" width="180" height="62" rx="8"/>
+        <text x="110" y="64" text-anchor="middle">CloudTrail, VPC Flow</text>
+        <text x="110" y="84" text-anchor="middle">Logs, DNS logs</text>
+        <rect class="d-box" x="20" y="122" width="180" height="62" rx="8"/>
+        <text x="110" y="146" text-anchor="middle">Packages and code on</text>
+        <text x="110" y="166" text-anchor="middle">EC2, ECR, Lambda</text>
+        <rect class="d-box" x="20" y="204" width="180" height="62" rx="8"/>
+        <text x="110" y="228" text-anchor="middle">Contents of objects</text>
+        <text x="110" y="248" text-anchor="middle">in S3 buckets</text>
+
+        <rect class="d-box-accent" x="270" y="46" width="160" height="50" rx="8"/>
+        <text class="d-title" x="350" y="76" text-anchor="middle">GuardDuty</text>
+        <rect class="d-box-accent" x="270" y="128" width="160" height="50" rx="8"/>
+        <text class="d-title" x="350" y="158" text-anchor="middle">Inspector</text>
+        <rect class="d-box-accent" x="270" y="210" width="160" height="50" rx="8"/>
+        <text class="d-title" x="350" y="240" text-anchor="middle">Macie</text>
+        <path class="d-line" d="M200 71H264" marker-end="url(#dp-ah-det)"/>
+        <path class="d-line" d="M200 153H264" marker-end="url(#dp-ah-det)"/>
+        <path class="d-line" d="M200 235H264" marker-end="url(#dp-ah-det)"/>
+
+        <rect class="d-box-info" x="520" y="100" width="200" height="104" rx="8"/>
+        <text class="d-title" x="620" y="130" text-anchor="middle">Security Hub</text>
+        <text class="d-muted" x="620" y="152" text-anchor="middle">aggregates findings,</text>
+        <text class="d-muted" x="620" y="170" text-anchor="middle">runs best-practice</text>
+        <text class="d-muted" x="620" y="188" text-anchor="middle">checks via Config</text>
+        <path class="d-line" d="M430 71L514 120" marker-end="url(#dp-ah-det)"/>
+        <path class="d-line" d="M430 153H514" marker-end="url(#dp-ah-det)"/>
+        <path class="d-line" d="M430 235L514 186" marker-end="url(#dp-ah-det)"/>
+
+        <rect class="d-box-info" x="520" y="250" width="200" height="56" rx="8"/>
+        <text class="d-title" x="620" y="274" text-anchor="middle">Detective</text>
+        <text class="d-muted" x="620" y="294" text-anchor="middle">graph to investigate</text>
+        <path class="d-line" d="M430 58H745V278H726" marker-end="url(#dp-ah-det)"/>
+        <text class="d-muted" x="350" y="316" text-anchor="middle">Detective pivots from a GuardDuty finding</text>
+      </svg>
+      <figcaption>Ask what the service reads. Activity logs: GuardDuty. Installed software: Inspector. Data inside S3: Macie. Everything together: Security Hub. "Why and how far did it spread": Detective.</figcaption>
+    </figure>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Service</th><th>Question it answers</th><th>Sample finding</th><th>Note</th></tr></thead>
+      <tbody>
+        <tr><th>GuardDuty</th><td>Is something behaving like an attacker?</td><td>An instance talks to a known crypto-mining pool; credentials used from an unusual country; S3 data read in an unusual pattern</td><td>One click to enable; reads CloudTrail, VPC Flow Logs and DNS logs from its own copies, so you need not turn those on; optional protection plans for S3, EKS, RDS logins, Lambda, malware scanning</td></tr>
+        <tr><th>Inspector</th><td>What is vulnerable?</td><td>A package with a known CVE on an instance; an ECR image with a critical library flaw; a port reachable from the internet</td><td>Continuous; uses the Systems Manager agent on EC2 (the 2022 exam answer), with agentless EBS-snapshot scans now covering instances without it (daily); rescans when new CVEs are published</td></tr>
+        <tr><th>Macie</th><td>Where is the sensitive data?</td><td>A bucket holds objects with credit card numbers or passport numbers; a bucket is public or unencrypted</td><td>S3 only; machine learning and pattern matching for personal data</td></tr>
+        <tr><th>Security Hub</th><td>What is my overall posture?</td><td>A single pane of findings from all of the above, plus failed checks against standards such as CIS and AWS Foundational Security Best Practices</td><td>Needs Config for its checks; aggregates across accounts and Regions</td></tr>
+        <tr><th>Detective</th><td>What happened, and what else did it touch?</td><td>Not a detector: a behaviour graph of entities (roles, IPs, instances) over time to investigate a finding</td><td>Builds from GuardDuty, CloudTrail and flow logs</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Threat (bad behaviour happening now) is GuardDuty. Vulnerability (a weakness waiting to be used) is Inspector. Sensitive data is Macie. Collecting and scoring is Security Hub. Root-cause investigation is Detective.</p></div>
+    <div class="callout why"><span class="label">Why</span><p>Detection services find; they do not fix. To act on a finding, route it through EventBridge to Lambda, Systems Manager Automation or a ticket. That is why "automatically isolate the instance when GuardDuty reports a finding" always involves an EventBridge rule.</p></div>
+
+    <div class="dp-play" id="dp-match">
+      <h3>Which service found it?</h3>
+      <p class="dp-hint">Match each finding to the service that would raise it. Pick from the list for each, then press Check.</p>
+      <ol class="dp-list" id="dp-match-list"></ol>
+      <div class="dp-actions">
+        <button class="btn primary" type="button" id="dp-match-check">Check</button>
+        <button class="btn" type="button" id="dp-match-reset">Reset</button>
+        <span class="dp-score" id="dp-match-score" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>An EC2 instance starts querying a domain associated with command-and-control servers. Which service notices, and what does it read to notice?</summary>
+        <div class="reveal-body"><p>GuardDuty, from the DNS query logs it collects itself. Inspector looks at software versions, not behaviour.</p></div></details>
+      <details class="reveal"><summary>Why does Security Hub not replace GuardDuty?</summary>
+        <div class="reveal-body"><p>Security Hub aggregates and checks configuration; it does not analyse logs for threats. GuardDuty is one of its sources.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="audit">Audit: CloudTrail, Config, CloudWatch Logs, Artifact</h2>
+    <p>Detection says "something looks wrong". Audit says "here is exactly what happened and what the configuration was at the time". Two services carry most of it, and they answer different questions.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>CloudTrail</th><th>AWS Config</th></tr></thead>
+      <tbody>
+        <tr><th>Records</th><td>API calls: who did what, when, from where</td><td>Resource configuration: what each resource looked like, over time</td></tr>
+        <tr><th>Question</th><td>"Who opened port 22 on this security group?"</td><td>"Was this security group open to the world last Tuesday, and is it compliant now?"</td></tr>
+        <tr><th>Judges</th><td>Nothing; it is a record</td><td>Rules evaluate compliance; remediation can fix it</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>CloudTrail in detail</h3>
+    <ul>
+      <li><strong>Event history</strong> shows the last 90 days of management events in a Region, free, with no setup. For longer retention or analysis you create a <strong>trail</strong> that delivers log files to S3 (and optionally CloudWatch Logs).</li>
+      <li><strong>Management events</strong> are control-plane calls: creating a bucket, changing a policy, launching an instance. Trails log them by default. <strong>Data events</strong> are high-volume data-plane calls: S3 <code>GetObject</code>, Lambda <code>Invoke</code>, DynamoDB item reads. They are off by default and cost extra, because there can be millions of them.</li>
+      <li>An <strong>organization trail</strong>, created from the management account (or a delegated administrator), logs every account in the organization into one bucket, and member accounts cannot turn it off or change it.</li>
+      <li><strong>Log file integrity validation</strong> writes signed digest files that hash each log file, so you can prove later that no log was changed or deleted. Combine with a locked-down bucket in a separate log archive account, and optionally Object Lock.</li>
+    </ul>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Find out who downloaded a particular object from S3" needs CloudTrail data events for that bucket (or S3 server access logs). Management events alone do not include <code>GetObject</code>.</p></div>
+
+    <h3>Config in detail</h3>
+    <p>The Config recorder captures configuration items for supported resources whenever they change. <strong>Config rules</strong> evaluate them: managed rules (for example, encrypted EBS volumes, S3 buckets that block public access, CloudTrail enabled) or custom rules written as Lambda functions or Guard policies. A <strong>conformance pack</strong> bundles rules and remediations into one deployable unit, often mapped to a framework, and can be deployed across an organization. <strong>Remediation</strong> attaches a Systems Manager Automation document to a rule, run manually or automatically when a resource is non-compliant.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>"Who changed it" is CloudTrail. "What did it look like, and does it comply" is Config. "Fix it automatically when it drifts" is a Config rule with automatic remediation.</p></div>
+
+    <h3>CloudWatch Logs and Artifact</h3>
+    <p><strong>CloudWatch Logs</strong> is where application, VPC Flow and CloudTrail logs can land for search, metric filters and alarms. The classic pattern: send CloudTrail to CloudWatch Logs, create a metric filter for <code>ConsoleLogin</code> failures or root-user activity, and alarm on it. Log groups can be encrypted with a KMS key and given a retention period.</p>
+    <p><strong>AWS Artifact</strong> is a self-service portal for AWS's own compliance documents (SOC and ISO reports, PCI attestations) and agreements such as the HIPAA business associate addendum. It does not scan or check anything. It answers "the auditor wants AWS's SOC 2 report".</p>
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>The auditor asks for proof that last year's CloudTrail logs were not altered. What should have been on?</summary>
+        <div class="reveal-body"><p>Log file integrity validation on the trail. The signed digest files let you verify every log file's hash; ideally the bucket is in a separate account with Object Lock.</p></div></details>
+      <details class="reveal"><summary>Every new EBS volume must be encrypted, and unencrypted ones must be reported. Which two features?</summary>
+        <div class="reveal-body"><p>The account-level EBS encryption-by-default setting to prevent new ones, and the Config managed rule for encrypted volumes to report existing ones.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="compliance">Compliance-driven patterns</h2>
+    <p>Some requirements are not about attackers but about rules: keep this for seven years, never let anyone delete it, never store it outside this country. AWS has a feature for each, and the exam expects you to know the strict and less strict modes.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Requirement</th><th>Feature</th><th>How it works</th></tr></thead>
+      <tbody>
+        <tr><th>Objects must not be deleted or changed for N years (WORM)</th><td>S3 Object Lock</td><td>Needs versioning. <strong>Governance mode</strong>: users with a special permission can override. <strong>Compliance mode</strong>: nobody, including the root user, can shorten or remove the retention. <strong>Legal hold</strong>: no expiry, on until removed</td></tr>
+        <tr><th>Backups must not be deleted, even by an administrator</th><td>AWS Backup Vault Lock</td><td>Governance mode can be removed by privileged users; compliance mode becomes immutable after a grace period</td></tr>
+        <tr><th>An archive in Glacier must be locked by policy</th><td>Glacier Vault Lock</td><td>A vault policy that becomes unchangeable once locked</td></tr>
+        <tr><th>Data must stay in a Region or country</th><td>SCP denying other Regions</td><td>Deny with the <code>aws:RequestedRegion</code> condition, exempting global services; plus no cross-Region replication</td></tr>
+        <tr><th>Show that AWS meets a standard</th><td>AWS Artifact</td><td>Download the report; your own controls are your side of the shared responsibility model</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>If the question says "no one, including administrators or the root user, can delete", governance mode is wrong, because it allows bypass with a permission. Compliance mode is the answer. If it says "a small set of administrators must be able to remove the lock", governance mode is right.</p></div>
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Game-integrity records must be kept unchanged for seven years, but legal staff may need to release them early in rare cases. Which mode?</summary>
+        <div class="reveal-body"><p>S3 Object Lock in governance mode, with the bypass permission given only to legal staff. Compliance mode would make early release impossible.</p></div></details>
+      <details class="reveal"><summary>How do you prevent anyone in the organization from creating resources outside two Regions?</summary>
+        <div class="reveal-body"><p>An SCP that denies actions when <code>aws:RequestedRegion</code> is not one of the two, with exceptions for global services such as IAM and CloudFront.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="newer">Newer features at recognition level</h2>
+    <div class="callout new"><span class="label">Newer feature</span><p><strong>Amazon Security Lake</strong> centralises security logs from AWS and third parties into S3 in the Open Cybersecurity Schema Framework (OCSF) format, for analytics tools to query. Recognise it as "a security data lake", not as a detector.</p></div>
+    <div class="callout new"><span class="label">Newer feature</span><p><strong>AWS Verified Access</strong> gives users access to internal applications without a VPN, checking identity and device posture on each request. It is the zero-trust front door; WAF can attach to it.</p></div>
+    <div class="callout new"><span class="label">Newer feature</span><p><strong>Inspector code scanning</strong> extends Inspector from running workloads to source repositories and Lambda code. <strong>Security Hub</strong> has been reorganised into newer editions, with the original posture-checking service now called Security Hub CSPM; check the current console names before relying on them. <strong>Post-quantum TLS</strong> is offered on KMS, ACM and Secrets Manager endpoints, and KMS supports post-quantum signing keys. None of these change the exam's core answers.</p></div>
+  </section>
+
+  <section>
+    <h2 id="in-the-lab">In the lab</h2>
+    <p>The lab plan turns each idea on this page into something you can break and watch:</p>
+    <ul>
+      <li><strong>Customer managed key and the second door.</strong> Encrypt the scouting-report bucket with a customer managed key, allow a second account in the bucket policy only, and watch the read fail on <code>kms:Decrypt</code>. Then add the account to the key policy and watch it succeed. That is the cross-account diagram, felt.</li>
+      <li><strong>Rotation without downtime.</strong> Rotate the Courtside database password with Secrets Manager while the API keeps reading the secret at run time, and see the staging labels move.</li>
+      <li><strong>Rate-based rule.</strong> Put a WAF web ACL with a low rate-based limit in front of the API and trip it with a short load script; read the blocked requests in the WAF sample.</li>
+      <li><strong>GuardDuty sample findings.</strong> Enable GuardDuty, generate sample findings, and route one through EventBridge to a notification, so detection leads to action.</li>
+      <li><strong>Config rule.</strong> Create an unencrypted volume on purpose and watch the encrypted-volumes rule mark it non-compliant.</li>
+    </ul>
+    <div class="callout cost"><span class="label">Cost</span><p>Customer managed keys, Secrets Manager secrets, WAF web ACLs and rules, and Config recordings are all charged monthly or per use. GuardDuty has a free trial, then charges by volume. Tear everything down after the lab, and schedule key deletion (KMS keeps a waiting period before a key is gone).</p></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  var SERVICES = ["GuardDuty", "Inspector", "Macie", "Security Hub", "Detective", "Config", "CloudTrail"];
+  var ITEMS = [
+    { f: "An EC2 instance is sending traffic to an IP address known for crypto mining.", a: "GuardDuty", why: "Behaviour seen in flow and DNS logs is a threat: GuardDuty." },
+    { f: "A container image in ECR includes a library with a critical CVE.", a: "Inspector", why: "A known vulnerability in installed software: Inspector." },
+    { f: "A bucket of scouting exports contains objects with passport numbers.", a: "Macie", why: "Sensitive data inside S3 objects: Macie." },
+    { f: "Across 12 accounts, 37 controls fail the AWS Foundational Security Best Practices standard.", a: "Security Hub", why: "Scoring posture against a standard, across accounts: Security Hub." },
+    { f: "Show every role and IP address linked to a suspicious API call over the past week, as a graph.", a: "Detective", why: "Investigating relationships behind a finding: Detective." },
+    { f: "A security group was changed to allow port 22 from anywhere and is now non-compliant.", a: "Config", why: "Configuration judged against a rule: Config. Security Hub may also show it as a failed control, because its controls run on Config rules, but Config is the service doing the judging." },
+    { f: "A record shows that the junior developer's role called DeleteBucket at 02:14.", a: "CloudTrail", why: "Who called which API, when: CloudTrail." },
+    { f: "API calls for an IAM user are coming from an anonymising proxy network.", a: "GuardDuty", why: "Suspicious use of credentials, from CloudTrail analysis: GuardDuty." }
+  ];
+  var KEY = "m09:concepts:match";
+  var list = document.getElementById("dp-match-list");
+  var score = document.getElementById("dp-match-score");
+  if (!list) { return; }
+  var saved = {};
+  try { if (window.SAA && SAA.store) { saved = SAA.store.get(KEY, {}) || {}; } } catch (e) { saved = {}; }
+
+  function save() {
+    var state = {};
+    for (var i = 0; i < ITEMS.length; i++) { state[i] = document.getElementById("dp-sel-" + i).value; }
+    try { if (window.SAA && SAA.store) { SAA.store.set(KEY, state); } } catch (e) {}
+  }
+
+  for (var i = 0; i < ITEMS.length; i++) {
+    var li = document.createElement("li");
+    li.className = "dp-item";
+    li.id = "dp-item-" + i;
+    var p = document.createElement("p");
+    p.className = "dp-finding";
+    p.id = "dp-f-" + i;
+    p.appendChild(document.createTextNode((i + 1) + ". " + ITEMS[i].f));
+    var sel = document.createElement("select");
+    sel.id = "dp-sel-" + i;
+    sel.setAttribute("aria-labelledby", "dp-f-" + i);
+    var blank = document.createElement("option");
+    blank.value = "";
+    blank.appendChild(document.createTextNode("Choose a service"));
+    sel.appendChild(blank);
+    for (var j = 0; j < SERVICES.length; j++) {
+      var o = document.createElement("option");
+      o.value = SERVICES[j];
+      o.appendChild(document.createTextNode(SERVICES[j]));
+      sel.appendChild(o);
+    }
+    if (saved[i]) { sel.value = saved[i]; }
+    sel.onchange = save;
+    var why = document.createElement("p");
+    why.className = "dp-why";
+    why.id = "dp-why-" + i;
+    li.appendChild(p);
+    li.appendChild(sel);
+    li.appendChild(why);
+    list.appendChild(li);
+  }
+
+  document.getElementById("dp-match-check").onclick = function () {
+    var right = 0;
+    for (var i = 0; i < ITEMS.length; i++) {
+      var v = document.getElementById("dp-sel-" + i).value;
+      var item = document.getElementById("dp-item-" + i);
+      var why = document.getElementById("dp-why-" + i);
+      var ok = v === ITEMS[i].a;
+      if (ok) { right++; }
+      item.className = "dp-item " + (ok ? "dp-ok" : "dp-bad");
+      why.textContent = (ok ? "Correct. " : "Answer: " + ITEMS[i].a + ". ") + ITEMS[i].why;
+    }
+    score.textContent = right + " of " + ITEMS.length + " correct";
+  };
+
+  document.getElementById("dp-match-reset").onclick = function () {
+    for (var i = 0; i < ITEMS.length; i++) {
+      document.getElementById("dp-sel-" + i).value = "";
+      document.getElementById("dp-item-" + i).className = "dp-item";
+      document.getElementById("dp-why-" + i).textContent = "";
+    }
+    score.textContent = "";
+    save();
+  };
+})();
+</script>
+</body>
+</html>

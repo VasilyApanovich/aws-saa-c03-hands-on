@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mental model: how the exam works · Module 0 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+/* Page-local styles. Everything is prefixed ko- (kickoff). */
+figure.diagram.ko-fig { overflow-x: auto; }
+figure.diagram.ko-fig svg { min-width: 580px; }
+
+.ko-domains { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 16px 0 20px; }
+.ko-domain { padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.ko-domain-num { margin: 0; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ko-domain-name { margin: 2px 0 6px; font-weight: 700; }
+.ko-bar { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.ko-bar span { display: block; height: 100%; background: var(--accent); }
+.ko-domain-pct { margin: 6px 0 0; font-size: 13.5px; color: var(--muted); }
+
+.ko-spot { margin: 24px 0; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.ko-spot [hidden] { display: none; }
+.ko-spot-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; }
+.ko-spot-count { font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ko-spot-title { margin: 0 0 8px; font-weight: 700; }
+.ko-spot-text { margin: 0 0 12px; line-height: 1.9; }
+.ko-phrase { font: inherit; color: var(--text); background: var(--surface-2); border: 1.5px dashed var(--border-strong); border-radius: 6px; padding: 1px 6px; margin: 0 1px; cursor: pointer; line-height: 1.5; text-align: left; }
+.ko-phrase:hover, .ko-phrase:focus-visible { border-color: var(--accent); outline: none; }
+.ko-phrase.ko-right { border-style: solid; border-color: var(--allow); background: var(--allow-soft); }
+.ko-phrase.ko-wrong { border-style: solid; border-color: var(--deny); background: var(--deny-soft); }
+.ko-fb { margin: 0 0 10px; padding: 10px 14px; border-radius: 8px; border: 1.5px solid var(--border-strong); background: var(--surface-2); font-size: 14.5px; }
+.ko-fb.ko-right { border-color: var(--allow); background: var(--allow-soft); }
+.ko-fb.ko-wrong { border-color: var(--deny); background: var(--deny-soft); }
+.ko-fb p { margin: 0 0 6px; }
+.ko-fb p:last-child { margin-bottom: 0; }
+.ko-spot-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.ko-hint { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
+
+@media (max-width: 480px) {
+  .ko-spot { padding: 14px; }
+}
+</style>
+</head>
+<body data-root="../../" data-module="m00" data-page="concepts">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 0 · Mental model</p>
+    <h1>How the exam works, and how to read a question</h1>
+    <p class="lede">After this page you can take any Solutions Architect question apart: find what it asks for, the word that ranks the options, and the phrase that rules most of them out. You will also know the exam's value system, so you can predict which answer AWS considers "best" before you read the options.</p>
+    <ul class="chips"><li class="chip">About 60 min</li><li class="chip accent">All domains</li><li class="chip">Feeds the lab</li></ul>
+  </div>
+
+  <section>
+    <p>The SAA-C03 exam (AWS Certified Solutions Architect - Associate, version C03) does not test whether you can recite service limits. It tests whether you can pick the best of four reasonable designs for a stated situation. Every wrong option is a real AWS feature that would be right somewhere else. That changes how you study: knowing what each service does is necessary, but the skill that scores points is noticing which detail in the question makes one design fit and the others not.</p>
+    <p>This page is the toolkit you will use on every later module. The first half is about the exam itself: format, scoring, domains, and a method for reading questions. The second half sets out the ideas every question assumes you already hold: the Well-Architected pillars, the shape of AWS's global infrastructure, and who is responsible for what.</p>
+  </section>
+
+  <section>
+    <h2 id="format">Exam format and scoring</h2>
+    <p>Here are the facts that change how you sit the exam. They come from the current exam guide.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Fact</th><th>Value</th><th>What it means for you</th></tr></thead>
+      <tbody>
+        <tr><th>Questions</th><td>65, of which 50 are scored</td><td>Fifteen questions are unscored trial items that AWS is testing for future versions. They are not marked, so you cannot tell which ones they are. Treat every question as if it counts, and do not let a strange one shake you: it may be one of the fifteen.</td></tr>
+        <tr><th>Time</th><td>130 minutes</td><td>Two minutes a question on average. Most questions take less; long scenario questions take more. The <a href="#time">time section</a> turns this into a plan.</td></tr>
+        <tr><th>Question types</th><td>Multiple choice (one right of four) and multiple response (two or more right of five or more)</td><td>A multiple-response question says how many to pick. You get no partial credit, so one wrong pick loses the whole question.</td></tr>
+        <tr><th>Score</th><td>Scaled from 100 to 1,000; pass is 720</td><td>The score is scaled so that different versions of the exam are equally hard to pass. Do not try to convert 720 into "72 percent correct"; the mapping is not published and varies by form.</td></tr>
+        <tr><th>Scoring model</th><td>Compensatory</td><td>You pass on the overall score. You do not need to pass each domain separately, so a strong domain can carry a weaker one.</td></tr>
+        <tr><th>Guessing</th><td>No penalty</td><td>An unanswered question is simply wrong. Never leave a question blank, because a guess after eliminating two options is a coin flip, and a blank is a certain zero.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout why"><span class="label">Why</span><p>Unscored items and scaled scores exist for the same reason: AWS needs several versions of the exam to be equally fair. Trial questions let them measure a new question's difficulty before it counts, and scaling absorbs the small differences between forms. For you, the practical upshot is that a raw "I think I got 45 right" tells you little, and that is fine.</p></div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Answer every question, read how many answers a multiple-response question wants, and do not judge your performance during the exam. You cannot see which questions count.</p></div>
+
+    <h3>What "current" means on this exam</h3>
+    <p>The exam guide was written in 2022, and new features reach an exam only after a delay: AWS updates the published exam guide before changing what is tested, and the AWS documentation states no fixed waiting period. AWS has shipped a lot since. On this site, anything newer than the exam appears in a <span class="chip new">Newer feature</span> callout, at recognition level only. The reason for the split: in the real world you should use the newer feature, but in the exam the expected answer was written against the older set of options. When the two disagree, answer what the exam's world would say and know that the real world has moved on.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>You are sure of 40 answers and unsure of 25. Can you tell whether you passed?</summary>
+        <div class="reveal-body"><p>No. Fifteen of the 65 are unscored and unmarked, and the score is scaled, so neither the count of answers you are sure of nor a simple percentage maps to 720. Keep working; do not try to compute it.</p></div></details>
+      <details class="reveal"><summary>A select-TWO question: you are sure of one answer and torn on the second. What do you do?</summary>
+        <div class="reveal-body"><p>Pick the best second answer and move on. There is no partial credit, but there is also no penalty for a wrong answer, so leaving it blank or picking one is strictly worse. Flag it if you want to revisit.</p></div></details>
+      <details class="reveal"><summary>You fail the networking questions but ace security. Can you still pass?</summary>
+        <div class="reveal-body"><p>Yes. The exam is compensatory: only the overall scaled score matters. That said, a weak domain is the cheapest place to find points, which is what the diagnostic quiz in this module is for.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="domains">The four domains and what each asks</h2>
+    <p>The exam guide splits the content into four domains. The weights tell you where the points are; the domain names tell you which quality the "best" answer optimizes for.</p>
+
+    <div class="ko-domains">
+      <div class="ko-domain"><p class="ko-domain-num">Domain 1</p><p class="ko-domain-name">Secure architectures</p><div class="ko-bar"><span style="width:100%"></span></div><p class="ko-domain-pct">30% of the scored content</p></div>
+      <div class="ko-domain"><p class="ko-domain-num">Domain 2</p><p class="ko-domain-name">Resilient architectures</p><div class="ko-bar"><span style="width:86.7%"></span></div><p class="ko-domain-pct">26%</p></div>
+      <div class="ko-domain"><p class="ko-domain-num">Domain 3</p><p class="ko-domain-name">High-performing architectures</p><div class="ko-bar"><span style="width:80%"></span></div><p class="ko-domain-pct">24%</p></div>
+      <div class="ko-domain"><p class="ko-domain-num">Domain 4</p><p class="ko-domain-name">Cost-optimized architectures</p><div class="ko-bar"><span style="width:66.7%"></span></div><p class="ko-domain-pct">20%</p></div>
+    </div>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Domain</th><th>The question it keeps asking</th><th>Typical topics</th><th>Where on this site</th></tr></thead>
+      <tbody>
+        <tr><th>1 · Secure</th><td>Who or what can reach this, and how do you make sure nothing else can?</td><td>IAM and multi-account guardrails; network controls (security groups, network ACLs, private subnets, endpoints); encryption at rest and in transit; key and secret management; threat detection.</td><td>Modules 1, 2, 9</td></tr>
+        <tr><th>2 · Resilient</th><td>What happens when a part fails, and does the system keep working?</td><td>Loose coupling with queues and events; Multi-AZ and multi-Region designs; Auto Scaling; backup and disaster recovery strategies; recovery point and recovery time objectives.</td><td>Modules 3, 4, 5, 10</td></tr>
+        <tr><th>3 · High-performing</th><td>Which service, type or configuration fits this workload's shape?</td><td>Choosing storage, compute and database services; caching; edge delivery; data ingestion and transformation; network performance.</td><td>Modules 3, 6, 7, 8, 11</td></tr>
+        <tr><th>4 · Cost-optimized</th><td>What is the cheapest design that still meets every stated requirement?</td><td>Storage classes and lifecycle rules; purchasing options (On-Demand, Savings Plans, Reserved Instances, Spot); right-sizing; data transfer costs; cost tooling.</td><td>Module 12, and a cost angle in every module</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout why"><span class="label">Why</span><p>The domains overlap on purpose. The same S3 question can be a security question (block public access), a resilience question (versioning and replication), a performance question (multipart upload) or a cost question (lifecycle to a colder class). The domain decides which property wins when the options trade one against another, and the qualifier in the question usually tells you which domain you are in.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Which domain is the largest, and what does it suggest about where to invest first?</summary>
+        <div class="reveal-body"><p>Secure, at 30 percent. Security also leaks into the other domains (encryption, least privilege, private connectivity), so a solid IAM and network model pays off across the whole exam. That is why Module 1 is IAM.</p></div></details>
+      <details class="reveal"><summary>A question about choosing an EC2 instance family for a memory-heavy cache. Which domain, most likely?</summary>
+        <div class="reveal-body"><p>High-performing, because it asks which configuration fits the workload's shape. If the question added "most cost-effective" it would lean toward Cost-optimized, and the answer might change to a smaller or Spot-priced option.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="anatomy">Anatomy of a question</h2>
+    <p>Almost every question has the same four parts. Seeing them separately is the first skill, because each part does a different job and deserves a different kind of attention.</p>
+
+    <figure class="diagram ko-fig">
+      <svg viewBox="0 0 720 352" role="img" aria-labelledby="fig-ko-anatomy-title">
+        <title id="fig-ko-anatomy-title">A question split into four parts: scenario, constraint, qualifier, and four options of which three are real features misapplied</title>
+        <rect class="d-box" x="20" y="16" width="420" height="58" rx="8"/>
+        <text x="36" y="40">The Tide store box scores as JSON files in S3 and</text>
+        <text x="36" y="60">want a nightly summary report for their coaches.</text>
+        <path class="d-line" d="M440 45H470"/>
+        <text class="d-title" x="480" y="40">Scenario</text>
+        <text class="d-muted" x="480" y="58">Context. Mostly setting, sometimes a hint.</text>
+
+        <rect class="d-box-accent" x="20" y="90" width="420" height="40" rx="8"/>
+        <text x="36" y="115">The team has no one to run or patch servers.</text>
+        <path class="d-line" d="M440 110H470"/>
+        <text class="d-title" x="480" y="106">Constraint</text>
+        <text class="d-muted" x="480" y="124">Rules options out.</text>
+
+        <rect class="d-box-info" x="20" y="146" width="420" height="40" rx="8"/>
+        <text x="36" y="171">Which solution is the MOST cost-effective?</text>
+        <path class="d-line" d="M440 166H470"/>
+        <text class="d-title" x="480" y="162">Qualifier</text>
+        <text class="d-muted" x="480" y="180">Ranks the options that survive.</text>
+
+        <rect class="d-box-allow" x="20" y="204" width="420" height="30" rx="6"/>
+        <text x="36" y="224">Athena query over the S3 files, run on a schedule</text>
+        <rect class="d-box-deny" x="20" y="242" width="420" height="30" rx="6"/>
+        <text x="36" y="262">EMR cluster on EC2 running a Spark job each night</text>
+        <rect class="d-box-deny" x="20" y="280" width="420" height="30" rx="6"/>
+        <text x="36" y="300">Provisioned Redshift cluster with nightly SQL</text>
+        <rect class="d-box-deny" x="20" y="318" width="420" height="30" rx="6"/>
+        <text x="36" y="338">EC2 instance with a cron job and a Python script</text>
+        <path class="d-line" d="M440 276H470"/>
+        <text class="d-title" x="480" y="258">Options</text>
+        <text class="d-muted" x="480" y="276">Each is a real service that works.</text>
+        <text class="d-muted" x="480" y="294">Three break the constraint or</text>
+        <text class="d-muted" x="480" y="312">lose on the qualifier.</text>
+      </svg>
+      <figcaption>All four options would produce the report. The constraint removes the two that need servers you manage (the EC2 instance, and the EMR cluster's EC2 nodes; EMR Serverless would be a different option), and the qualifier picks the pay-per-query option over a cluster that runs whether or not anyone is querying.</figcaption>
+    </figure>
+
+    <h3>The four parts</h3>
+    <dl>
+      <dt>Scenario</dt>
+      <dd>A few sentences of business context: who the company is, what the workload does, what exists today. Read it for the workload's shape (steady or spiky, read-heavy or write-heavy, latency-sensitive or batch) and for anything that already exists, because "the company already uses X" often narrows the answer.</dd>
+      <dt>Constraint</dt>
+      <dd>A hard requirement: "must not traverse the internet", "within 10 milliseconds", "without code changes", "must retain data for seven years". Constraints are pass or fail. An option that breaks one is out, however good it is otherwise.</dd>
+      <dt>Qualifier</dt>
+      <dd>The ranking word, usually in capitals: MOST cost-effective, LEAST operational overhead, MOST secure, highly available. Qualifiers are not pass or fail; they choose between the options that passed every constraint.</dd>
+      <dt>Options</dt>
+      <dd>Four (or five for multiple response). The distractors are not nonsense. Each is a real feature used in a plausible but wrong way: the right service with the wrong setting, a service that solves a neighbouring problem, or a design that works but costs more effort or money than another.</dd>
+    </dl>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>A distractor that is "technically possible" is still wrong if another option meets the same constraints with less effort, less cost or less risk, whichever the qualifier names. The exam rarely asks "what works?"; it asks "what is best under this rule?". Do not pick an option just because you could make it work.</p></div>
+
+    <h3>The four kinds of distractor</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Kind</th><th>What it looks like</th><th>How to catch it</th></tr></thead>
+      <tbody>
+        <tr><th>Right service, wrong setting</th><td>RDS with a read replica when the question asks for automatic failover. A read replica scales reads; it is Multi-AZ that fails over.</td><td>Know the one sentence that says what each feature is <em>for</em>, not just what it is.</td></tr>
+        <tr><th>Neighbouring problem</th><td>CloudTrail offered for a question about CPU metrics. CloudTrail records API calls; CloudWatch holds metrics.</td><td>Ask what kind of thing the question needs (a log of actions, a number over time, a configuration history) and match it.</td></tr>
+        <tr><th>Works, but too much effort</th><td>Self-managed software on EC2 when a managed service exists and the qualifier is operational overhead.</td><td>When the qualifier is about effort, prefer whatever AWS runs for you.</td></tr>
+        <tr><th>Works, but breaks a quiet constraint</th><td>A solution that requires rewriting the application when the stem says "without changing application code".</td><td>Underline every negative ("without", "must not", "no") as you read, because those are where distractors hide.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>What is the difference in how you use a constraint and a qualifier?</summary>
+        <div class="reveal-body"><p>A constraint is a filter: options either meet it or are eliminated. A qualifier is a ranking: it chooses among the options that passed every filter. Apply constraints first, because ranking options that are already disqualified wastes time and invites mistakes.</p></div></details>
+      <details class="reveal"><summary>Why do the wrong options usually describe real, working designs?</summary>
+        <div class="reveal-body"><p>Because the exam measures judgement, not recall. If wrong options were impossible, recognising service names would be enough. Real but misapplied options force you to know what each feature is for and which trade-off the question cares about.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="method">A four-move reading method</h2>
+    <p>Reading a question top to bottom and then staring at the options is slow, because you meet the options before you know what to judge them on. This method fixes the judging rule first. It feels slower for the first twenty questions and then becomes much faster.</p>
+
+    <figure class="diagram ko-fig">
+      <svg viewBox="0 0 720 196" role="img" aria-labelledby="fig-ko-method-title">
+        <title id="fig-ko-method-title">The four moves in order: what is asked for, which qualifier, which phrase rules options out, then eliminate and compare</title>
+        <defs>
+          <marker id="ko-arr-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <text class="d-accent" x="90" y="24" text-anchor="middle">Move 1</text>
+        <rect class="d-box" x="10" y="34" width="160" height="104" rx="8"/>
+        <text class="d-title" x="90" y="62" text-anchor="middle">Asked for</text>
+        <text x="90" y="88" text-anchor="middle">What must the</text>
+        <text x="90" y="106" text-anchor="middle">answer deliver?</text>
+
+        <path class="d-line" d="M170 86H186" marker-end="url(#ko-arr-m)"/>
+
+        <text class="d-accent" x="270" y="24" text-anchor="middle">Move 2</text>
+        <rect class="d-box-info" x="190" y="34" width="160" height="104" rx="8"/>
+        <text class="d-title" x="270" y="62" text-anchor="middle">Qualifier</text>
+        <text x="270" y="88" text-anchor="middle">Which word ranks</text>
+        <text x="270" y="106" text-anchor="middle">the options?</text>
+
+        <path class="d-line" d="M350 86H366" marker-end="url(#ko-arr-m)"/>
+
+        <text class="d-accent" x="450" y="24" text-anchor="middle">Move 3</text>
+        <rect class="d-box-accent" x="370" y="34" width="160" height="104" rx="8"/>
+        <text class="d-title" x="450" y="62" text-anchor="middle">Rule-out phrase</text>
+        <text x="450" y="88" text-anchor="middle">Which constraint</text>
+        <text x="450" y="106" text-anchor="middle">kills options?</text>
+
+        <path class="d-line" d="M530 86H546" marker-end="url(#ko-arr-m)"/>
+
+        <text class="d-accent" x="630" y="24" text-anchor="middle">Move 4</text>
+        <rect class="d-box-allow" x="550" y="34" width="160" height="104" rx="8"/>
+        <text class="d-title" x="630" y="62" text-anchor="middle">Eliminate, compare</text>
+        <text x="630" y="88" text-anchor="middle">Cut to two, then</text>
+        <text x="630" y="106" text-anchor="middle">rank by move 2.</text>
+
+        <text class="d-muted" x="90" y="164" text-anchor="middle">Read the last</text>
+        <text class="d-muted" x="90" y="182" text-anchor="middle">sentence first</text>
+        <text class="d-muted" x="270" y="164" text-anchor="middle">Decide what "best"</text>
+        <text class="d-muted" x="270" y="182" text-anchor="middle">means here</text>
+        <text class="d-muted" x="450" y="164" text-anchor="middle">Underline negatives</text>
+        <text class="d-muted" x="450" y="182" text-anchor="middle">and numbers</text>
+        <text class="d-muted" x="630" y="164" text-anchor="middle">Name why each</text>
+        <text class="d-muted" x="630" y="182" text-anchor="middle">loser fails</text>
+      </svg>
+      <figcaption>Moves 1 to 3 happen before you look closely at the options, so that when you do, you already know the rule they are judged by.</figcaption>
+    </figure>
+
+    <h3>Move 1: what is being asked for</h3>
+    <p>Read the final sentence first. It tells you the kind of answer: a storage service, a network path, a way to grant access, a migration approach, a monitoring setup. Then read the scenario knowing what you are looking for. A long scenario read without that frame becomes a wall of details, half of which do not matter.</p>
+
+    <h3>Move 2: which qualifier</h3>
+    <p>Find the ranking word. It is usually capitalised. If there is no explicit qualifier, the question is asking for the only option that meets every constraint, and move 3 does all the work. The <a href="#qualifiers">next section</a> lists what each qualifier prefers.</p>
+
+    <h3>Move 3: which phrase rules options out</h3>
+    <p>Now read the scenario for constraints. Numbers (a latency, a retention period, a recovery time), negatives ("without", "must not", "no internet"), and existing commitments ("the company uses on-premises Active Directory", "a Java application that cannot be changed") are the usual suspects. Usually one phrase does most of the work. Finding that phrase is the single most valuable habit you can build, and it is what the widget below trains.</p>
+
+    <h3>Move 4: eliminate, then compare</h3>
+    <p>Go through the options and remove every one that breaks a constraint. You will usually be left with two. Compare those two only on the qualifier. Before you commit, say in a few words why the loser loses. If you cannot, you have not found the deciding phrase yet; go back to move 3.</p>
+
+    <div class="callout why"><span class="label">Why</span><p>Comparing four options at once is a four-way judgement with every property in play. Eliminating first turns it into a two-way judgement on a single property, which is far less error-prone. It also protects you from the most common failure: picking the option that sounds most impressive, rather than the one that fits.</p></div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Last sentence, then qualifier, then the deciding phrase, then eliminate. If you cannot say why the runner-up loses, you have not finished reading the question.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Why read the final sentence of the question first?</summary>
+        <div class="reveal-body"><p>It tells you what kind of answer you are looking for, so you read the scenario with a purpose and can tell which details matter. Without that, every detail looks equally important.</p></div></details>
+      <details class="reveal"><summary>After elimination you have two options left and cannot separate them. What should you check?</summary>
+        <div class="reveal-body"><p>First the qualifier: rank them only on that. If they still tie, reread the scenario for a quiet constraint you skipped, usually a negative or a number. One of the two almost always breaks something small.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="qualifiers">What each qualifier prefers</h2>
+    <p>Each qualifier is a shorthand for a value AWS holds. Once you know the value, you can predict the shape of the right answer before reading the options.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Qualifier</th><th>What it prefers</th><th>Why AWS prefers it</th><th>Usual losers</th></tr></thead>
+      <tbody>
+        <tr><th>Least operational overhead</th><td>A managed or serverless service; a built-in feature over a custom script; configuration over code.</td><td>Every server or script you run is something you must patch, monitor and scale. A managed service moves that work to AWS.</td><td>EC2 running self-managed software, cron jobs, custom Lambda glue where a native integration exists.</td></tr>
+        <tr><th>Most cost-effective</th><td>The cheapest option that still meets <em>every</em> constraint. Pay-per-use for spiky or rare work; commitments or Spot for steady or interruptible work; colder storage for rarely read data.</td><td>Cost is only ever ranked among compliant options. The cheapest design that breaks a constraint is not cheap, it is wrong.</td><td>Over-provisioned clusters, always-on capacity for occasional jobs, and options that are cheaper but miss a stated retrieval time or availability need.</td></tr>
+        <tr><th>Highly available</th><td>Resources in more than one Availability Zone, behind something that routes around failure: Multi-AZ databases, load balancers across AZs, Auto Scaling groups spanning AZs.</td><td>An Availability Zone is the unit that fails together. Spreading across AZs means one failure leaves the service up, possibly with reduced capacity.</td><td>Anything in a single AZ, a single instance, or a read replica presented as a failover mechanism.</td></tr>
+        <tr><th>Fault tolerant</th><td>No loss of capacity or data when a component fails: enough spare capacity in the remaining AZs to carry the full load.</td><td>Highly available means "stays up"; fault tolerant means "stays up at full strength". The second costs more, because you pay for headroom you hope not to use.</td><td>Designs that survive an AZ failure but at reduced capacity.</td></tr>
+        <tr><th>Most secure</th><td>Temporary credentials (roles, not access keys); least privilege; private connectivity; encryption; guardrails that sit outside the account being protected.</td><td>Long-lived secrets leak, broad permissions widen the damage, and a control that lives inside the account can be removed by someone inside it.</td><td>Access keys stored on instances or in code, wildcard policies, traffic over the public internet when a private path exists.</td></tr>
+        <tr><th>Lowest latency, best performance</th><td>Caching (ElastiCache, DAX, CloudFront), data close to users (edge, read replicas in other Regions), the right instance family or storage type.</td><td>Most latency is distance or repeated work. Caches remove repeated work; the edge removes distance.</td><td>Bigger instances when the bottleneck is repeated reads; single-Region designs for a global audience.</td></tr>
+        <tr><th>Minimal changes, quickest</th><td>The option closest to what exists: lift-and-shift, a drop-in managed equivalent of an existing engine, a configuration change.</td><td>The qualifier values time and risk over elegance, so re-architecting loses even if it is better long term.</td><td>Rewriting to serverless or a different database engine.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Highly available" and "fault tolerant" are not synonyms on this exam. If a service needs six instances at peak and must keep full capacity when an Availability Zone fails, two AZs with three instances each is highly available but not fault tolerant: losing an AZ leaves three. Three AZs with three each (nine in total) leaves six after any single failure.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Most cost-effective" never licenses breaking a requirement. Glacier Deep Archive is the cheapest S3 storage class, but if the stem says the data must be readable within minutes it is eliminated before cost is even compared.</p></div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Overhead points to managed. Cost points to the cheapest compliant option. Available points to Multi-AZ. Tolerant points to no lost capacity. Secure points to temporary credentials, least privilege and guardrails outside the account.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A question asks for the MOST secure way for an application on EC2 to call DynamoDB. What shape of answer do you expect before reading the options?</summary>
+        <div class="reveal-body"><p>An IAM role attached through an instance profile, with a policy limited to the table and actions the application needs, and possibly a VPC gateway endpoint to keep traffic off the internet. Temporary credentials and least privilege are what "most secure" rewards.</p></div></details>
+      <details class="reveal"><summary>Why does "most secure" prefer guardrails outside the account?</summary>
+        <div class="reveal-body"><p>A control inside the account, such as an IAM policy, can be changed by an administrator of that account, including an attacker who has become one. A service control policy set in the organization's management account cannot be removed from inside the member account, so it still holds when the account is compromised.</p></div></details>
+      <details class="reveal"><summary>Least operational overhead: self-managed Kafka on EC2 or Amazon MSK?</summary>
+        <div class="reveal-body"><p>Amazon MSK (Managed Streaming for Apache Kafka), because AWS runs the brokers, patching and failure replacement. Self-managed Kafka would only win if a constraint ruled MSK out, for example a broker plugin it does not support.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="spot">Practice: spot the deciding phrase</h2>
+    <p>Five short Courtside scenarios. In each, several phrases are highlighted. Click the one that decides the answer: the phrase without which a different option would win. Wrong clicks explain why that phrase is not the decider, which is as useful as the right one.</p>
+
+    <div class="ko-spot" id="ko-spot">
+      <div class="ko-spot-head">
+        <span class="ko-spot-count" id="ko-spot-count">Scenario 1 of 5</span>
+        <span class="chip" id="ko-spot-score">Solved 0 of 5</span>
+      </div>
+      <p class="ko-hint">Use Tab to move between phrases and Enter to choose one.</p>
+      <p class="ko-spot-title" id="ko-spot-title"></p>
+      <p class="ko-spot-text" id="ko-spot-text"></p>
+      <div class="ko-fb" id="ko-spot-fb" role="status" aria-live="polite" hidden></div>
+      <div class="ko-spot-nav">
+        <button class="btn small" type="button" id="ko-spot-prev">Previous</button>
+        <button class="btn small primary" type="button" id="ko-spot-next">Next scenario</button>
+        <button class="btn small" type="button" id="ko-spot-reset">Reset progress</button>
+      </div>
+    </div>
+
+    <div class="callout why"><span class="label">Why</span><p>In real questions the deciding phrase is not highlighted, and it is often in the middle of the scenario rather than next to the qualifier. Training your eye to ask "which phrase would change the answer if I deleted it?" is the fastest way to stop being fooled by options that are merely plausible.</p></div>
+  </section>
+
+  <section>
+    <h2 id="time">Time management</h2>
+    <p>130 minutes for 65 questions is two minutes each. That is enough if you do not get stuck, and not enough if you do. The plan below keeps a single hard question from costing you three easy ones.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Phase</th><th>Target</th><th>What you do</th></tr></thead>
+      <tbody>
+        <tr><th>First pass</th><td>About 90 to 100 minutes</td><td>Answer every question. If one takes more than about two and a half minutes, pick your best current answer, flag it, and move on. Never leave a blank, in case you run out of time.</td></tr>
+        <tr><th>Review flagged</th><td>About 25 to 30 minutes</td><td>Return to flagged questions only. With the pressure off, the deciding phrase is often obvious on a second read.</td></tr>
+        <tr><th>Final check</th><td>Remaining minutes</td><td>Confirm every multiple-response question has the right number of picks.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout why"><span class="label">Why</span><p>Every question is worth the same. The time you spend agonising over one hard question is taken from questions you could have answered correctly. Flagging also uses a real effect: later questions sometimes remind you of a feature that settles an earlier one.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>Changing answers on review is fine when you have found a specific reason (a constraint you missed, a fact you remembered). Changing on a vague feeling usually swaps a right answer for a wrong one. Only change an answer if you can say what you missed.</p></div>
+
+    <ul>
+      <li><strong>Read the count.</strong> "Choose two" and "choose three" are easy to miss when tired. Picking one answer on a select-TWO question is a certain zero.</li>
+      <li><strong>Long stems are not harder.</strong> Long scenarios usually carry more constraints, which eliminate more options. The hard questions are often short ones with two near-identical options.</li>
+      <li><strong>Watch the clock at fixed points.</strong> About question 22 at 45 minutes, and question 44 at 90 minutes, keeps you on the plan without constant checking.</li>
+    </ul>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>You have spent three minutes on question 12 and are split between two options. What now?</summary>
+        <div class="reveal-body"><p>Choose the one that fits the qualifier better, flag it, and move on. Your answer is saved even if you run out of time, and you can come back with a fresh read.</p></div></details>
+      <details class="reveal"><summary>On review you want to change an answer. What test do you apply?</summary>
+        <div class="reveal-body"><p>Can you name the specific phrase or fact you missed the first time? If yes, change it. If it is only a feeling, keep the first answer.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="well-architected">The six Well-Architected pillars: the exam's value system</h2>
+    <p>The AWS Well-Architected Framework is AWS's published description of what a good architecture is. The exam was written by people who think in its terms, so its pillars are the scoring rubric behind every "best" answer. You do not need to memorise its question sets. You need to know what each pillar values, because that is what the qualifiers are asking for.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Pillar</th><th>What it values</th><th>How it shows up in questions</th></tr></thead>
+      <tbody>
+        <tr><th>Operational excellence</th><td>Running and improving systems with little manual work: automation, infrastructure as code, small reversible changes, observability.</td><td>"Least operational overhead", "automate", "without manual intervention". Answers lean on managed services, CloudFormation and event-driven automation.</td></tr>
+        <tr><th>Security</th><td>Strong identity, traceability, protection at every layer, data protected at rest and in transit, preparation for incidents.</td><td>Domain 1. Roles over keys, least privilege, encryption with KMS (Key Management Service), private connectivity, logging with CloudTrail.</td></tr>
+        <tr><th>Reliability</th><td>Recovering from failure automatically, scaling horizontally, testing recovery, and not guessing capacity.</td><td>Domain 2. Multi-AZ, Auto Scaling, decoupling with queues, backups and disaster recovery strategies.</td></tr>
+        <tr><th>Performance efficiency</th><td>Choosing the right resource type and size, using managed and serverless technology, going global with the edge, experimenting.</td><td>Domain 3. Picking storage, database and compute types; caching; CloudFront and Global Accelerator.</td></tr>
+        <tr><th>Cost optimization</th><td>Paying only for what you need, measuring spend, using the right pricing model, stopping idle resources.</td><td>Domain 4. Storage classes, lifecycle rules, Savings Plans and Spot, right-sizing, avoiding needless data transfer.</td></tr>
+        <tr><th>Sustainability</th><td>Minimising the environmental impact of a workload: high utilisation, efficient hardware, less data stored and moved.</td><td>Rarely a qualifier on this exam. When it appears, the answers overlap with cost: right-size, use managed services, scale to demand, choose efficient instance types such as Graviton.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout why"><span class="label">Why</span><p>Four of the six pillars map one to one onto the four exam domains. Operational excellence has no domain of its own, but it is everywhere as the "least operational overhead" qualifier. That is why the framework is a good predictor: when you are stuck between two options, ask which one a Well-Architected review would flag, and choose the other.</p></div>
+
+    <h3>Principles that recur across the pillars</h3>
+    <ul>
+      <li><strong>Stop guessing capacity.</strong> Scale on demand rather than sizing for the peak, because a fixed size is either wasted money or an outage waiting for the next spike.</li>
+      <li><strong>Design for failure.</strong> Assume any component can fail, and make the system notice and recover by itself, because recovery that needs a person is slow and happens at 3 a.m.</li>
+      <li><strong>Decouple.</strong> Put queues and events between components so one slow or failed part does not drag down the rest.</li>
+      <li><strong>Prefer managed services.</strong> Undifferentiated work (patching, backups, failover) is better done by AWS at scale than by you.</li>
+      <li><strong>Automate with code.</strong> Infrastructure as code makes environments reproducible and changes reviewable and reversible.</li>
+    </ul>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Which pillar has no exam domain of its own, and where does it appear instead?</summary>
+        <div class="reveal-body"><p>Operational excellence. It appears as the "least operational overhead" qualifier and in preferences for automation and managed services, across every domain.</p></div></details>
+      <details class="reveal"><summary>Name the six pillars.</summary>
+        <div class="reveal-body"><p>Operational excellence, security, reliability, performance efficiency, cost optimization, sustainability.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="global">Global infrastructure</h2>
+    <p>Most resilience and latency questions are really questions about where things physically are. Six terms carry the whole topic.</p>
+
+    <figure class="diagram ko-fig">
+      <svg viewBox="0 0 720 320" role="img" aria-labelledby="fig-ko-global-title">
+        <title id="fig-ko-global-title">A Region containing three Availability Zones joined by low-latency links, and four kinds of infrastructure outside it: Local Zones, Wavelength Zones, Outposts and edge locations</title>
+        <rect class="d-zone" x="16" y="16" width="424" height="290" rx="12"/>
+        <text class="d-title" x="34" y="42">Region (for example us-west-2)</text>
+        <text class="d-muted" x="34" y="60">Isolated from other Regions; you choose it</text>
+
+        <rect class="d-box-accent" x="34" y="78" width="122" height="112" rx="8"/>
+        <text class="d-title" x="95" y="100" text-anchor="middle">AZ a</text>
+        <rect class="d-box" x="48" y="112" width="94" height="26" rx="4"/>
+        <text class="d-muted" x="95" y="130" text-anchor="middle">data center</text>
+        <rect class="d-box" x="48" y="146" width="94" height="26" rx="4"/>
+        <text class="d-muted" x="95" y="164" text-anchor="middle">data center</text>
+
+        <rect class="d-box-accent" x="166" y="78" width="122" height="112" rx="8"/>
+        <text class="d-title" x="227" y="100" text-anchor="middle">AZ b</text>
+        <rect class="d-box" x="180" y="112" width="94" height="26" rx="4"/>
+        <text class="d-muted" x="227" y="130" text-anchor="middle">data center</text>
+        <rect class="d-box" x="180" y="146" width="94" height="26" rx="4"/>
+        <text class="d-muted" x="227" y="164" text-anchor="middle">data center</text>
+
+        <rect class="d-box-accent" x="298" y="78" width="122" height="112" rx="8"/>
+        <text class="d-title" x="359" y="100" text-anchor="middle">AZ c</text>
+        <rect class="d-box" x="312" y="112" width="94" height="26" rx="4"/>
+        <text class="d-muted" x="359" y="130" text-anchor="middle">data center</text>
+        <rect class="d-box" x="312" y="146" width="94" height="26" rx="4"/>
+        <text class="d-muted" x="359" y="164" text-anchor="middle">data center</text>
+
+        <path class="d-line-accent" d="M95 190V212H359V190M227 190V212"/>
+        <text x="227" y="234" text-anchor="middle">Low-latency private links between AZs</text>
+        <text class="d-muted" x="227" y="260" text-anchor="middle">Separate power, cooling and networking,</text>
+        <text class="d-muted" x="227" y="278" text-anchor="middle">so a failure in one AZ stays in that AZ</text>
+
+        <path class="d-line" d="M440 57H470M440 131H470M440 205H470"/>
+        <rect class="d-box-info" x="470" y="30" width="234" height="54" rx="8"/>
+        <text class="d-title" x="484" y="52">Local Zone</text>
+        <text class="d-muted" x="484" y="72">Region extension in a big metro</text>
+        <rect class="d-box-info" x="470" y="104" width="234" height="54" rx="8"/>
+        <text class="d-title" x="484" y="126">Wavelength Zone</text>
+        <text class="d-muted" x="484" y="146">Inside a 5G carrier's network</text>
+        <rect class="d-box-info" x="470" y="178" width="234" height="54" rx="8"/>
+        <text class="d-title" x="484" y="200">Outposts</text>
+        <text class="d-muted" x="484" y="220">AWS racks in your own building</text>
+        <rect class="d-box" x="470" y="252" width="234" height="54" rx="8"/>
+        <text class="d-title" x="484" y="274">Edge locations</text>
+        <text class="d-muted" x="484" y="294">CloudFront, Route 53, and more</text>
+      </svg>
+      <figcaption>The Region and its AZs are where your workloads normally live. The four boxes on the right push AWS closer to a specific kind of user or place. Local Zones, Wavelength Zones and Outposts each hang off a parent Region; edge locations are a separate global network, not tied to one Region.</figcaption>
+    </figure>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Term</th><th>What it is</th><th>When the exam points at it</th></tr></thead>
+      <tbody>
+        <tr><th>Region</th><td>A geographic area containing several Availability Zones. Regions are isolated from each other, and most services and data stay in the Region you choose unless you copy them out.</td><td>Data residency ("data must stay in the EU"), disaster recovery to another Region, serving a global audience from several Regions.</td></tr>
+        <tr><th>Availability Zone (AZ)</th><td>One or more data centers with independent power, cooling and networking, connected to the other AZs in the Region by fast private links. A Region typically has three or more.</td><td>"Highly available", "survive a data center failure". Multi-AZ is the default answer for resilience inside a Region.</td></tr>
+        <tr><th>Edge location</th><td>A point of presence in many cities, much more numerous than Regions. Runs CloudFront caching, Route 53 DNS, and the entry points for Global Accelerator, with Shield and WAF (Web Application Firewall) protection applied there.</td><td>Caching static or dynamic content near users, reducing latency for a global audience, absorbing attacks before they reach your origin.</td></tr>
+        <tr><th>Local Zone</th><td>A small extension of a parent Region placed in a large metropolitan area, running a subset of services such as EC2 and EBS.</td><td>Single-digit millisecond latency for users in a specific city: video editing, real-time gaming, live media, where the nearest Region is too far.</td></tr>
+        <tr><th>Wavelength Zone</th><td>AWS compute and storage embedded in a telecom carrier's 5G network, so traffic from mobile devices does not leave the carrier's network.</td><td>Ultra-low latency for mobile and 5G devices: connected vehicles, live AR or VR on phones.</td></tr>
+        <tr><th>AWS Outposts</th><td>AWS-managed racks or servers installed in your own data center, running AWS services and connected back to a parent Region.</td><td>Workloads that must stay on premises (data residency, low latency to local systems) but should use the same AWS APIs and tooling.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout why"><span class="label">Why</span><p>The AZ is designed to be the unit of failure: a fire, power loss or network fault takes out an AZ, not a Region. Because AZs are close enough for synchronous replication but far enough apart not to fail together, Multi-AZ gives you resilience at almost no latency cost. Regions are the unit of isolation: far apart, independent, and therefore the right boundary for disaster recovery and data residency, but too far for synchronous replication.</p></div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Survive a data center failure: multiple AZs. Survive a Region failure or meet a residency rule: multiple or specific Regions. Latency for one city: Local Zone. Latency for 5G devices: Wavelength. Must stay in your building: Outposts. Fast for everyone everywhere: the edge.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>Edge locations do not run your EC2 instances or databases; they run AWS's edge services. If a question needs your own compute near one city, the answer is a Local Zone (or Wavelength for 5G), not "deploy to an edge location".</p></div>
+
+    <h3>How to choose a Region</h3>
+    <p>When the exam asks which Region to use, the order of considerations is the same each time: first compliance and data residency (a legal requirement is a hard constraint), then latency to users, then whether the services you need are available there, then price, which varies by Region.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Why can a database replicate synchronously across AZs but not, in general, across Regions?</summary>
+        <div class="reveal-body"><p>AZs in a Region are close and joined by low-latency links, so waiting for a write to land in two AZs adds little delay. Regions are far apart, so synchronous writes would add too much latency to every transaction. Cross-Region replication is asynchronous, which is why it has a recovery point greater than zero.</p></div></details>
+      <details class="reveal"><summary>A game studio needs single-digit millisecond latency for players in one large city that has no AWS Region. What fits?</summary>
+        <div class="reveal-body"><p>A Local Zone in that city, if one exists there, with the game servers on EC2 in the Local Zone. Wavelength would fit only if the players are on 5G mobile devices. CloudFront would not, because the problem is game-server compute, not cached content.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="shared">The shared responsibility model in brief</h2>
+    <p>AWS is responsible for the security <em>of</em> the cloud: the buildings, hardware, network and the virtualisation layer. You are responsible for security <em>in</em> the cloud: your data, who can access it, and how you configure what you run. The line between the two moves depending on how managed the service is.</p>
+
+    <figure class="diagram ko-fig">
+      <svg viewBox="0 0 720 348" role="img" aria-labelledby="fig-ko-shared-title">
+        <title id="fig-ko-shared-title">Who is responsible for each layer on EC2, RDS and Lambda. You own more layers on EC2 and fewer on Lambda; data and access are always yours</title>
+        <text class="d-title" x="315" y="34" text-anchor="middle">EC2</text>
+        <text class="d-title" x="475" y="34" text-anchor="middle">RDS</text>
+        <text class="d-title" x="635" y="34" text-anchor="middle">Lambda</text>
+
+        <text x="20" y="71">Data, encryption, IAM access</text>
+        <rect class="d-box-accent" x="240" y="50" width="150" height="32" rx="6"/><text x="315" y="71" text-anchor="middle">You</text>
+        <rect class="d-box-accent" x="400" y="50" width="150" height="32" rx="6"/><text x="475" y="71" text-anchor="middle">You</text>
+        <rect class="d-box-accent" x="560" y="50" width="150" height="32" rx="6"/><text x="635" y="71" text-anchor="middle">You</text>
+
+        <text x="20" y="109">Network rules</text>
+        <rect class="d-box-accent" x="240" y="88" width="150" height="32" rx="6"/><text x="315" y="109" text-anchor="middle">You</text>
+        <rect class="d-box-accent" x="400" y="88" width="150" height="32" rx="6"/><text x="475" y="109" text-anchor="middle">You</text>
+        <rect class="d-box-accent" x="560" y="88" width="150" height="32" rx="6"/><text x="635" y="109" text-anchor="middle">You, if in a VPC</text>
+
+        <text x="20" y="147">Application code, schema</text>
+        <rect class="d-box-accent" x="240" y="126" width="150" height="32" rx="6"/><text x="315" y="147" text-anchor="middle">You</text>
+        <rect class="d-box-accent" x="400" y="126" width="150" height="32" rx="6"/><text x="475" y="147" text-anchor="middle">You</text>
+        <rect class="d-box-accent" x="560" y="126" width="150" height="32" rx="6"/><text x="635" y="147" text-anchor="middle">You</text>
+
+        <text x="20" y="185">Runtime or engine patches</text>
+        <rect class="d-box-accent" x="240" y="164" width="150" height="32" rx="6"/><text x="315" y="185" text-anchor="middle">You</text>
+        <rect class="d-box-info" x="400" y="164" width="150" height="32" rx="6"/><text x="475" y="185" text-anchor="middle">AWS</text>
+        <rect class="d-box-info" x="560" y="164" width="150" height="32" rx="6"/><text x="635" y="185" text-anchor="middle">AWS</text>
+
+        <text x="20" y="223">Guest operating system</text>
+        <rect class="d-box-accent" x="240" y="202" width="150" height="32" rx="6"/><text x="315" y="223" text-anchor="middle">You</text>
+        <rect class="d-box-info" x="400" y="202" width="150" height="32" rx="6"/><text x="475" y="223" text-anchor="middle">AWS</text>
+        <rect class="d-box-info" x="560" y="202" width="150" height="32" rx="6"/><text x="635" y="223" text-anchor="middle">AWS</text>
+
+        <text x="20" y="261">Hypervisor and hosts</text>
+        <rect class="d-box-info" x="240" y="240" width="150" height="32" rx="6"/><text x="315" y="261" text-anchor="middle">AWS</text>
+        <rect class="d-box-info" x="400" y="240" width="150" height="32" rx="6"/><text x="475" y="261" text-anchor="middle">AWS</text>
+        <rect class="d-box-info" x="560" y="240" width="150" height="32" rx="6"/><text x="635" y="261" text-anchor="middle">AWS</text>
+
+        <text x="20" y="299">Facilities and hardware</text>
+        <rect class="d-box-info" x="240" y="278" width="150" height="32" rx="6"/><text x="315" y="299" text-anchor="middle">AWS</text>
+        <rect class="d-box-info" x="400" y="278" width="150" height="32" rx="6"/><text x="475" y="299" text-anchor="middle">AWS</text>
+        <rect class="d-box-info" x="560" y="278" width="150" height="32" rx="6"/><text x="635" y="299" text-anchor="middle">AWS</text>
+
+        <text class="d-muted" x="20" y="334">The more managed the service, the lower the line sits for you. The top rows never move.</text>
+      </svg>
+      <figcaption>Moving from EC2 to RDS to Lambda hands AWS the operating system and runtime patching, but data, access and configuration stay yours on every service.</figcaption>
+    </figure>
+
+    <div class="callout why"><span class="label">Why</span><p>AWS can only secure what it controls. It cannot know who should read your data or whether your security group is too open, because those are decisions about your business. It can patch an operating system it runs for you, which is exactly why "least operational overhead" and managed services go together: moving the line moves work, not just risk.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>Using a managed service does not hand AWS your data security. An S3 bucket made public by its owner, or an RDS database with an overly broad security group, is the customer's misconfiguration on every service. On RDS you also choose whether storage is encrypted and when the maintenance window falls, even though AWS applies the patches.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Who patches the operating system for an EC2 instance, and who for an RDS instance?</summary>
+        <div class="reveal-body"><p>You patch the guest OS on EC2, because you have full control of the instance. AWS patches the OS and the database engine for RDS, during the maintenance window you choose, because RDS is a managed service and you have no OS access.</p></div></details>
+      <details class="reveal"><summary>Which responsibilities stay with you on every service, however managed?</summary>
+        <div class="reveal-body"><p>Your data (including classifying and encrypting it), identity and access management, and the configuration you choose, such as network rules and public access settings.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="using-site">How to use this site</h2>
+    <p>The course is built around two ideas from learning research that suit this exam well: retrieval practice and spacing. Both work because memory strengthens most when you have to pull something out of it, slightly forgotten, rather than when you reread it.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Page in each module</th><th>What it is for</th><th>How to use it</th></tr></thead>
+      <tbody>
+        <tr><th>Mental model</th><td>Understanding: how the services behave and why.</td><td>Read once carefully. Answer each "check yourself" block from memory before opening the answers.</td></tr>
+        <tr><th>Decision guides</th><td>Judgement: which option wins under which constraint, and the confusable pairs.</td><td>Rate each pair honestly. Come back to the ones you rated low after a day or two, not straight away.</td></tr>
+        <tr><th>Lab</th><td>Hands-on: build part of Courtside so the ideas become things you have touched.</td><td>Break things on purpose; the break-and-fix steps teach more than the happy path.</td></tr>
+        <tr><th>Quiz</th><td>Retrieval in exam style, with the decider and takeaway for every question.</td><td>Read the "why" for every option, including the ones you got right by luck.</td></tr>
+        <tr><th>Cheat sheet</th><td>A one-page summary for the last pass.</td><td>Use it to review, not to learn. If a line on it surprises you, go back to the mental model.</td></tr>
+      </tbody>
+    </table></div>
+
+    <ul>
+      <li><strong>Space the quizzes.</strong> Retake a module's quiz a few days after finishing it, and again a week later. A score that holds across the gap is real; one right after reading is mostly short-term memory.</li>
+      <li><strong>Treat confusable pairs as the core.</strong> Most lost points come from two services that sound alike (Kinesis Data Streams and Amazon Data Firehose; Global Accelerator and CloudFront; Security Hub and GuardDuty). Every module has a deck of them.</li>
+      <li><strong>Start with the diagnostic.</strong> The quiz in this module is a 30-question sweep across all four domains. It is meant to find gaps, not to be passed, so take it before studying and keep the result as a baseline.</li>
+      <li><strong>Mark pages done.</strong> The bar at the bottom of each page records progress in your browser, so you can see where you left off.</li>
+    </ul>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Why retake a quiz after a gap rather than immediately?</summary>
+        <div class="reveal-body"><p>An immediate retake tests short-term memory and overstates what you know. A retake after a few days forces real retrieval, which both measures and strengthens long-term memory.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="in-the-lab">In the lab</h2>
+    <p>This module's lab is the tip-off build: you install the toolchain (CDK, the AWS Cloud Development Kit, in TypeScript, plus a Python virtual environment) and deploy version 0 of Courtside. That is an HTTP API in front of a Python Lambda function, a DynamoDB table of scores, and a scoreboard page served from S3. Several ideas from this page become concrete there.</p>
+    <ul>
+      <li><strong>Qualifiers as design choices.</strong> Every part of version 0 is serverless or managed. Ask yourself which qualifier that choice serves (least operational overhead, and cost for a workload that is idle most of the time) and what you would change if the brief said "lowest latency for a global audience".</li>
+      <li><strong>Global infrastructure.</strong> You pick one Region for the stack. Notice which resources are Regional (the table, the function, the API) and that DynamoDB and Lambda already spread across AZs without you asking, which is what makes them highly available by default.</li>
+      <li><strong>Shared responsibility.</strong> You never patch an operating system in this build. You do write the IAM permissions for the function, decide the bucket's public access, and own the data in the table. That split is the Lambda column of the diagram above.</li>
+      <li><strong>Well-Architected.</strong> Defining the stack in CDK is the operational excellence pillar in practice: reproducible, reviewable, and easy to tear down so nothing keeps costing money.</li>
+    </ul>
+    <div class="callout checkpoint"><span class="label">Checkpoint</span><p>Before the lab, you should be able to read a practice question and point to its scenario, constraint, qualifier and deciding phrase without looking at this page. If you can, take the diagnostic quiz now.</p></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  var root = document.getElementById("ko-spot");
+  if (!root) { return; }
+
+  var SCEN = [
+    {
+      title: "The film archive",
+      parts: [
+        "The league office must keep raw game film from every Comets home game for ",
+        { p: "seven years", ok: false, fb: "The retention period tells you the data is long-lived, but every S3 storage class can hold data for seven years. It does not separate the options." },
+        ". The film is ",
+        { p: "almost never read", ok: false, fb: "This points toward a cold storage class, but it does not choose between the cold classes: Glacier Instant Retrieval, Glacier Flexible Retrieval and Glacier Deep Archive all suit rarely read data." },
+        ", and when an auditor asks for a game, ",
+        { p: "a delivery within 48 hours is acceptable", ok: true, fb: "Right. The retrieval tolerance is what lets you go all the way to the cheapest class, S3 Glacier Deep Archive, whose bulk retrievals complete within 48 hours. If the stem said \"within minutes\", Deep Archive would be eliminated and a faster class would win: Glacier Flexible Retrieval with expedited retrieval (1 to 5 minutes), or Glacier Instant Retrieval for milliseconds." },
+        ". Which storage is the ",
+        { p: "MOST cost-effective", ok: false, fb: "The qualifier says you are optimising for cost, but on its own it cannot tell you how cold you are allowed to go. The phrase that permits the cheapest option is elsewhere." },
+        "?"
+      ]
+    },
+    {
+      title: "The scoreboard API",
+      parts: [
+        "The live scoreboard API runs on two EC2 instances ",
+        { p: "in one Availability Zone", ok: false, fb: "This describes the current design and its weakness, but it is not a requirement. It tells you what is wrong today, not what the answer must achieve." },
+        ". Traffic ",
+        { p: "spikes during playoff games", ok: false, fb: "Spiky traffic points toward Auto Scaling, which helps performance and cost, but scaling alone inside one AZ does not survive that AZ failing." },
+        ". The league requires that the scoreboard ",
+        { p: "keeps serving traffic if an Availability Zone goes down", ok: true, fb: "Right. Surviving an AZ failure is the high-availability requirement, and it decides the answer: an Auto Scaling group spread across at least two AZs behind an Application Load Balancer. Without this phrase, scaling in one AZ might have been enough." },
+        ". The team has ",
+        { p: "two developers", ok: false, fb: "Team size hints at preferring managed services, but there is no overhead qualifier here, and it does not choose between single-AZ and multi-AZ designs." },
+        ". Which design meets these requirements?"
+      ]
+    },
+    {
+      title: "The box score processor",
+      parts: [
+        "Each time a ",
+        { p: "box score file lands in an S3 bucket", ok: false, fb: "The trigger tells you this is event-driven work, which several options can handle: S3 event notifications to Lambda, a polling script on EC2, or a container. It does not rank them." },
+        ", the Pioneers want to ",
+        { p: "run a short Python script", ok: false, fb: "The language and short runtime make Lambda possible, but they make EC2 and containers possible too. Something else has to prefer one." },
+        " that updates player totals. Files arrive ",
+        { p: "a few dozen times a day", ok: false, fb: "Low, irregular volume would favour pay-per-use on a cost question, but this question does not ask about cost." },
+        ". Which solution has the ",
+        { p: "LEAST operational overhead", ok: true, fb: "Right. Several designs would work; the qualifier ranks them, and it prefers the one with nothing to patch or scale: an S3 event notification invoking a Lambda function. A cron job on EC2 works, but you would own the instance." },
+        "?"
+      ]
+    },
+    {
+      title: "The stats reader",
+      parts: [
+        "A stats service ",
+        { p: "runs on EC2 instances", ok: false, fb: "Where the code runs matters for how credentials are delivered, but on its own it does not decide between an access key and a role." },
+        " and ",
+        { p: "reads the scores table in DynamoDB", ok: false, fb: "This tells you which permission is needed, not how it should be granted. Both an access key and a role could grant read access to the table." },
+        ". A security review found an access key in the instance's configuration file. The fix ",
+        { p: "must not store long-term credentials on the instance", ok: true, fb: "Right. This rules out every option that moves the key somewhere else on the instance, including environment variables, and leaves an IAM role attached through an instance profile, which delivers temporary credentials that rotate automatically." },
+        " and should ",
+        { p: "require no code changes", ok: false, fb: "The AWS SDKs pick up instance-profile credentials automatically, so this phrase is satisfied by the right answer but does not distinguish it. Fetching the key from Secrets Manager at startup would need code changes and still leaves a long-term key in use on the instance; the role is the only option with no long-term key at all, which is the other phrase's point." },
+        "."
+      ]
+    },
+    {
+      title: "The ticket checkout",
+      parts: [
+        "Ticket checkout for the Tide arena ",
+        { p: "needs six instances to handle peak load", ok: false, fb: "This sets the capacity number you must protect, but on its own it does not say whether losing some of it is acceptable. Six instances in one AZ would meet it." },
+        ". The application ",
+        { p: "runs behind an Application Load Balancer", ok: false, fb: "The load balancer already routes around failed instances. It describes the setup; it does not decide how many instances go where." },
+        ". The league insists checkout ",
+        { p: "keeps full capacity even if one Availability Zone fails", ok: true, fb: "Right. \"Full capacity\" turns a high-availability question into a fault-tolerance question. Three AZs with three instances each leaves six after any one failure; two AZs with three each would leave only three." },
+        ". Which deployment meets this requirement ",
+        { p: "at the lowest cost", ok: false, fb: "The cost qualifier picks the smallest compliant fleet (three AZs with three each, rather than two AZs with six each), but the fault-tolerance phrase decides what counts as compliant in the first place." },
+        "?"
+      ]
+    }
+  ];
+
+  var KEY = "m00:spot-solved";
+  var store = (window.SAA && window.SAA.store) ? window.SAA.store : null;
+  var solved = [];
+  if (store) {
+    var saved = store.get(KEY, []);
+    if (saved && saved.length !== undefined) { solved = saved; }
+  }
+  var idx = 0;
+
+  var elCount = document.getElementById("ko-spot-count");
+  var elScore = document.getElementById("ko-spot-score");
+  var elTitle = document.getElementById("ko-spot-title");
+  var elText = document.getElementById("ko-spot-text");
+  var elFb = document.getElementById("ko-spot-fb");
+  var btnPrev = document.getElementById("ko-spot-prev");
+  var btnNext = document.getElementById("ko-spot-next");
+  var btnReset = document.getElementById("ko-spot-reset");
+
+  function isSolved(i) {
+    for (var k = 0; k < solved.length; k++) { if (solved[k] === i) { return true; } }
+    return false;
+  }
+
+  function updateScore() {
+    var n = 0;
+    for (var i = 0; i < SCEN.length; i++) { if (isSolved(i)) { n++; } }
+    elScore.textContent = "Solved " + n + " of " + SCEN.length;
+    elScore.className = n === SCEN.length ? "chip allow" : "chip";
+  }
+
+  function showFb(ok, text) {
+    elFb.className = "ko-fb " + (ok ? "ko-right" : "ko-wrong");
+    elFb.innerHTML = "";
+    var p1 = document.createElement("p");
+    var strong = document.createElement("strong");
+    strong.textContent = ok ? "That is the deciding phrase." : "Not the decider.";
+    p1.appendChild(strong);
+    var p2 = document.createElement("p");
+    p2.textContent = text;
+    elFb.appendChild(p1);
+    elFb.appendChild(p2);
+    elFb.hidden = false;
+  }
+
+  function choose(btn, part) {
+    var marked = elText.querySelectorAll(".ko-right, .ko-wrong");
+    for (var m = 0; m < marked.length; m++) { marked[m].className = "ko-phrase"; }
+    btn.className = "ko-phrase " + (part.ok ? "ko-right" : "ko-wrong");
+    showFb(part.ok, part.fb);
+    if (part.ok && !isSolved(idx)) {
+      solved.push(idx);
+      if (store) { store.set(KEY, solved); }
+      updateScore();
+    }
+  }
+
+  function render() {
+    var s = SCEN[idx];
+    elCount.textContent = "Scenario " + (idx + 1) + " of " + SCEN.length;
+    elTitle.textContent = s.title + (isSolved(idx) ? " (solved)" : "");
+    elText.innerHTML = "";
+    elFb.hidden = true;
+    for (var i = 0; i < s.parts.length; i++) {
+      var part = s.parts[i];
+      if (typeof part === "string") {
+        elText.appendChild(document.createTextNode(part));
+      } else {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "ko-phrase";
+        b.textContent = part.p;
+        b.onclick = (function (btn, pt) { return function () { choose(btn, pt); }; })(b, part);
+        elText.appendChild(b);
+      }
+    }
+    btnPrev.disabled = idx === 0;
+    btnNext.disabled = idx === SCEN.length - 1;
+    updateScore();
+  }
+
+  btnPrev.onclick = function () { if (idx > 0) { idx--; render(); } };
+  btnNext.onclick = function () { if (idx < SCEN.length - 1) { idx++; render(); } };
+  btnReset.onclick = function () {
+    solved = [];
+    if (store) { store.set(KEY, solved); }
+    render();
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>

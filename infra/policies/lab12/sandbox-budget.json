@@ -1,0 +1,16 @@
+{
+  "Budget": {
+    "BudgetName": "courtside-sandbox",
+    "BudgetType": "COST",
+    "TimeUnit": "MONTHLY",
+    "BudgetLimit": {
+      "Amount": "__AMOUNT__",
+      "Unit": "USD"
+    },
+    "FilterExpression": {},
+    "Metrics": [
+      "UnblendedCost"
+    ]
+  },
+  "Notifications": []
+}

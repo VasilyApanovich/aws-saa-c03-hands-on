@@ -1,0 +1,61 @@
+{
+ "films": [
+  {
+   "game_id": "g001",
+   "date": "2026-11-03",
+   "home": "falcons",
+   "away": "pioneers",
+   "key": "film/g001.film",
+   "size_bytes": 260196,
+   "uploaded_at": "2026-11-16T18:10:00Z",
+   "versions": 2,
+   "storage_class": "STANDARD"
+  },
+  {
+   "game_id": "g002",
+   "date": "2026-11-03",
+   "home": "comets",
+   "away": "tide",
+   "key": "film/g002.film",
+   "size_bytes": 286463,
+   "uploaded_at": "2026-11-16T18:11:01Z",
+   "versions": 1,
+   "storage_class": "STANDARD"
+  },
+  {
+   "game_id": "g003",
+   "date": "2026-11-06",
+   "home": "falcons",
+   "away": "tide",
+   "key": "film/g003.film",
+   "size_bytes": 278127,
+   "uploaded_at": "2026-11-16T18:12:02Z",
+   "versions": 2,
+   "storage_class": "STANDARD"
+  },
+  {
+   "game_id": "g005",
+   "date": "2026-11-09",
+   "home": "falcons",
+   "away": "comets",
+   "key": "film/g005.film",
+   "size_bytes": 205135,
+   "uploaded_at": "2026-11-16T18:14:04Z",
+   "versions": 1,
+   "storage_class": "STANDARD"
+  },
+  {
+   "game_id": "g006",
+   "date": "2026-11-09",
+   "home": "tide",
+   "away": "pioneers",
+   "key": "film/g006.film",
+   "size_bytes": 324571,
+   "uploaded_at": "2026-11-16T18:15:05Z",
+   "versions": 1,
+   "storage_class": "STANDARD"
+  }
+ ],
+ "count": 5,
+ "hidden": 1
+}

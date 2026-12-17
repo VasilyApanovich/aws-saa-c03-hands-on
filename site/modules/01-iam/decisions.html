@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision guides · Module 1 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the decision guides. Prefix: dec- */
+  .dec-q { margin: 18px 0; padding: 18px 20px 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .dec-q-label { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  mark.dec-m { color: var(--text); background: var(--surface-2); padding: 1px 4px; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  mark.dec-m1 { background: var(--info-soft); box-shadow: inset 0 -2px 0 var(--info); }
+  mark.dec-m2 { background: var(--allow-soft); box-shadow: inset 0 -2px 0 var(--allow); }
+  mark.dec-m3 { background: var(--warn-soft); box-shadow: inset 0 -2px 0 var(--warn); }
+  mark.dec-m4 { background: var(--deny-soft); box-shadow: inset 0 -2px 0 var(--deny); }
+  mark.dec-m sup { font-size: 10px; font-weight: 700; margin-left: 2px; }
+  .dec-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 14px; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+  .dec-legend li { margin: 0; }
+  .dec-legend mark { font-weight: 700; margin-right: 4px; }
+  .dec-options details.reveal > summary { font-weight: 500; align-items: flex-start; }
+  .dec-options details.reveal > summary::before { margin-top: 3px; }
+  main details.reveal > summary::before { flex: none; }
+  .dec-options .dec-letter { flex: none; font-weight: 700; }
+  .dec-verdict { font-weight: 700; }
+  .dec-verdict.dec-ok { color: var(--allow); }
+  .dec-verdict.dec-no { color: var(--deny); }
+  .dec-scroll { overflow-x: auto; }
+  .dec-scroll svg { min-width: 700px; }
+  table.dec-map td:first-child { font-weight: 600; width: 30%; }
+  table.dec-map td:nth-child(2) { width: 27%; }
+  table.dec-moves td:first-child { font-weight: 700; color: var(--accent-text); white-space: nowrap; }
+  .dec-guide { margin-top: 44px; }
+  /* keep columns readable on narrow screens: the wrapper scrolls instead of crushing the table */
+  table.dec-moves { min-width: 540px; }
+  table.dec-map { min-width: 640px; }
+  table.compare { min-width: 560px; }
+  table.compare.dec-cols4 { min-width: 660px; }
+  table.compare.dec-cols5 { min-width: 740px; }
+  main table tbody tr:last-child > th { border-bottom: 0; }
+  @media print {
+    .dec-scroll svg { min-width: 0; }
+    table.dec-moves, table.dec-map, table.compare, table.compare.dec-cols4, table.compare.dec-cols5 { min-width: 0; }
+  }
+</style>
+</head>
+<body data-root="../../" data-module="m01" data-page="decisions">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 1 · Decision guides</p>
+    <h1>Choosing the right identity tool</h1>
+    <p class="lede">This page teaches nothing new. It trains the exam skill: read a scenario, find the phrase that decides it, and choose between options that all look reasonable.</p>
+    <ul class="chips"><li class="chip">About 65 min</li><li class="chip accent">Exam task 1.1</li><li class="chip">12 confusable pairs</li><li class="chip">10 traps</li></ul>
+  </div>
+
+  <section>
+    <h2 id="how-to-read">How to read an identity question</h2>
+    <p>The SAA-C03 exam gives you 65 scenario questions in 130 minutes, which is two minutes each. In most of them, two or three options would work in a real account, and one fits the stated constraint best. You do not have time to judge every option on its merits, so decide what you are looking for before you read the options. Make four moves, in this order.</p>
+
+    <div class="table-wrap"><table class="dec-moves">
+      <thead><tr><th>Move</th><th>Ask</th><th>What the answer settles</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><strong>Who is the principal?</strong> A person in your workforce, a customer of your application, an application (and where it runs), an AWS service, or an outside party such as a vendor or an auditor.</td><td>The identity tool. Sign-in services are for people; software gets a role from wherever it runs.</td></tr>
+        <tr><td>2</td><td><strong>Where is the resource?</strong> In the caller's own account, in another AWS account, or outside AWS (an on-premises directory or server).</td><td>How many policies must agree. Same account: one Allow is enough. Another account: both sides must allow. Outside AWS: the question is about federation, a directory or a certificate, not about policy wording.</td></tr>
+        <tr><td>3</td><td><strong>What is the qualifier?</strong> "Least operational overhead", "most secure", "least privilege" or "most cost-effective".</td><td>Which of several working options wins. The qualifier is the tiebreaker the question writer chose.</td></tr>
+        <tr><td>4</td><td><strong>Which single phrase rules options out?</strong> One constraint that an otherwise good option cannot meet: "no long-term credentials", "even administrators", "without storing directory data in the cloud".</td><td>The eliminations. Usually two options fail here, and you never need to compare them further.</td></tr>
+      </tbody>
+    </table></div>
+
+    <p>Each qualifier has a standard reading in identity questions:</p>
+    <ul>
+      <li><strong>Least operational overhead:</strong> prefer the managed, built-in feature over anything you would script or run yourself, because someone has to keep the scripted version working. IAM Identity Center beats federation wired up account by account. AWS Control Tower beats a hand-assembled multi-account setup.</li>
+      <li><strong>Most secure:</strong> prefer temporary credentials over long-term ones and a role over a user, because a credential that expires cannot leak for long. Prefer a guardrail that people inside the account cannot remove over one that they can.</li>
+      <li><strong>Least privilege:</strong> prefer the narrowest grant: named actions, named resources, a condition. A broad managed policy is wrong here even when it would work.</li>
+      <li><strong>Most cost-effective:</strong> this rarely decides an identity question. When it appears, prefer the option that adds nothing new to run.</li>
+    </ul>
+
+    <div class="callout why"><span class="label">Why</span><p>Moves 1 and 2 shrink the field from every AWS identity feature to two or three candidates. Moves 3 and 4 are how the question separates those candidates. If you read the options first, all four sound right, because all four are real features that solve a nearby problem.</p></div>
+
+    <h3>One question, worked through</h3>
+    <p>Read the scenario and choose an option before you open any of them. The numbers on the highlights match the four moves.</p>
+
+    <ul class="dec-legend" aria-label="Highlight legend">
+      <li><mark class="dec-m dec-m1">1</mark>who is the principal</li>
+      <li><mark class="dec-m dec-m2">2</mark>where is the resource</li>
+      <li><mark class="dec-m dec-m3">3</mark>the qualifier</li>
+      <li><mark class="dec-m dec-m4">4</mark>the phrase that rules options out</li>
+    </ul>
+
+    <div class="dec-q">
+      <p class="dec-q-label">Practice scenario, written for this course</p>
+      <p>Courtside keeps nightly game exports in an Amazon S3 bucket in its production account. <mark class="dec-m dec-m1">A sports-analytics vendor runs software<sup>1</sup></mark> <mark class="dec-m dec-m2">in the vendor's own AWS account<sup>2</sup></mark> and serves dozens of leagues from it. Each night the software must read the objects under the <code>exports/</code> prefix of Courtside's bucket.</p>
+      <p>The league office's security team sets two rules. It will <mark class="dec-m dec-m4">not issue any long-term credentials<sup>4</sup></mark> to the vendor, and the vendor's software <mark class="dec-m dec-m4">must not be able to read Courtside's data while it is working for another customer<sup>4</sup></mark>. The vendor should receive <mark class="dec-m dec-m3">only the access it needs<sup>3</sup></mark>.</p>
+      <p><strong>Which solution meets these requirements?</strong></p>
+    </div>
+
+    <div class="dec-options">
+      <details class="reveal"><summary><span class="dec-letter">A.</span><span>Create an IAM user in Courtside's account with a policy that allows <code>s3:GetObject</code> on the <code>exports/</code> prefix. Give the user's access key to the vendor and rotate it every 90 days.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails on phrase 4.</span> An access key is a long-term credential however often you rotate it, and the question forbids issuing one. The option tempts because it works and its policy is properly narrow. A good policy does not rescue the wrong kind of identity.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">B.</span><span>Add a statement to the bucket policy that allows the vendor's AWS account to call <code>s3:GetObject</code> on the <code>exports/</code> prefix.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails on the second phrase 4.</span> This one works in practice, and no credential is issued. But a bucket policy can only say "the vendor may read". It cannot tell which customer the vendor's software is working for at that moment. If another customer of the vendor claimed Courtside's bucket name as its own, the software would fetch the objects and the bucket policy would allow it. That is the confused deputy problem, and a bucket policy has no external ID to stop it.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">C.</span><span>Create an IAM role in Courtside's account whose permissions policy allows <code>s3:GetObject</code> on the <code>exports/</code> prefix only. In its trust policy, let the vendor's account assume the role only when the request carries the external ID that the vendor issued for Courtside.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-ok">Correct.</span> A role hands out temporary credentials, so nothing long-term is issued. The <code>sts:ExternalId</code> condition ties every <code>AssumeRole</code> call to the customer the vendor is acting for: when the vendor works for someone else it sends that customer's ID, and the call fails. The permissions policy covers one prefix and one action, which is "only the access it needs".</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">D.</span><span>Create an IAM role in Courtside's account that trusts the vendor's AWS account, and attach the AWS managed policy <code>AmazonS3ReadOnlyAccess</code> to the role.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails twice.</span> The trust policy has no external ID condition, so the role is open to the same confused deputy as option B. And the managed policy lets the vendor read every bucket in the account, which breaks the qualifier. This is the near-twin of the right answer: same tool, missing the two details the question asked for.</p></div></details>
+    </div>
+
+    <h4>The four moves on this question</h4>
+    <ol>
+      <li><strong>Principal:</strong> software run by an outside party. It is not a person, so anything built for human sign-in is out before you read the options.</li>
+      <li><strong>Resource:</strong> in Courtside's account, while the caller lives in another. That is cross-account access, and there are exactly two ways to do it: a resource-based policy on the bucket, or a role in Courtside's account.</li>
+      <li><strong>Qualifier:</strong> the last line has no "most" or "least", so every stated requirement is pass or fail. "Only the access it needs" is least privilege in plain words: expect a narrow policy.</li>
+      <li><strong>Eliminators:</strong> "no long-term credentials" removes the access key. "Working for another customer" describes the confused deputy problem. Its fix is the external ID, which exists only as a condition on assuming a role, so it removes the bucket policy and the role without the condition.</li>
+    </ol>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>When two options use the same tool and differ by one detail (an external ID, a narrower policy, a condition key), that detail is the answer. Go back to the question and find the phrase that asks for it.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Two options both meet the security requirement, and the question ends with "least operational overhead". How do you choose?</summary>
+        <div class="reveal-body"><p>Pick the one that uses a managed, built-in capability and leaves you nothing to script, schedule or patch. The qualifier exists to break exactly this tie: both options are secure, only one is cheap to keep running.</p></div></details>
+      <details class="reveal"><summary>Move 1 gives you "an application on an on-premises server". Which tools are still in play, and which one is out?</summary>
+        <div class="reveal-body"><p>In play: IAM Roles Anywhere, which exchanges an X.509 certificate for a temporary role session, and an IAM user's access key as the fallback. If the question adds "no long-lived credentials", the access key is out too. An instance profile is out from the start, because it only delivers a role to an Amazon EC2 instance.</p></div></details>
+      <details class="reveal"><summary>The question has no "most" or "least" in its last line. What does that change?</summary>
+        <div class="reveal-body"><p>Every stated requirement becomes a pass or fail filter. You are no longer ranking options; you are looking for the single option that breaks none of the requirements.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="keyword-map">Keyword map: phrase to tool</h2>
+    <p>Question writers reuse a small set of phrases, and each one points at a specific tool. Cover the two right-hand columns and test yourself: say the tool and the reason, then check. The reason matters more than the name, because the exam rewords the phrase.</p>
+
+    <div class="table-wrap"><table class="dec-map">
+      <thead><tr><th>Phrase in the question</th><th>What it points to</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>"An application on Amazon EC2 needs to call AWS services"</td><td>An IAM role, attached to the instance through an instance profile</td><td>The instance receives temporary credentials that AWS rotates for it, so there is no key to store, leak or rotate. Access keys on an instance are never the best answer.</td></tr>
+        <tr><td>"A Lambda function needs to read or write a DynamoDB table"</td><td>The function's execution role</td><td>Lambda assumes the execution role each time it runs the function. The permissions belong in that role's policy, not in code or environment variables.</td></tr>
+        <tr><td>"A third-party software-as-a-service (SaaS) vendor needs access to resources in your account"</td><td>A cross-account role with an external ID condition</td><td>The role gives the vendor temporary credentials. The external ID stops the vendor from being tricked into using your role on behalf of a different customer (the confused deputy problem).</td></tr>
+        <tr><td>"Restrict what even the administrators of member accounts can do"</td><td>A service control policy (SCP)</td><td>An SCP is applied from the organization, above the account, so nobody inside the member account can change it. It limits every user and role there, including the account's root user.</td></tr>
+        <tr><td>"Let developers create roles, but never with more than a fixed ceiling of permissions"</td><td>A permissions boundary</td><td>The boundary caps what any policy attached to the new role can grant. A condition on <code>iam:PermissionsBoundary</code> makes the developers attach it to everything they create.</td></tr>
+        <tr><td>"Employees should use their corporate credentials to reach many AWS accounts"</td><td>IAM Identity Center</td><td>One sign-in and one place to assign access for every account in the organization. It connects to your existing identity provider, so no per-account users are needed.</td></tr>
+        <tr><td>"Customers sign up and sign in to a mobile or web application"</td><td>Amazon Cognito</td><td>Cognito is built for the users of your application, at any scale, including social sign-in. IAM and Identity Center are for your workforce.</td></tr>
+        <tr><td>"Servers outside AWS need AWS credentials without long-lived access keys" <span class="chip new">Newer</span></td><td>IAM Roles Anywhere</td><td>The server proves who it is with an X.509 certificate from a certificate authority you registered, and receives a temporary role session in return.</td></tr>
+        <tr><td>"Only principals from our organization may access the bucket"</td><td><code>aws:PrincipalOrgID</code> in the bucket policy. For a guarantee across the whole organization, a resource control policy (RCP) <span class="chip new">Newer</span></td><td>One condition replaces a list of account IDs and stays correct as accounts join and leave. A bucket policy protects one bucket and its owner can edit it. An RCP applies the same limit to every bucket in the member accounts, from above.</td></tr>
+        <tr><td>"All requests must be encrypted in transit"</td><td>A Deny statement on <code>aws:SecureTransport</code> being false</td><td>The key is true only when the request arrived over Transport Layer Security (TLS). Denying the false case rejects plain HTTP whatever else the caller is allowed to do.</td></tr>
+        <tr><td>"A sensitive action must require multi-factor authentication (MFA)"</td><td>A condition on <code>aws:MultiFactorAuthPresent</code></td><td>The key is true only when the temporary credentials were issued after an MFA check. Calls signed with a long-term access key do not carry the key at all, which is why a Deny for this purpose uses <code>BoolIfExists</code>.</td></tr>
+        <tr><td>"Find the resources that are shared outside the account or the organization"</td><td>IAM Access Analyzer, external access findings</td><td>It reads the resource-based policies in your zone of trust and reports each one that lets an outside principal in. You do not have to inspect policies one by one.</td></tr>
+        <tr><td>"Report on every IAM user's password, access key age and MFA status"</td><td>The IAM credential report</td><td>One downloadable CSV file for the whole account lists every user with the status, age and last use of their password and access keys, and whether MFA is active.</td></tr>
+        <tr><td>"Set up and govern a new multi-account environment with the least effort"</td><td>AWS Control Tower</td><td>It builds the multi-account environment (a landing zone) for you on top of AWS Organizations, and adds an account factory and ready-made controls. Organizations alone gives you the parts but not the assembly.</td></tr>
+        <tr><td>"Share a subnet or a transit gateway with other accounts"</td><td>AWS Resource Access Manager (AWS RAM)</td><td>RAM shares supported resource types with accounts, organizational units (OUs) or the whole organization, and the resource shows up in the other account as if it were local. Nothing has to be duplicated.</td></tr>
+        <tr><td>"Keep using the on-premises Active Directory, with no directory in the cloud"</td><td>AD Connector</td><td>It is a proxy: it forwards sign-in requests to your own domain controllers and stores no directory data in AWS. It needs a VPN or AWS Direct Connect link to reach them.</td></tr>
+        <tr><td>"Workloads in AWS need a real Active Directory, or a trust with the on-premises domain"</td><td>AWS Managed Microsoft AD</td><td>It is an actual Microsoft Active Directory run by AWS, so directory-aware workloads work against it and it can form a trust with your existing domain. AD Connector is not a directory and cannot do either.</td></tr>
+        <tr><td>"One policy must keep working as teams or projects are added"</td><td>Attribute-based access control (ABAC) with tags</td><td>The policy compares a tag on the principal with a tag on the resource, so a new team needs a new tag value, not a new policy.</td></tr>
+        <tr><td>"Block all activity outside the approved Regions, in every account"</td><td>An SCP that denies requests based on <code>aws:RequestedRegion</code></td><td>The SCP covers every principal in every member account at once. Global services such as IAM are served from one Region, so the policy has to exempt them or their calls fail.</td></tr>
+        <tr><td>"A user must work with resources in two accounts in the same task, such as copying between buckets"</td><td>A resource-based policy on the other account's resource</td><td>Assuming a role swaps your permissions for the role's, so you lose access to your own account for that session. A resource-based policy lets you keep your permissions and add the other account's resource.</td></tr>
+        <tr><td>"Find permissions, roles or access keys that are no longer used" <span class="chip new">Newer</span></td><td>IAM Access Analyzer, unused access findings</td><td>It watches the roles and users in the account or organization and reports unused roles, access keys and passwords, plus the services and actions that active identities never call.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout new"><span class="label">Newer feature</span><p>The rows marked Newer describe features that older study material does not cover: IAM Roles Anywhere, RCPs (launched in November 2024) and unused access findings. Learn what each one is for. If a question does not offer the newer tool, apply the same reasoning to the options it does offer: temporary credentials beat long-term ones, and a limit set from above beats one that the resource's owner can remove.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>"Even administrators" appears in a question. Which tool does it point to, and why does no IAM policy inside the account qualify?</summary>
+        <div class="reveal-body"><p>A service control policy. An administrator inside the account can edit or detach any IAM policy in that account, so an IAM policy cannot bind them. An SCP is attached from the organization, and principals in a member account cannot change it.</p></div></details>
+      <details class="reveal"><summary>A question wants the on-premises Active Directory to stay the only place where identities live. Which directory option fits, and what must exist for it to work?</summary>
+        <div class="reveal-body"><p>AD Connector, because it forwards requests and keeps no directory data in AWS. It needs network connectivity from the VPC to the on-premises domain controllers: a VPN connection or AWS Direct Connect.</p></div></details>
+      <details class="reveal"><summary><span>Why is a bucket policy with <code>aws:PrincipalOrgID</code> weaker than an RCP that enforces the same rule?</span></summary>
+        <div class="reveal-body"><p>The bucket policy covers one bucket, and whoever administers that bucket can remove the condition. An RCP is set at the organization level, applies to every bucket in the member accounts it is attached to, and cannot be changed from inside those accounts.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="decision-guides">Decision guides</h2>
+    <p>Seven comparisons cover almost every identity choice in the exam. Each one ends in a rule short enough to recall under time pressure.</p>
+
+    <h3 id="guide-who">Who is asking: IAM user, IAM role, IAM Identity Center or Amazon Cognito</h3>
+    <p>This is move 1 as a picture. The type of caller picks the tool before any policy is written.</p>
+
+    <figure class="diagram">
+      <div class="dec-scroll">
+      <svg viewBox="0 0 744 470" role="img" aria-labelledby="fig-dec-who-title">
+        <title id="fig-dec-who-title">Decision tree: a person who is an employee uses IAM Identity Center, a person who is a customer uses Amazon Cognito, code in your account uses an IAM role, code in another account uses a cross-account role, code outside AWS uses IAM Roles Anywhere, and an IAM user is the fallback.</title>
+        <defs>
+          <marker id="dec-who-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead"/></marker>
+        </defs>
+
+        <!-- question 1 -->
+        <rect x="8" y="152" width="132" height="56" rx="8" class="d-box"/>
+        <text x="74" y="176" text-anchor="middle" class="d-title">Is it a person</text>
+        <text x="74" y="195" text-anchor="middle" class="d-title">or software?</text>
+
+        <!-- trunk from question 1 -->
+        <path d="M140 180 H160 M160 85 V275" class="d-line"/>
+        <path d="M160 85 H178" class="d-line" marker-end="url(#dec-who-arrow)"/>
+        <path d="M160 275 H178" class="d-line" marker-end="url(#dec-who-arrow)"/>
+        <text x="152" y="128" text-anchor="end" class="d-muted">a person</text>
+        <text x="152" y="240" text-anchor="end" class="d-muted">software</text>
+
+        <!-- question 2 -->
+        <rect x="180" y="57" width="164" height="56" rx="8" class="d-box"/>
+        <text x="262" y="81" text-anchor="middle">Employee, or customer</text>
+        <text x="262" y="99" text-anchor="middle">of your application?</text>
+
+        <!-- question 3 -->
+        <rect x="180" y="247" width="164" height="56" rx="8" class="d-box"/>
+        <text x="262" y="271" text-anchor="middle">Where does the</text>
+        <text x="262" y="289" text-anchor="middle">code run?</text>
+
+        <!-- fan from question 2 -->
+        <path d="M344 85 H364 M364 47 V123" class="d-line"/>
+        <path d="M364 47 H466" class="d-line" marker-end="url(#dec-who-arrow)"/>
+        <path d="M364 123 H466" class="d-line" marker-end="url(#dec-who-arrow)"/>
+        <text x="415" y="40" text-anchor="middle" class="d-muted">employee</text>
+        <text x="415" y="116" text-anchor="middle" class="d-muted">customer</text>
+
+        <!-- fan from question 3 -->
+        <path d="M344 275 H364 M364 199 V351" class="d-line"/>
+        <path d="M364 199 H466" class="d-line" marker-end="url(#dec-who-arrow)"/>
+        <path d="M364 275 H466" class="d-line" marker-end="url(#dec-who-arrow)"/>
+        <path d="M364 351 H466" class="d-line" marker-end="url(#dec-who-arrow)"/>
+        <text x="415" y="192" text-anchor="middle" class="d-muted">your account</text>
+        <text x="415" y="268" text-anchor="middle" class="d-muted">another account</text>
+        <text x="415" y="344" text-anchor="middle" class="d-muted">outside AWS</text>
+
+        <!-- answers -->
+        <rect x="468" y="14" width="268" height="66" rx="8" class="d-box-accent"/>
+        <text x="482" y="36" class="d-title">IAM Identity Center</text>
+        <text x="482" y="54" class="d-muted">Single sign-on to many AWS accounts.</text>
+        <text x="482" y="70" class="d-muted">Permission sets become roles.</text>
+
+        <rect x="468" y="90" width="268" height="66" rx="8" class="d-box-info"/>
+        <text x="482" y="112" class="d-title">Amazon Cognito</text>
+        <text x="482" y="130" class="d-muted">User pool signs users in. Identity pool</text>
+        <text x="482" y="146" class="d-muted">hands out temporary AWS credentials.</text>
+
+        <rect x="468" y="166" width="268" height="66" rx="8" class="d-box-allow"/>
+        <text x="482" y="188" class="d-title">IAM role, handed over by AWS</text>
+        <text x="482" y="206" class="d-muted">Instance profile on EC2, execution role</text>
+        <text x="482" y="222" class="d-muted">on Lambda. No keys in code or on disk.</text>
+
+        <rect x="468" y="242" width="268" height="66" rx="8" class="d-box-allow"/>
+        <text x="482" y="264" class="d-title">Cross-account IAM role</text>
+        <text x="482" y="282" class="d-muted">Trust policy names the other account.</text>
+        <text x="482" y="298" class="d-muted">Add an external ID for a third party.</text>
+
+        <rect x="468" y="318" width="268" height="66" rx="8" class="d-box-new"/>
+        <text x="482" y="340" class="d-title">IAM Roles Anywhere</text>
+        <text x="482" y="358" class="d-muted">X.509 certificate in, temporary role</text>
+        <text x="482" y="374" class="d-muted">session out. A newer feature.</text>
+
+        <!-- fallback -->
+        <rect x="8" y="402" width="728" height="56" rx="8" class="d-zone"/>
+        <text x="372" y="425" text-anchor="middle" class="d-title">Fallback: IAM user with long-term credentials</text>
+        <text x="372" y="444" text-anchor="middle" class="d-muted">Only for a person or tool that cannot use any branch above. Rarely the best answer when a role is possible.</text>
+      </svg>
+      </div>
+      <figcaption>Every branch ends in temporary credentials. The IAM user sits outside the tree because it is what remains when no branch applies.</figcaption>
+    </figure>
+
+    <div class="table-wrap"><table class="compare dec-cols5">
+      <thead><tr><th></th><th>IAM user</th><th>IAM role</th><th>IAM Identity Center</th><th>Amazon Cognito</th></tr></thead>
+      <tbody>
+        <tr><th>Built for</th><td>One person or one legacy tool that must hold credentials in a single account</td><td>Anything that should hold permissions only for a while: AWS services, applications, callers from other accounts, federated people</td><td>Your workforce, signing in to many AWS accounts and business applications</td><td>The customers of a web or mobile application that you built</td></tr>
+        <tr><th>Credentials</th><td>Long-term: a password and up to two access keys</td><td>Temporary, issued by AWS Security Token Service (STS), and they expire on their own</td><td>One sign-in at the AWS access portal, then short-lived credentials for the role behind a permission set</td><td>Tokens from a user pool; temporary AWS credentials from an identity pool</td></tr>
+        <tr><th>Where identities live</th><td>In IAM, in one account</td><td>Nowhere. A role has no identity of its own until something trusted assumes it</td><td>Its own directory, Active Directory, or an external identity provider (IdP)</td><td>A Cognito user pool, or social, SAML and OpenID Connect (OIDC) providers</td></tr>
+        <tr><th>The exam points here when</th><td>A tool "only supports access keys" and no other option removes them</td><td>"Application on EC2", "Lambda function", "another account", "temporary access"</td><td>"Employees", "corporate credentials", "single sign-on", "multiple accounts"</td><td>"Mobile app users", "sign up", "social sign-in", "millions of users"</td></tr>
+        <tr><th>Wrong when</th><td>A role, Identity Center or federation would do the job</td><td>The caller is a human customer of your application</td><td>The people are customers, not workforce</td><td>The people are employees who need the AWS console</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>People in your company: IAM Identity Center. People who use your application: Amazon Cognito. Anything that is not a person: a role. An IAM user is right only when the question rules out everything else.</p></div>
+
+    <h3 id="guide-policy-side" class="dec-guide">Identity-based policy, resource-based policy, or both</h3>
+    <p>This is move 2. The account boundary decides how many policies have to say yes, because each account controls only its own side of a request.</p>
+    <div class="table-wrap"><table class="compare dec-cols4">
+      <thead><tr><th></th><th>Identity-based policy</th><th>Resource-based policy</th><th>Both</th></tr></thead>
+      <tbody>
+        <tr><th>Attached to</th><td>An IAM user, group or role</td><td>The resource: an S3 bucket, an SQS queue, an SNS topic, a KMS key, a Lambda function, a role (its trust policy)</td><td>One on each side of the request</td></tr>
+        <tr><th>What it says</th><td>What this identity may do. It has no Principal element, because the principal is whoever it is attached to</td><td>Who may do what to this resource. It must name a principal: an account, a role, a user, a service, or everyone</td><td>The caller's account lets the request leave; the resource's account lets it arrive</td></tr>
+        <tr><th>Enough on its own</th><td>Inside one account, for most resources</td><td>Inside one account, for most resources</td><td>Never optional across accounts</td></tr>
+        <tr><th>Not enough on its own</th><td>Across accounts. Also for assuming a role or using a KMS key, where the trust policy or key policy must allow the principal even in the same account</td><td>Across accounts, where the caller's own account must also allow the action</td><td>Not applicable</td></tr>
+        <tr><th>The exam points here when</th><td>"Give this team, application or role permission to..."</td><td>"Grant another account, an AWS service or the public access to this one resource", or "restrict this bucket to our organization or VPC endpoint"</td><td>"Users in account A must read a bucket in account B"</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Same account: one Allow on either side is enough. Different accounts: you need an Allow on both sides. A role's trust policy and a KMS key policy must always say yes themselves.</p></div>
+
+    <h3 id="guide-limits" class="dec-guide">Four things that only limit: SCP, RCP, permissions boundary, session policy</h3>
+    <p>None of these four ever grants a permission. Each one is a ceiling placed over grants made elsewhere. They differ in who sets the ceiling and what sits under it, and that is how the exam tells them apart.</p>
+    <div class="table-wrap"><table class="compare dec-cols5">
+      <thead><tr><th></th><th>SCP</th><th>RCP <span class="chip new">Newer</span></th><th>Permissions boundary</th><th>Session policy</th></tr></thead>
+      <tbody>
+        <tr><th>Who sets it</th><td>The organization's administrators, from above the account</td><td>The organization's administrators, from above the account</td><td>An IAM administrator inside the account</td><td>Whoever requests the session, as a parameter of the STS call</td></tr>
+        <tr><th>Attached to</th><td>The organization root, an OU or an account</td><td>The organization root, an OU or an account</td><td>One IAM user or one role. Not a group</td><td>One role session or federated session</td></tr>
+        <tr><th>What it limits</th><td>What the users, roles and root user of member accounts can do</td><td>What anyone, inside or outside the organization, can do to resources in member accounts, for the services that support RCPs</td><td>What that identity's own identity-based policies can grant</td><td>What that single session can do, below the role's permissions</td></tr>
+        <tr><th>What it does not touch</th><td>The management account, service-linked roles, principals from outside the organization</td><td>Resources in the management account, service-linked roles</td><td>Other identities; resource-based policies that name the user directly</td><td>The role itself and every other session of it</td></tr>
+        <tr><th>Typical question</th><td>"No one in the development accounts, including administrators, may disable logging or use other Regions"</td><td>"No bucket in the organization may be reachable by identities outside it, whatever its bucket policy says"</td><td>"Developers may create roles for their functions but must not be able to grant themselves more access"</td><td>"One role serves many tenants, and each session must be narrowed to a single tenant's data"</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Pick by what must be limited: every principal in an account (SCP), every resource in an account (RCP), the identities one team creates (permissions boundary), one session (session policy). If the question needs access to be granted, none of the four is the answer.</p></div>
+
+    <h3 id="guide-cross-account" class="dec-guide">Cross-account access: assume a role or use a resource-based policy</h3>
+    <p>Both work, and both need the caller's own account to allow the call. The difference is what happens to the caller's existing permissions.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Assume a role in the other account</th><th>Resource-based policy on the resource</th></tr></thead>
+      <tbody>
+        <tr><th>How it works</th><td>The other account creates a role whose trust policy names your account or principal. You call <code>sts:AssumeRole</code> and act as that role</td><td>The resource owner names your account or principal in the resource's own policy. You call the resource directly as yourself</td></tr>
+        <tr><th>Your side must allow</th><td><code>sts:AssumeRole</code> on that role</td><td>The action on that resource</td></tr>
+        <tr><th>Your own permissions</th><td>Given up for the session. You have only what the role has</td><td>Kept. You can use your account's resources and the shared resource together</td></tr>
+        <tr><th>Works with</th><td>Every service, because once you are the role you are a principal inside that account</td><td>Only services that support resource-based policies, such as S3, SQS, SNS, KMS and Lambda</td></tr>
+        <tr><th>Third parties</th><td>Add an <code>sts:ExternalId</code> condition to the trust policy</td><td>No equivalent of the external ID</td></tr>
+        <tr><th>The exam points here when</th><td>"A vendor", "an auditor needs read access across many services", "the resource type has no policy of its own"</td><td>"Copy objects between a bucket in each account", "a queue, topic or key used from another account"</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>If the caller must act in both accounts at once and the service has resource-based policies, use the resource-based policy. For a third party, or for a service without resource-based policies, use a role.</p></div>
+
+    <h3 id="guide-rbac-abac" class="dec-guide">RBAC or ABAC</h3>
+    <p>Role-based access control (RBAC) writes one policy per job function. Attribute-based access control (ABAC) writes one policy that compares tags. The question is which one survives growth without edits.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>RBAC</th><th>ABAC</th></tr></thead>
+      <tbody>
+        <tr><th>Permissions follow</th><td>The job function. Each function has a policy that lists the resources it may use</td><td>Tags. Access is allowed when the tag on the principal matches the tag on the resource</td></tr>
+        <tr><th>A new resource appears</th><td>Someone edits a policy to list it</td><td>Someone tags it. No policy changes</td></tr>
+        <tr><th>A new team or project appears</th><td>A new policy, and usually a new role</td><td>A new tag value. The same policy covers it</td></tr>
+        <tr><th>What it depends on</th><td>Keeping the policies up to date</td><td>Disciplined tagging, and control over who may set or change the tags</td></tr>
+        <tr><th>Condition keys</th><td>None needed</td><td><code>aws:PrincipalTag</code>, <code>aws:ResourceTag</code>, <code>aws:RequestTag</code>, <code>aws:TagKeys</code>. Session tags can carry attributes from the IdP</td></tr>
+        <tr><th>The exam points here when</th><td>"A few fixed job functions" with stable resources</td><td>"The number of teams or projects keeps growing", "without updating policies each time", "based on a department attribute from the corporate directory"</td></tr>
+      </tbody>
+    </table></div>
+    <p>The playbook vault in the lab is ABAC: one policy serves the Falcons, Comets, Tide and Pioneers, because the prefix a session may read comes from its <code>team</code> session tag. A fifth team would need a tag value and nothing else.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>If the question says the number of teams, projects or resources keeps growing and nobody wants to edit policies each time, the answer is tags.</p></div>
+
+    <h3 id="guide-directories" class="dec-guide">AWS Managed Microsoft AD, AD Connector or Simple AD</h3>
+    <p>All three are options in AWS Directory Service for working with Microsoft Active Directory (AD). The deciding question is where the identities must live.</p>
+    <div class="table-wrap"><table class="compare dec-cols4">
+      <thead><tr><th></th><th>AWS Managed Microsoft AD</th><th>AD Connector</th><th>Simple AD</th></tr></thead>
+      <tbody>
+        <tr><th>What it is</th><td>An actual Microsoft Active Directory, run for you by AWS</td><td>A proxy that forwards directory requests to your existing on-premises AD</td><td>A standalone, AD-compatible directory built on Samba 4</td></tr>
+        <tr><th>Where identities live</th><td>In the AWS directory, or on premises through a trust</td><td>On premises only. Nothing is cached in the cloud</td><td>In the Simple AD directory</td></tr>
+        <tr><th>Trust with another domain</th><td>Yes</td><td>No. It is not a directory</td><td>No</td></tr>
+        <tr><th>Link to on premises</th><td>Needed only if you create a trust</td><td>Required: a VPN connection or AWS Direct Connect</td><td>None</td></tr>
+        <tr><th>MFA</th><td>Yes</td><td>Yes, through your existing RADIUS-based MFA system</td><td>No</td></tr>
+        <tr><th>Works with</th><td>IAM Identity Center, Amazon RDS for SQL Server, directory-aware Windows workloads</td><td>IAM Identity Center and AWS applications such as WorkSpaces. Not RDS for SQL Server</td><td>Basic needs only. Not IAM Identity Center, not RDS for SQL Server</td></tr>
+        <tr><th>The exam points here when</th><td>"Workloads in AWS need Active Directory features", "a trust with the on-premises domain", "an RDS for SQL Server database that uses the directory"</td><td>"Keep identities on premises", "do not synchronize or store directory data in the cloud", "existing users sign in to AWS applications"</td><td>"Small", "low cost", "basic AD-compatible features", with no existing directory</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout new"><span class="label">Newer feature</span><p>Simple AD is now closed to new customers. It can still appear as an option, and the reasoning above still tells you when it would have fit, but AWS directs new designs to AWS Managed Microsoft AD or AD Connector.</p></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Identities stay on premises and nothing is copied: AD Connector. Workloads in AWS need Active Directory itself, or a trust: AWS Managed Microsoft AD.</p></div>
+
+    <h3 id="guide-control-tower" class="dec-guide">AWS Organizations alone or AWS Control Tower</h3>
+    <p>Control Tower does not replace Organizations. It sits on top of it and makes the choices for you, which is why the "least effort" qualifier matters here.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>AWS Organizations alone</th><th>AWS Control Tower</th></tr></thead>
+      <tbody>
+        <tr><th>What it is</th><td>The account management service: accounts, OUs, consolidated billing and organization policies such as SCPs and RCPs</td><td>An orchestration layer over Organizations, AWS Service Catalog and IAM Identity Center that builds and governs a landing zone</td></tr>
+        <tr><th>What you get</th><td>The building blocks. You design the OU structure, write the SCPs and set up sign-in and logging yourself</td><td>A prescriptive multi-account environment, an account factory for new accounts, a library of controls and a compliance dashboard</td></tr>
+        <tr><th>Guardrails</th><td>The SCPs and RCPs you write</td><td>Controls of three kinds: preventive (implemented with SCPs), detective (AWS Config rules) and proactive (AWS CloudFormation hooks)</td></tr>
+        <tr><th>Effort and freedom</th><td>More work, full freedom</td><td>Least work, opinionated structure</td></tr>
+        <tr><th>The exam points here when</th><td>"Consolidated billing", "apply one restriction to a group of existing accounts", "central control of which services accounts may use"</td><td>"Set up a new multi-account environment following best practices", "least operational overhead", "provision new accounts that are compliant from the start", "detect accounts that drift from the rules"</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>"Least effort" or "best practices" for a new multi-account environment: Control Tower. One specific restriction on accounts you already have: Organizations with an SCP.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A junior developer must be able to create roles for Lambda functions, but must never be able to create an administrator. Which of the four limiters fits, and what makes it stick?</summary>
+        <div class="reveal-body"><p>A permissions boundary. The developer's own policy allows creating roles only when the request attaches the approved boundary, using a condition on <code>iam:PermissionsBoundary</code>. Whatever policy the developer then attaches to the new role, the boundary caps it.</p></div></details>
+      <details class="reveal"><summary>A company signs its employees in through an external identity provider today and runs 40 AWS accounts. Which tool, and what does it create in each account?</summary>
+        <div class="reveal-body"><p>IAM Identity Center, with the external IdP as its identity source. Each permission set you assign is provisioned as an IAM role in the account, and users receive short-lived credentials for that role after one sign-in.</p></div></details>
+      <details class="reveal"><summary>An auditor in another account needs read access across many services in yours. Role or resource-based policy, and why?</summary>
+        <div class="reveal-body"><p>A role. A resource-based policy would have to exist on every resource, and many resource types do not support one. A single role with a read-only permissions policy covers all of them behind one trust policy.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="pairs">Confusable pairs</h2>
+    <p>These twelve pairs produce most wrong answers in identity questions, because both halves of each pair are real features that solve neighbouring problems. Say the difference out loud before you open a card, then rate yourself honestly. The rating is saved in this browser, so you can come back to the fuzzy ones.</p>
+
+    <div class="pairs">
+      <article class="pair" id="pair-m01-scp-vs-boundary">
+        <h3>SCP <span class="vs">vs</span> permissions boundary</h3>
+        <div class="pair-body">
+          <p><strong>Both only limit, but an SCP is set by the organization on whole accounts, and a permissions boundary is set inside one account on a single user or role.</strong></p>
+          <p>The exam points to an <strong>SCP</strong> when the restriction must hold for every principal in an account or OU, including its administrators and its root user.</p>
+          <p>It points to a <strong>permissions boundary</strong> when one team is allowed to create users or roles and whatever they create must stay under a ceiling.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m01-scp-vs-rcp">
+        <h3>SCP <span class="vs">vs</span> RCP</h3>
+        <div class="pair-body">
+          <p><strong>An SCP limits what your principals can do. An RCP limits what anyone can do to your resources.</strong></p>
+          <p>The exam points to an <strong>SCP</strong> when the sentence starts with your people: "users in member accounts must not be able to...".</p>
+          <p>It points to an <strong>RCP</strong> when the sentence starts with your data: "no bucket, key or secret in the organization may be accessed from outside it", including by principals that no SCP of yours can reach.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m01-identity-vs-resource">
+        <h3>Identity-based <span class="vs">vs</span> resource-based policy</h3>
+        <div class="pair-body">
+          <p><strong>An identity-based policy is attached to who is asking and has no Principal element. A resource-based policy is attached to what is being asked for and must name a principal.</strong></p>
+          <p>The exam points to an <strong>identity-based policy</strong> when a user, group or role in your account needs permissions.</p>
+          <p>It points to a <strong>resource-based policy</strong> when one resource must be opened to another account or an AWS service, or closed to everything outside an organization or a VPC endpoint.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m01-trust-vs-permissions">
+        <h3>Trust policy <span class="vs">vs</span> permissions policy</h3>
+        <div class="pair-body">
+          <p><strong>The trust policy says who may assume the role. The permissions policy says what the role can do once assumed. A role needs both.</strong></p>
+          <p>The exam points to the <strong>trust policy</strong> when the question is about who gets in: which account, service or identity provider, an external ID, or MFA before assuming.</p>
+          <p>It points to the <strong>permissions policy</strong> when the question is about what the session may call after it is in.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m01-user-vs-role">
+        <h3>IAM user <span class="vs">vs</span> IAM role</h3>
+        <div class="pair-body">
+          <p><strong>A user has long-term credentials and belongs to one person or tool. A role has no credentials of its own and issues temporary ones to whoever its trust policy allows.</strong></p>
+          <p>The exam points to an <strong>IAM user</strong> only as a fallback, when something cannot use temporary credentials and no federation option is offered.</p>
+          <p>It points to an <strong>IAM role</strong> when an AWS service, an application, another account or a federated person needs access.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m01-identity-center-vs-cognito">
+        <h3>IAM Identity Center <span class="vs">vs</span> Amazon Cognito</h3>
+        <div class="pair-body">
+          <p><strong>Identity Center signs your workforce in to AWS accounts and business applications. Cognito signs your customers in to the application you built.</strong></p>
+          <p>The exam points to <strong>IAM Identity Center</strong> when it says employees, corporate directory, single sign-on or multiple AWS accounts.</p>
+          <p>It points to <strong>Amazon Cognito</strong> when it says application users, sign-up, social sign-in or a mobile app.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m01-user-pool-vs-identity-pool">
+        <h3>Cognito user pool <span class="vs">vs</span> identity pool</h3>
+        <div class="pair-body">
+          <p><strong>A user pool authenticates: it is a user directory that signs people in and returns tokens. An identity pool authorizes access to AWS: it exchanges a token for temporary AWS credentials tied to an IAM role.</strong></p>
+          <p>The exam points to a <strong>user pool</strong> when the application needs sign-up, sign-in, a hosted sign-in page or tokens to protect its own API.</p>
+          <p>It points to an <strong>identity pool</strong> when the application itself must call AWS services such as S3 or DynamoDB, or must give guests limited access before they sign in.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m01-ad-connector-vs-managed-ad">
+        <h3>AD Connector <span class="vs">vs</span> AWS Managed Microsoft AD</h3>
+        <div class="pair-body">
+          <p><strong>AD Connector is a proxy to the directory you already have and stores nothing. AWS Managed Microsoft AD is a real directory that lives in AWS.</strong></p>
+          <p>The exam points to <strong>AD Connector</strong> when identities must stay on premises, nothing may be synchronized, and a VPN or Direct Connect link exists.</p>
+          <p>It points to <strong>AWS Managed Microsoft AD</strong> when workloads in AWS need Active Directory features, a trust with the on-premises domain, or RDS for SQL Server.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m01-explicit-vs-implicit-deny">
+        <h3>Explicit deny <span class="vs">vs</span> implicit deny</h3>
+        <div class="pair-body">
+          <p><strong>An implicit deny is the absence of an Allow, and it disappears when an applicable policy allows the action. An explicit deny is a written Deny statement, and nothing overrides it.</strong></p>
+          <p>The exam points to an <strong>implicit deny</strong> when a new user or role "cannot do anything yet": the fix is to add an Allow.</p>
+          <p>It points to an <strong>explicit deny</strong> when something must never happen whatever else is attached: the fix is to write a Deny, usually with a condition.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m01-service-role-vs-service-linked">
+        <h3>Service role <span class="vs">vs</span> service-linked role</h3>
+        <div class="pair-body">
+          <p><strong>You create a service role and can change its permissions. A service-linked role is defined and owned by the AWS service, and you can view its permissions but not edit them.</strong></p>
+          <p>The exam points to a <strong>service role</strong> when you choose what a service may do on your behalf, such as the role you pass to Lambda or EC2.</p>
+          <p>It points to a <strong>service-linked role</strong> when a role appeared on its own after you enabled a service, or when an SCP did not stop the service's own actions. SCPs do not apply to service-linked roles.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m01-managed-vs-inline">
+        <h3>AWS managed <span class="vs">vs</span> customer managed <span class="vs">vs</span> inline policy</h3>
+        <div class="pair-body">
+          <p><strong>AWS managed: written and updated by AWS, and you cannot edit it. Customer managed: yours, reusable across identities, and versioned. Inline: embedded in one identity and deleted with it.</strong></p>
+          <p>The exam points to an <strong>AWS managed policy</strong> when speed matters more than precision: a common job function, least effort.</p>
+          <p>It points to a <strong>customer managed policy</strong> when the permissions must be exact and shared by several roles, and to an <strong>inline policy</strong> when a policy must belong to exactly one identity and never be attached elsewhere.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m01-ram-vs-resource-policy">
+        <h3>AWS RAM <span class="vs">vs</span> resource-based policy</h3>
+        <div class="pair-body">
+          <p><strong>AWS RAM shares resources of supported types with accounts, OUs or a whole organization, and they appear in the other account as if they were local. A resource-based policy grants named principals actions on one resource, which they must address by its ARN.</strong></p>
+          <p>The exam points to <strong>AWS RAM</strong> when the thing to share is infrastructure: a subnet, a transit gateway, a Route 53 Resolver rule.</p>
+          <p>It points to a <strong>resource-based policy</strong> when the thing to share is a bucket, a queue, a topic or a key.</p>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="traps">Ten exam traps</h2>
+    <p>Each trap is an idea that sounds right and appears as a wrong option. Read the tempting idea, state why it fails, then check the reason.</p>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Attach an SCP to grant the access."</strong> An SCP never grants anything, because it is a filter applied on top of whatever IAM grants. An SCP that allows every S3 action gives nobody S3 access. A policy inside the account must still allow the action.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"An SCP on the organization root restricts the management account too."</strong> SCPs affect member accounts only, at whatever level you attach them. The exemption is deliberate: it keeps a faulty SCP from locking the organization out of its own controls. It is also why workloads do not belong in the management account.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Store an access key on the instance."</strong> It works, and it is never the best answer. The key is long-term, so it has to be distributed and rotated, and it can be copied off the machine. An instance profile gives the same access through temporary credentials that AWS rotates for you.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"A permissions boundary grants the permissions it lists."</strong> A boundary is a ceiling, not a grant. Effective permissions are the overlap between the boundary and the identity-based policies, so an identity with a generous boundary and no identity-based policy can do nothing.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Name the IAM group as the Principal in the bucket policy."</strong> A group cannot be a principal. A group is a way to attach policies to several users, and a principal has to be something that authenticates. Name a role, the users or the account instead.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Cross-account access works as soon as either account allows it."</strong> Both accounts must allow it, because each controls only its own side. The resource's account decides who may come in, and the caller's account decides whether its principal may go out. "Either one is enough" is true only inside a single account.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"The user is an administrator, so the Allow overrides the Deny."</strong> Nothing overrides an explicit Deny. Evaluation ends at the first Deny statement that matches, wherever it is written, and administrator access is only a very broad Allow.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"The member account's root user is exempt from SCPs."</strong> It is not. SCPs bind every principal in a member account, the root user included. The exemptions are the management account and service-linked roles. Keep the two roots apart: the organization root is the top of the OU tree, and a root user is an account's original identity.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"A chained role session can run for 12 hours."</strong> When a role session is used to assume another role, the new session is capped at one hour, whatever maximum the role is configured with, and a request for longer fails. A long-running job has to assume its final role directly.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Create the IAM role in each Region."</strong> IAM is a global service. Users, groups, roles and policies are defined once per account and work in every Region. Regional thinking applies to the resources a policy names, not to IAM itself.</p></div>
+
+    <p>Next, put the tools to work in the <a href="lab.html">playbook vault lab</a>, then take the <a href="quiz.html">quiz</a>. If any pair above is still fuzzy, reread its section in the <a href="concepts.html">IAM core</a> or <a href="multi-account.html">many accounts</a> page first.</p>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

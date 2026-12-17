@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mental model: VPC networking · Module 2 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+/* Page-local styles. Everything is prefixed vpc-. */
+figure.diagram.vpc-fig { overflow-x: auto; }
+figure.diagram.vpc-fig svg { min-width: 600px; }
+
+.vpc-play { margin: 24px 0; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.vpc-hint { margin: 0 0 12px; font-size: 14.5px; color: var(--muted); }
+.vpc-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 4px 24px; }
+.vpc-choices { min-width: 0; margin: 0; padding: 0; border: 0; }
+.vpc-choices legend { padding: 0; margin: 14px 0 8px; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.vpc-choices label { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 6px; font-size: 14.5px; line-height: 1.4; cursor: pointer; }
+.vpc-choices input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
+.vpc-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+.vpc-result { margin-top: 18px; padding: 14px 16px; background: var(--surface-2); border: 1.5px solid var(--border-strong); border-radius: 8px; }
+.vpc-result.vpc-is-allow { border-color: var(--allow); background: var(--allow-soft); }
+.vpc-result.vpc-is-deny { border-color: var(--deny); background: var(--deny-soft); }
+.vpc-verdict { display: inline-block; margin: 0 0 8px; padding: 3px 12px; border-radius: 999px; font-size: 13px; font-weight: 800; letter-spacing: .08em; background: var(--border-strong); color: var(--text); }
+.vpc-verdict.vpc-is-allow { background: var(--allow); color: var(--surface); }
+.vpc-verdict.vpc-is-deny { background: var(--deny); color: var(--surface); }
+.vpc-summary { margin: 0 0 10px; font-size: 14.5px; }
+.vpc-trace { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.vpc-trace li { display: grid; grid-template-columns: 64px 1fr; gap: 10px; margin: 0; font-size: 14px; }
+.vpc-trace .vpc-ok { font-weight: 700; color: var(--allow); }
+.vpc-trace .vpc-bad { font-weight: 700; color: var(--deny); }
+.vpc-trace .vpc-skip { color: var(--muted); }
+
+@media (max-width: 480px) {
+  .vpc-play { padding: 14px; }
+  .vpc-trace li { grid-template-columns: 1fr; gap: 0; }
+}
+</style>
+</head>
+<body data-root="../../" data-module="m02" data-page="concepts">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 2 · Mental model</p>
+    <h1>VPC networking: how a packet finds its way</h1>
+    <p class="lede">After this page you can trace any packet through a VPC and say where it would be dropped and why: by a missing route, a security group, a network ACL, or because the path you assumed does not exist. You can also pick between the ways of connecting VPCs to each other, to AWS services and to an office.</p>
+    <ul class="chips"><li class="chip">About 65 min</li><li class="chip accent">Exam tasks 1.2, 3.4, 4.4</li><li class="chip">Feeds the lab</li></ul>
+  </div>
+
+  <section>
+    <p>Most VPC questions on the exam are reachability puzzles in disguise. "The instance cannot download patches." "The Lambda function times out calling S3." "The office cannot reach the database." Each has the same answer shape: follow the packet hop by hop, and at each hop ask two questions. Is there a route? Is there a rule that lets it through?</p>
+    <p>This page builds that habit. It starts with addresses and routes, adds the doors to the internet, then the two firewalls, then the ways out to AWS services, other VPCs and on-premises networks. The running example is the Courtside "arena" network: a web tier that fans visit, an app tier that the coaches' tools call, and a database tier that only the app tier may touch.</p>
+    <div class="check-yourself">
+      <h3>Before you start</h3>
+      <p>This page builds on the general networking ideas in the <a href="refresher.html">networking refresher</a>. Answer these from memory. If any answer is shaky, read that section of the refresher first; the rest of this page will go much faster.</p>
+      <details class="reveal"><summary>How many addresses does a <code>/24</code> hold, and how many can you use in an AWS subnet?</summary>
+        <div class="reveal-body"><p>256 (2<sup>32 − 24</sup>), of which 251 are usable, because AWS reserves five in every subnet. <a href="refresher.html#cidr">Refresher: CIDR blocks</a></p></div></details>
+      <details class="reveal"><summary>A client connects to a server on port 443. Which port does the reply go to?</summary>
+        <div class="reveal-body"><p>The client's ephemeral port, the random high source port it picked for that connection. Replies swap source and destination. <a href="refresher.html#ports">Refresher: ports</a></p></div></details>
+      <details class="reveal"><summary>Routes to <code>0.0.0.0/0</code> and <code>10.20.0.0/16</code> both match a packet. Which is used?</summary>
+        <div class="reveal-body"><p><code>10.20.0.0/16</code>: the longest prefix, the most specific route, wins. <a href="refresher.html#routing">Refresher: routing</a></p></div></details>
+      <details class="reveal"><summary>Why can nobody on the internet start a connection to a device behind NAT?</summary>
+        <div class="reveal-body"><p>The NAT device only knows where to send incoming packets that match a row in its translation table, and rows are only created by connections started from inside. <a href="refresher.html#nat">Refresher: NAT</a></p></div></details>
+      <details class="reveal"><summary>What does a stateless firewall need that a stateful one does not?</summary>
+        <div class="reveal-body"><p>A separate rule that lets the reply traffic through. A stateful firewall remembers the request and allows its reply automatically. <a href="refresher.html#firewalls">Refresher: firewalls</a></p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="vpc-basics">What a VPC is</h2>
+    <p>An Amazon Virtual Private Cloud (VPC) is a private address space that you own inside one AWS Region. You give it an IPv4 block in Classless Inter-Domain Routing (CIDR) notation, such as <code>10.0.0.0/16</code>, and every address that lives inside it comes from that block. (The <code>/16</code> says the first 16 bits, here <code>10.0</code>, are fixed for every address, which leaves 65,536 addresses from <code>10.0.0.0</code> to <code>10.0.255.255</code>.) A VPC spans all Availability Zones (AZs) in its Region; nothing about a VPC is tied to one data centre.</p>
+    <p>If you have set up a home network, you already know the shape. Your home router hands out private addresses from one block, sends anything it does not recognise to the internet, translates addresses on the way out, and blocks connections started from outside. A VPC has each of those pieces too, as separate things you configure: route tables, an internet gateway, NAT gateways, security groups and network ACLs. The refresher maps them <a href="refresher.html#life">one to one</a>.</p>
+    <p>A <strong>subnet</strong> is a slice of that block, and it lives in exactly one AZ. This is the first rule that shapes every design: you cannot stretch a subnet across AZs, so high availability always means at least one subnet per AZ per tier. If the exam says "highly available across two AZs" and the answer puts the whole app tier in one subnet, it is wrong before you read further.</p>
+
+    <figure class="diagram vpc-fig">
+      <svg viewBox="0 0 760 330" role="img" aria-labelledby="fig-vpc-layout-title">
+        <title id="fig-vpc-layout-title">A VPC with a 10.0.0.0/16 block, two Availability Zones, and a public and a private subnet in each zone; an internet gateway attached to the VPC</title>
+        <text class="d-muted" x="380" y="22" text-anchor="middle">Internet</text>
+        <rect class="d-box-accent" x="310" y="34" width="140" height="34" rx="8"/>
+        <text class="d-title" x="380" y="56" text-anchor="middle">Internet gateway</text>
+        <path class="d-line" d="M380 68V96"/>
+        <rect class="d-zone" x="20" y="96" width="720" height="222" rx="12"/>
+        <text class="d-title" x="36" y="118">VPC 10.0.0.0/16 (one Region)</text>
+
+        <rect class="d-zone" x="40" y="130" width="320" height="176" rx="10"/>
+        <text class="d-muted" x="54" y="150">Availability Zone a</text>
+        <rect class="d-box-allow" x="56" y="160" width="288" height="62" rx="8"/>
+        <text class="d-title" x="72" y="184">Public subnet 10.0.0.0/24</text>
+        <text class="d-mono" x="72" y="206">0.0.0.0/0 → internet gateway</text>
+        <rect class="d-box-info" x="56" y="232" width="288" height="62" rx="8"/>
+        <text class="d-title" x="72" y="256">Private subnet 10.0.10.0/24</text>
+        <text class="d-mono" x="72" y="278">0.0.0.0/0 → NAT gateway</text>
+
+        <rect class="d-zone" x="400" y="130" width="320" height="176" rx="10"/>
+        <text class="d-muted" x="414" y="150">Availability Zone b</text>
+        <rect class="d-box-allow" x="416" y="160" width="288" height="62" rx="8"/>
+        <text class="d-title" x="432" y="184">Public subnet 10.0.1.0/24</text>
+        <text class="d-mono" x="432" y="206">0.0.0.0/0 → internet gateway</text>
+        <rect class="d-box-info" x="416" y="232" width="288" height="62" rx="8"/>
+        <text class="d-title" x="432" y="256">Private subnet 10.0.11.0/24</text>
+        <text class="d-mono" x="432" y="278">0.0.0.0/0 → NAT gateway</text>
+      </svg>
+      <figcaption>The VPC spans the Region; each subnet sits in one AZ. The only thing that makes a subnet "public" is the route written inside it.</figcaption>
+    </figure>
+
+    <h3>Sizing the address space</h3>
+    <p>A VPC's IPv4 block can be between <code>/16</code> (65,536 addresses) and <code>/28</code> (16 addresses). You can add secondary blocks later, but you cannot shrink or renumber a subnet in place, so size generously. Use private ranges (<code>10.0.0.0/8</code>, <code>172.16.0.0/12</code>, <code>192.168.0.0/16</code>) and, most importantly, <strong>do not overlap</strong> with any network you may one day connect to. Peering and most hybrid routing refuse or break on overlapping ranges, because a router cannot decide which of two identical destinations a packet means.</p>
+    <p>In every subnet AWS keeps five addresses for itself: the network address, the next one for the VPC router, the next for the Amazon DNS server, one held for future use, and the last address (the broadcast address, reserved even though VPCs do not support broadcast). A <code>/24</code> therefore gives you 251 usable addresses, not 256, and a <code>/28</code> gives you 11.</p>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"How many instances fit in a /28 subnet?" The answer is 11, not 16 and not 14. The on-premises habit of subtracting two (network and broadcast) is wrong here, because AWS reserves three more for the router, DNS and future use.</p></div>
+
+    <h3>A worked subnet plan</h3>
+    <p>Here is the arena network from the diagram above, written as a plan. Cutting a <code>/16</code> into <code>/24</code> subnets is the everyday case, because the third number of the address then names the subnet and you can check everything by eye.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Subnet</th><th>AZ</th><th>Block</th><th>Addresses</th><th>Usable</th></tr></thead>
+      <tbody>
+        <tr><th>Public a</th><td>a</td><td><code>10.0.0.0/24</code></td><td>10.0.0.0 to 10.0.0.255</td><td>251</td></tr>
+        <tr><th>Public b</th><td>b</td><td><code>10.0.1.0/24</code></td><td>10.0.1.0 to 10.0.1.255</td><td>251</td></tr>
+        <tr><th>Private a</th><td>a</td><td><code>10.0.10.0/24</code></td><td>10.0.10.0 to 10.0.10.255</td><td>251</td></tr>
+        <tr><th>Private b</th><td>b</td><td><code>10.0.11.0/24</code></td><td>10.0.11.0 to 10.0.11.255</td><td>251</td></tr>
+      </tbody>
+    </table></div>
+    <p>Three checks make a plan valid. Every block starts with <code>10.0</code>, so each sits inside the VPC. No two share a third number, so none overlap. Each is between <code>/16</code> and <code>/28</code>. The gap between <code>1</code> and <code>10</code> is deliberate: it leaves room to add a tier later without renumbering. To try other sizes, use the <a href="refresher.html#cidr">CIDR explorer</a> in the refresher.</p>
+    <p>IPv6 is optional and works differently: AWS gives the VPC a <code>/56</code> and each subnet a <code>/64</code> of globally unique addresses. The exam assumes there is no private IPv6 range and no NAT for IPv6, which is why IPv6 needs its own egress control (the egress-only internet gateway, later on this page). Since 2024 you can also give a VPC private IPv6 ranges (ULA or private GUA) through IPAM; AWS never routes those to the internet. That postdates the exam.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Your design puts the database tier in one subnet "spanning both AZs". What is wrong?</summary>
+        <div class="reveal-body"><p>A subnet cannot span AZs; it lives in exactly one. You need a database subnet in each AZ, which is also what an RDS DB subnet group asks you for.</p></div></details>
+      <details class="reveal"><summary>Why does it matter that your VPC range does not overlap with the office network?</summary>
+        <div class="reveal-body"><p>Because any future connection (peering, VPN, Direct Connect, Transit Gateway) routes by destination address. If the same address exists on both sides, routing cannot pick a side, and peering will not even be created.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="routing">Route tables and the most-specific route</h2>
+    <p>Every subnet is associated with exactly one route table. If you do not associate one, the subnet uses the VPC's <em>main</em> route table. A route table is a list of "destination → target" lines. When a packet leaves an interface, the VPC router looks at its destination address and picks the matching line with the <strong>longest prefix</strong> (the largest /N, which is the smallest block): the most specific match wins, regardless of the order in which routes were added. The target is where the packet goes next: <code>local</code>, a gateway, a peering connection, an endpoint.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Destination</th><th>Target</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><th><code>10.0.0.0/16</code></th><td><code>local</code></td><td>Anything inside the VPC is delivered directly. Every route table has this line and you cannot delete it.</td></tr>
+        <tr><th><code>10.20.0.0/16</code></th><td>peering connection</td><td>Traffic for the Tide team's VPC goes over peering.</td></tr>
+        <tr><th>S3 prefix list</th><td>gateway endpoint</td><td>S3 addresses for this Region go to the gateway endpoint, not to the internet.</td></tr>
+        <tr><th><code>0.0.0.0/0</code></th><td>NAT gateway</td><td>Everything else (the default route) goes to the NAT gateway.</td></tr>
+      </tbody>
+    </table></div>
+    <p>A <strong>prefix list</strong> is a named set of CIDR blocks that a route or a security group rule can use as one entry; AWS maintains one holding S3's addresses in each Region. A packet to an S3 address matches both the prefix list and <code>0.0.0.0/0</code>. The prefix list entries are more specific, so the gateway endpoint wins. That is why adding a gateway endpoint quietly takes S3 traffic off your NAT gateway without touching the default route.</p>
+    <div class="callout why"><span class="label">Why</span><p>The <code>local</code> route cannot be removed because the VPC's own addressing depends on it. A consequence you will meet on the exam: you cannot use route tables to stop two subnets in the same VPC from talking. Isolation inside a VPC is the job of security groups and network ACLs, not routes.</p></div>
+
+    <h3>Public and private are only a route</h3>
+    <p>AWS has no "public subnet" checkbox. A subnet is public when its route table sends <code>0.0.0.0/0</code> (or <code>::/0</code>) to an internet gateway. Remove that line and the same subnet is private. For an instance in a public subnet to actually be reachable it also needs a public IPv4 address, either auto-assigned from AWS's pool or an <strong>Elastic IP</strong> (a public address you reserve in your account and keep until you release it). The internet gateway translates between that public address and the instance's private one, one to one; the instance's operating system only ever sees its private address.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Internet reachability needs three things together: a route to an internet gateway, a public IP on the instance, and rules (security group and network ACL) that allow the traffic. Any one missing breaks it.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A route table has <code>0.0.0.0/0 → NAT</code> and <code>10.20.0.0/16 → peering</code>. Where does a packet to 10.20.5.9 go?</summary>
+        <div class="reveal-body"><p>Over the peering connection. Both routes match, and /16 is more specific than /0.</p></div></details>
+      <details class="reveal"><summary>An instance in a public subnet has no public IP. Can people on the internet reach it?</summary>
+        <div class="reveal-body"><p>No. The internet gateway can only translate to and from a public address mapped to the instance. Without one there is nothing for the outside world to address.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="egress">Doors to the internet: IGW, NAT and egress-only</h2>
+    <p>The <strong>internet gateway</strong> (IGW) is attached to the VPC, one per VPC, and is horizontally scaled and highly available by design: you do not size it, place it in an AZ, or pay for it by the hour. It does two things: it is a route target for internet traffic, and it does one-to-one translation between public and private IPv4 addresses. Traffic flows both ways through it, so it supports connections started from the internet.</p>
+    <p>Private instances still need to go out: patches, package downloads, calls to third-party APIs. They must not be reachable from the internet. That is network address translation (NAT), the same thing your home router does: many private addresses share one public address, the NAT device records each outgoing connection in a translation table, and only packets that match a row (replies to connections that started inside) are let back in. The refresher <a href="refresher.html#nat">draws the table</a>.</p>
+
+    <figure class="diagram vpc-fig">
+      <svg viewBox="0 0 760 250" role="img" aria-labelledby="fig-vpc-egress-title">
+        <title id="fig-vpc-egress-title">IPv4 egress path from a private instance through a NAT gateway in a public subnet to the internet gateway, and the IPv6 path through an egress-only internet gateway</title>
+        <defs><marker id="vpc-arr-1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+        <marker id="vpc-arr-1d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-deny" d="M0 0L10 5L0 10z"/></marker></defs>
+        <text class="d-muted" x="20" y="22">IPv4</text>
+        <rect class="d-box-info" x="20" y="34" width="150" height="50" rx="8"/>
+        <text class="d-title" x="95" y="56" text-anchor="middle">App server</text>
+        <text class="d-muted" x="95" y="74" text-anchor="middle">private subnet</text>
+        <rect class="d-box-allow" x="220" y="34" width="150" height="50" rx="8"/>
+        <text class="d-title" x="295" y="56" text-anchor="middle">NAT gateway</text>
+        <text class="d-muted" x="295" y="74" text-anchor="middle">public subnet, AZ a</text>
+        <rect class="d-box-accent" x="420" y="34" width="150" height="50" rx="8"/>
+        <text class="d-title" x="495" y="56" text-anchor="middle">Internet gateway</text>
+        <text class="d-muted" x="495" y="74" text-anchor="middle">attached to VPC</text>
+        <rect class="d-box" x="620" y="34" width="120" height="50" rx="8"/>
+        <text class="d-title" x="680" y="64" text-anchor="middle">Internet</text>
+        <path class="d-line" d="M170 59H216" marker-end="url(#vpc-arr-1)"/>
+        <path class="d-line" d="M370 59H416" marker-end="url(#vpc-arr-1)"/>
+        <path class="d-line" d="M570 59H616" marker-end="url(#vpc-arr-1)"/>
+        <text class="d-mono" x="95" y="108" text-anchor="middle">src 10.0.10.7</text>
+        <text class="d-mono" x="295" y="108" text-anchor="middle">src 10.0.0.9 (NAT)</text>
+        <text class="d-mono" x="495" y="108" text-anchor="middle">src Elastic IP</text>
+
+        <text class="d-muted" x="20" y="152">IPv6</text>
+        <rect class="d-box-info" x="20" y="164" width="150" height="50" rx="8"/>
+        <text class="d-title" x="95" y="186" text-anchor="middle">App server</text>
+        <text class="d-muted" x="95" y="204" text-anchor="middle">global IPv6 address</text>
+        <rect class="d-box-accent" x="320" y="164" width="200" height="50" rx="8"/>
+        <text class="d-title" x="420" y="186" text-anchor="middle">Egress-only IGW</text>
+        <text class="d-muted" x="420" y="204" text-anchor="middle">route ::/0</text>
+        <rect class="d-box" x="620" y="164" width="120" height="50" rx="8"/>
+        <text class="d-title" x="680" y="194" text-anchor="middle">Internet</text>
+        <path class="d-line" d="M170 182H316" marker-end="url(#vpc-arr-1)"/>
+        <path class="d-line" d="M520 182H616" marker-end="url(#vpc-arr-1)"/>
+        <path class="d-line-deny" d="M616 204H524" marker-end="url(#vpc-arr-1d)"/>
+        <text class="d-deny" x="570" y="234" text-anchor="middle">new inbound blocked</text>
+      </svg>
+      <figcaption>The NAT gateway lives in a public subnet and borrows the internet gateway. IPv6 needs no translation, so the egress-only gateway only enforces direction.</figcaption>
+    </figure>
+
+    <h3>NAT gateway</h3>
+    <p>A NAT gateway is a managed service you create <strong>in a public subnet</strong> with an Elastic IP. The private subnets' route tables send <code>0.0.0.0/0</code> to it, and its own subnet's route table sends <code>0.0.0.0/0</code> to the internet gateway. It must be in a public subnet because it needs the IGW to reach the internet itself.</p>
+    <p>A standard NAT gateway is <strong>zonal</strong>: it lives in one AZ and is redundant only within that AZ. If you route both AZs' private subnets through one NAT gateway in AZ a, losing AZ a cuts off egress for AZ b too, and every packet from AZ b crosses AZs (which costs money). The resilient pattern is one NAT gateway per AZ, each private route table pointing at the gateway in its own AZ.</p>
+    <p>There is also a <em>private</em> NAT gateway (connectivity type "private"), which has no Elastic IP and cannot reach the internet. It translates addresses for traffic to other VPCs or on-premises networks, typically when address ranges overlap. Recognise it; the exam rarely goes deeper.</p>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Put the NAT gateway in the private subnet so it is close to the instances." It would have no route to the internet gateway and could not forward anything. NAT gateways go in public subnets.</p></div>
+
+    <h3>NAT instance</h3>
+    <p>Before NAT gateways, you ran your own EC2 instance as a NAT device. You still can, and the exam keeps it as a contrast. You must disable the instance's source/destination check (normally an instance drops packets not addressed to itself), you patch and scale it, and its availability is yours to engineer. In exchange you get things a NAT gateway does not offer: security groups on the NAT device, port forwarding, use as a bastion, and lower cost on a tiny instance.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>NAT gateway</th><th>NAT instance</th></tr></thead>
+      <tbody>
+        <tr><th>Who runs it</th><td>AWS, highly available within its AZ</td><td>You: patching, failover, scaling</td></tr>
+        <tr><th>Bandwidth</th><td>Scales automatically</td><td>Limited by the instance type</td></tr>
+        <tr><th>Security groups</th><td>Cannot attach one; use network ACLs</td><td>Yes</td></tr>
+        <tr><th>Extras</th><td>None</td><td>Port forwarding, bastion use</td></tr>
+        <tr><th>Exam signal</th><td>"Least operational overhead", "highly available"</td><td>"Lowest cost for a dev environment", "custom software on the NAT"</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Egress-only internet gateway</h3>
+    <p>IPv6 addresses in a VPC are globally unique, so there is nothing to translate and NAT does not apply. Route <code>::/0</code> to an internet gateway and IPv6 instances become reachable from the internet. If you want outbound-only IPv6, route <code>::/0</code> to an <strong>egress-only internet gateway</strong>. It is stateful: it remembers outbound connections and lets their replies in, and drops connections started from outside.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Outbound-only for IPv4 is a NAT gateway. Outbound-only for IPv6 is an egress-only internet gateway. NAT gateways do not do this job for IPv6.</p></div>
+    <div class="callout new"><span class="label">Newer feature</span><p>Since late 2025 a NAT gateway can be created in <em>regional</em> availability mode: one gateway that expands into the AZs where you have workloads, without sitting in a public subnet you manage. It postdates the exam; answer exam questions with the classic "one zonal NAT gateway per AZ" pattern.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>You have private subnets in three AZs and one NAT gateway. What two problems do you have?</summary>
+        <div class="reveal-body"><p>Availability: if that NAT gateway's AZ fails, all three AZs lose egress. Cost: two AZs send their traffic across AZ boundaries, which is charged per GB. One NAT gateway per AZ fixes both.</p></div></details>
+      <details class="reveal"><summary>Why does a NAT instance need its source/destination check disabled?</summary>
+        <div class="reveal-body"><p>By default an instance drops traffic whose source or destination is not its own address. A NAT device forwards traffic for others, so that check must be off.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="filtering">Security groups and network ACLs</h2>
+    <p>Two firewalls sit on every path inside a VPC, at different places and with different memories. (If "stateful" and "stateless" are hazy, the refresher's <a href="refresher.html#firewalls">firewalls section</a> explains them without AWS in the way.)</p>
+    <p>A <strong>security group</strong>:</p>
+    <ul>
+      <li>is attached to an elastic network interface (ENI), the virtual network card that connects a resource to a subnet. So it protects one instance, one load balancer node, one Lambda interface;</li>
+      <li>is <strong>stateful</strong>: when it lets a request through, the reply is allowed automatically in the other direction, whatever the rules say;</li>
+      <li>has <strong>allow rules only</strong>. Anything not allowed is denied, and you cannot write "deny this one address";</li>
+      <li>evaluates all its rules together, so there is no order;</li>
+      <li>starts out, when new, allowing no inbound traffic and all outbound traffic.</li>
+    </ul>
+    <p>A <strong>network ACL</strong> (network access control list):</p>
+    <ul>
+      <li>is attached to a subnet and checks every packet that crosses the subnet boundary, in either direction;</li>
+      <li>is <strong>stateless</strong>: each packet is judged on its own, so the reply needs its own rule in the opposite direction;</li>
+      <li>supports <strong>allow and deny</strong> rules;</li>
+      <li>numbers its rules and evaluates them from lowest to highest. The first match decides, and a final catch-all rule denies anything left;</li>
+      <li>comes in two flavours: the default network ACL that comes with a VPC allows everything, and a custom network ACL you create denies everything until you add rules.</li>
+    </ul>
+
+    <figure class="diagram vpc-fig">
+      <svg viewBox="0 0 760 270" role="img" aria-labelledby="fig-vpc-sgnacl-title">
+        <title id="fig-vpc-sgnacl-title">A request on TCP 443 enters a subnet through the network ACL and reaches an instance through its security group; the reply on an ephemeral port must be allowed again by the network ACL but not by the security group</title>
+        <defs><marker id="vpc-arr-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+        <marker id="vpc-arr-2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-allow" d="M0 0L10 5L0 10z"/></marker></defs>
+        <rect class="d-box" x="20" y="96" width="130" height="60" rx="8"/>
+        <text class="d-title" x="85" y="122" text-anchor="middle">Fan's browser</text>
+        <text class="d-mono" x="85" y="142" text-anchor="middle">port 51514</text>
+
+        <rect class="d-zone" x="250" y="30" width="490" height="220" rx="12"/>
+        <text class="d-muted" x="266" y="52">Public subnet</text>
+        <rect class="d-box-deny" x="240" y="70" width="20" height="140" rx="4"/>
+        <text class="d-deny" x="250" y="232" text-anchor="middle">NACL</text>
+
+        <rect class="d-box-allow" x="530" y="80" width="200" height="120" rx="10"/>
+        <rect class="d-box-accent" x="560" y="104" width="140" height="72" rx="8"/>
+        <text class="d-title" x="630" y="136" text-anchor="middle">Web server</text>
+        <text class="d-mono" x="630" y="156" text-anchor="middle">port 443</text>
+        <text class="d-allow" x="630" y="222" text-anchor="middle">security group</text>
+
+        <path class="d-line-accent" d="M150 110H526" marker-end="url(#vpc-arr-2)"/>
+        <text class="d-accent" x="390" y="100" text-anchor="middle">request: TCP to 443</text>
+        <path class="d-line-allow" d="M526 146H154" marker-end="url(#vpc-arr-2a)"/>
+        <text class="d-allow" x="390" y="168" text-anchor="middle">reply: TCP to 51514</text>
+
+        <text class="d-muted" x="290" y="236">NACL: in 443 AND out 1024–65535</text>
+        <text class="d-muted" x="290" y="76">SG: in 443 only, reply remembered</text>
+      </svg>
+      <figcaption>The security group remembers the request and lets the reply out. The network ACL forgets, so it needs a second rule for the reply's ephemeral port.</figcaption>
+    </figure>
+
+    <h3>Ephemeral ports</h3>
+    <p>A client picks a random high source port for each connection, and the reply comes back to that port. Different operating systems use different ranges (Linux commonly 32768–60999, Windows 49152–65535; NAT gateways and load balancers use 1024–65535). Because a network ACL is stateless, the direction that carries replies must allow that whole range. The safe, common rule is TCP 1024–65535. Forgetting it is the classic "the security group is correct but it still does not work" bug.</p>
+
+    <p>Here are the two packets of one HTTPS visit to the web server, and what each firewall needs to let them through. The fan's address is the public address of their home router, after its NAT.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Request</th><th>Reply</th></tr></thead>
+      <tbody>
+        <tr><th>Source → destination</th><td><code>198.51.100.7:40001</code> → <code>10.0.0.9:443</code></td><td><code>10.0.0.9:443</code> → <code>198.51.100.7:40001</code></td></tr>
+        <tr><th>Security group (stateful)</th><td>Inbound rule: TCP 443 from <code>0.0.0.0/0</code>. The connection is recorded.</td><td>No rule needed: it matches the recorded connection.</td></tr>
+        <tr><th>Network ACL (stateless)</th><td>Inbound rule: TCP 443 from <code>0.0.0.0/0</code>.</td><td>Outbound rule needed: TCP 1024–65535 to <code>0.0.0.0/0</code>, because 40001 is an ephemeral port.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Security group</th><th>Network ACL</th></tr></thead>
+      <tbody>
+        <tr><th>Attached to</th><td>Network interface (instance level)</td><td>Subnet</td></tr>
+        <tr><th>State</th><td>Stateful: replies allowed automatically</td><td>Stateless: replies need their own rule</td></tr>
+        <tr><th>Rule types</th><td>Allow only</td><td>Allow and deny</td></tr>
+        <tr><th>Evaluation</th><td>All rules together</td><td>In number order, first match wins</td></tr>
+        <tr><th>Can reference</th><td>CIDRs, prefix lists, other security groups</td><td>CIDRs only</td></tr>
+        <tr><th>Default</th><td>New group: no inbound, all outbound</td><td>Default ACL: allow all; custom ACL: deny all</td></tr>
+        <tr><th>Exam signal</th><td>"Allow only the web tier to reach the database"</td><td>"Block this IP range", "subnet-wide deny"</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Referencing security groups</h3>
+    <p>The most useful security group feature is that a rule's source can be another security group. "Allow TCP 5432 from <code>sg-app</code>" on the database group means: any interface that carries <code>sg-app</code> may connect, whatever its IP address. Auto Scaling can replace every app server and the rule still holds, because it follows membership, not addresses. This is the answer whenever a question says tiers should only accept traffic from the tier in front of them.</p>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Block a malicious IP address with a security group." Security groups cannot deny. Use a network ACL deny rule (numbered lower than your allows) or AWS WAF in front of a load balancer or CloudFront.</p></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Security groups decide <em>who</em> may talk to a resource and are where most of your rules live. Network ACLs are a coarse subnet-level backstop, mainly for explicit denies.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A custom network ACL allows inbound 443 and nothing else. The security group allows inbound 443. Does HTTPS work?</summary>
+        <div class="reveal-body"><p>No. The request gets in, but the reply leaves on an ephemeral port and the custom ACL has no outbound allow, so its final rule denies it.</p></div></details>
+      <details class="reveal"><summary>Why is "source = sg-app" better than "source = 10.0.10.0/24" on the database group?</summary>
+        <div class="reveal-body"><p>It follows the role, not the address. Only interfaces in the app group get in, even if other things share that subnet, and it keeps working when instances or subnets change.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="tracer">Packet tracer</h2>
+    <p>Pick a flow, toggle the pieces of the arena network, and watch where the packet is dropped. The tracer checks hops in the order the packet meets them, including the reply.</p>
+    <div class="vpc-play" id="vpc-tracer">
+      <p class="vpc-hint">The arena network: web server in a public subnet, app and database servers in private subnets, NAT gateway in the public subnet.</p>
+      <div class="vpc-controls">
+        <fieldset class="vpc-choices">
+          <legend>Flow</legend>
+          <label><input type="radio" name="vpc-flow" value="inweb" checked> Fan on the internet → web server, HTTPS</label>
+          <label><input type="radio" name="vpc-flow" value="outnat"> App server → internet, download a patch</label>
+          <label><input type="radio" name="vpc-flow" value="s3"> App server → Amazon S3, read game film</label>
+          <label><input type="radio" name="vpc-flow" value="db"> App server → database, TCP 5432</label>
+        </fieldset>
+        <fieldset class="vpc-choices">
+          <legend>Routes and addresses</legend>
+          <label><input type="checkbox" data-vpc="igw" checked> Public route table: <code>0.0.0.0/0 → IGW</code></label>
+          <label><input type="checkbox" data-vpc="nat" checked> Private route table: <code>0.0.0.0/0 → NAT</code></label>
+          <label><input type="checkbox" data-vpc="gwe"> Private route table: S3 prefix list → gateway endpoint</label>
+          <label><input type="checkbox" data-vpc="pip" checked> Web server has a public IPv4 address</label>
+        </fieldset>
+        <fieldset class="vpc-choices">
+          <legend>Rules</legend>
+          <label><input type="checkbox" data-vpc="sgin" checked> Destination security group allows the port</label>
+          <label><input type="checkbox" data-vpc="sgout" checked> Source security group allows outbound (default rule)</label>
+          <label><input type="checkbox" data-vpc="naclreq" checked> Network ACLs allow the request port</label>
+          <label><input type="checkbox" data-vpc="naclret" checked> Network ACLs allow ephemeral ports 1024–65535</label>
+        </fieldset>
+      </div>
+      <div class="vpc-buttons"><button type="button" class="btn small" id="vpc-reset">Reset to working network</button></div>
+      <div class="vpc-result" id="vpc-result" aria-live="polite">
+        <span class="vpc-verdict" id="vpc-verdict">…</span>
+        <p class="vpc-summary" id="vpc-summary"></p>
+        <ul class="vpc-trace" id="vpc-trace"></ul>
+      </div>
+    </div>
+    <p>Try these: untick the ephemeral-ports rule and notice that the security group is still happy. Untick the NAT route with the S3 flow selected, then tick the gateway endpoint. Untick the IGW route with the patch flow: the app server is in a private subnet, yet it breaks, because the NAT gateway itself needs that route.</p>
+  </section>
+
+  <section class="wide">
+    <h2 id="endpoints">VPC endpoints and PrivateLink</h2>
+    <p>Most AWS services (S3, DynamoDB, SQS, Secrets Manager and so on) have public endpoints. A private instance can reach them through a NAT gateway, but that is paid per GB, depends on internet routing, and fails the moment a security team says "no path to the internet". A <strong>VPC endpoint</strong> gives you a private path to a service instead. There are two kinds, and they work in completely different ways.</p>
+
+    <figure class="diagram vpc-fig">
+      <svg viewBox="0 0 760 290" role="img" aria-labelledby="fig-vpc-endpoints-title">
+        <title id="fig-vpc-endpoints-title">A gateway endpoint works through a route-table entry to S3 or DynamoDB; an interface endpoint is a network interface with a private IP in your subnet, protected by a security group, connected through PrivateLink to a service</title>
+        <defs><marker id="vpc-arr-3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker></defs>
+        <text class="d-title" x="190" y="22" text-anchor="middle">Gateway endpoint</text>
+        <rect class="d-zone" x="20" y="36" width="340" height="150" rx="10"/>
+        <text class="d-muted" x="34" y="56">Private subnet</text>
+        <rect class="d-box-info" x="36" y="68" width="120" height="44" rx="8"/>
+        <text class="d-title" x="96" y="95" text-anchor="middle">App server</text>
+        <rect class="d-box" x="36" y="124" width="308" height="48" rx="8"/>
+        <text class="d-mono" x="50" y="145">route table:</text>
+        <text class="d-mono" x="50" y="162">pl-s3 → vpce-gateway</text>
+        <path class="d-line-accent" d="M156 90H420" marker-end="url(#vpc-arr-3)"/>
+        <text class="d-mono" x="290" y="82" text-anchor="middle">via vpce-gateway</text>
+        <rect class="d-box-accent" x="424" y="66" width="120" height="48" rx="8"/>
+        <text class="d-title" x="484" y="95" text-anchor="middle">S3</text>
+        <text class="d-muted" x="190" y="210" text-anchor="middle">No ENI, no IP, no security group.</text>
+        <text class="d-muted" x="190" y="228" text-anchor="middle">S3 and DynamoDB only. Free.</text>
+
+        <text class="d-title" x="570" y="150" text-anchor="middle">Interface endpoint</text>
+        <rect class="d-zone" x="400" y="160" width="340" height="80" rx="10"/>
+        <text class="d-muted" x="414" y="180">Private subnet</text>
+        <rect class="d-box-allow" x="414" y="188" width="150" height="44" rx="8"/>
+        <text class="d-title" x="489" y="208" text-anchor="middle">Endpoint ENI</text>
+        <text class="d-mono" x="489" y="225" text-anchor="middle">10.0.10.50 + SG</text>
+        <rect class="d-box-accent" x="610" y="188" width="120" height="44" rx="8"/>
+        <text class="d-title" x="670" y="215" text-anchor="middle">SQS</text>
+        <path class="d-line-accent" d="M564 210H606" marker-end="url(#vpc-arr-3)"/>
+        <text class="d-muted" x="570" y="264" text-anchor="middle">Many services, your own too. Hourly + per GB.</text>
+      </svg>
+      <figcaption>A gateway endpoint is a routing trick. An interface endpoint is a real network interface in your subnet that the service's DNS name resolves to.</figcaption>
+    </figure>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Gateway endpoint</th><th>Interface endpoint</th></tr></thead>
+      <tbody>
+        <tr><th>Services</th><td>S3 and DynamoDB only</td><td>Most AWS services, including S3, plus partner and your own services</td></tr>
+        <tr><th>How traffic gets there</th><td>A prefix-list route in the route tables you choose</td><td>An ENI with a private IP in each subnet you choose; DNS points to it</td></tr>
+        <tr><th>Security group</th><td>No</td><td>Yes, on the ENI</td></tr>
+        <tr><th>Reachable from on-premises or a peered VPC</th><td>No: it only works for traffic that starts in that VPC's routed subnets</td><td>Yes, over VPN, Direct Connect, peering or Transit Gateway, because it is just an IP address</td></tr>
+        <tr><th>Cost</th><td>No charge</td><td>Per hour per AZ, plus per GB processed</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>S3 or DynamoDB from inside the VPC, cheapest: gateway endpoint. S3 from on-premises over Direct Connect, or any other service privately: interface endpoint.</p></div>
+    <div class="callout cost"><span class="label">Cost</span><p>Heavy S3 traffic through a NAT gateway is one of the most common avoidable bills. A gateway endpoint removes the NAT per-GB charge for that traffic and costs nothing itself.</p></div>
+
+    <h3>Endpoint policies</h3>
+    <p>Every endpoint can carry an <strong>endpoint policy</strong>, a resource-style IAM policy that limits what may be done <em>through that endpoint</em>: for example, only <code>s3:GetObject</code> on the Courtside film bucket. Like an SCP, it never grants anything; a request must still be allowed by the caller's IAM policy and the bucket policy. The other half of the pattern sits on the bucket: a bucket policy that denies requests unless <code>aws:SourceVpce</code> matches your endpoint, so the data can only be read from inside your network.</p>
+
+    <h3>PrivateLink for your own services</h3>
+    <p>Interface endpoints are built on AWS PrivateLink, and you can use the same plumbing to publish your own service. Put the service behind a Network Load Balancer, create an <em>endpoint service</em>, and let consumers in other accounts create interface endpoints to it. Traffic flows only from consumer to provider, only to that one service, and the two VPCs may even have overlapping CIDR blocks, because no routes are exchanged.</p>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Expose one internal API to hundreds of customer VPCs" is not peering. Peering opens whole networks, does not scale to hundreds of partners, and fails on overlapping ranges. PrivateLink exposes one service and nothing else.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>The office reaches the VPC over Direct Connect and needs private access to S3. Gateway or interface endpoint?</summary>
+        <div class="reveal-body"><p>Interface endpoint. A gateway endpoint is a route-table target inside the VPC, and traffic arriving from outside the VPC cannot use it.</p></div></details>
+      <details class="reveal"><summary>Does an endpoint policy that allows <code>s3:*</code> let everyone in the VPC read every bucket?</summary>
+        <div class="reveal-body"><p>No. Endpoint policies only restrict. Identity policies and bucket policies still have to allow the request.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="vpc-to-vpc">Connecting VPCs: peering and Transit Gateway</h2>
+    <p><strong>VPC peering</strong> joins two VPCs with a private connection, across accounts and across Regions. Both owners accept it, and both add routes for the other's CIDR. It has no bandwidth bottleneck and no hourly charge (you pay data transfer). Peering is <strong>not transitive</strong>: if Falcons peers with Comets and Comets peers with Tide, Falcons cannot reach Tide through Comets. It also has no "edge-to-edge" routing: a VPC cannot use its peer's internet gateway, NAT gateway, VPN or Direct Connect, because traffic over a peering connection must start or end inside one of the two VPCs. CIDR blocks must not overlap.</p>
+    <p><strong>AWS Transit Gateway</strong> is a regional router you attach things to: VPCs, Site-to-Site VPN connections, Direct Connect gateways, and other transit gateways (peering, also across Regions). Every attachment talks to the hub, so N networks need N attachments instead of N×(N−1)/2 peerings. It has its own route tables, which is how you segment: attach production VPCs to one route table and development VPCs to another, and they cannot see each other even though they share the hub. You pay per attachment per hour and per GB processed.</p>
+
+    <figure class="diagram vpc-fig">
+      <svg viewBox="0 0 760 260" role="img" aria-labelledby="fig-vpc-tgw-title">
+        <title id="fig-vpc-tgw-title">Left: three VPCs peered in a chain, where the two ends cannot reach each other. Right: four VPCs and a VPN attached to a transit gateway hub.</title>
+        <text class="d-title" x="180" y="22" text-anchor="middle">Peering is not transitive</text>
+        <rect class="d-box-info" x="20" y="60" width="100" height="44" rx="8"/>
+        <text class="d-title" x="70" y="87" text-anchor="middle">Falcons</text>
+        <rect class="d-box-info" x="130" y="170" width="100" height="44" rx="8"/>
+        <text class="d-title" x="180" y="197" text-anchor="middle">Comets</text>
+        <rect class="d-box-info" x="240" y="60" width="100" height="44" rx="8"/>
+        <text class="d-title" x="290" y="87" text-anchor="middle">Tide</text>
+        <path class="d-line-allow" d="M80 104L160 170"/>
+        <path class="d-line-allow" d="M280 104L200 170"/>
+        <path class="d-line-deny" d="M120 82H240" stroke-dasharray="6 5"/>
+        <text class="d-deny" x="180" y="74" text-anchor="middle">no path</text>
+        <text class="d-muted" x="180" y="244" text-anchor="middle">Falcons ↔ Tide needs its own peering</text>
+
+        <text class="d-title" x="580" y="22" text-anchor="middle">Transit Gateway hub</text>
+        <rect class="d-box-accent" x="520" y="118" width="120" height="44" rx="8"/>
+        <text class="d-title" x="580" y="145" text-anchor="middle">Transit GW</text>
+        <rect class="d-box-info" x="420" y="40" width="90" height="38" rx="8"/>
+        <text x="465" y="64" text-anchor="middle">Falcons</text>
+        <rect class="d-box-info" x="650" y="40" width="90" height="38" rx="8"/>
+        <text x="695" y="64" text-anchor="middle">Comets</text>
+        <rect class="d-box-info" x="420" y="200" width="90" height="38" rx="8"/>
+        <text x="465" y="224" text-anchor="middle">Tide</text>
+        <rect class="d-box-info" x="650" y="200" width="90" height="38" rx="8"/>
+        <text x="695" y="224" text-anchor="middle">Pioneers</text>
+        <rect class="d-box" x="535" y="200" width="90" height="38" rx="8"/>
+        <text x="580" y="224" text-anchor="middle">Office VPN</text>
+        <path class="d-line" d="M490 78L545 118M670 78L615 118M490 200L545 162M670 200L615 162M580 162V200"/>
+      </svg>
+      <figcaption>Peering is a set of private lines between pairs. A transit gateway is a router everyone plugs into, with route tables that decide who sees whom.</figcaption>
+    </figure>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>VPC peering</th><th>Transit Gateway</th></tr></thead>
+      <tbody>
+        <tr><th>Shape</th><td>One-to-one links</td><td>Hub and spoke</td></tr>
+        <tr><th>Transitive</th><td>No</td><td>Yes, controlled by its route tables</td></tr>
+        <tr><th>Shares VPN or Direct Connect</th><td>No</td><td>Yes, one attachment serves every VPC</td></tr>
+        <tr><th>Cost</th><td>Data transfer only</td><td>Per attachment-hour plus per GB processed</td></tr>
+        <tr><th>Pick it when</th><td>A few VPCs, high volume, lowest cost</td><td>Many VPCs, on-premises sharing, segmentation</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Two or three VPCs that need to talk cheaply: peering. "Dozens of VPCs", "simplify management", "share one VPN or Direct Connect with all VPCs": Transit Gateway.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Comets has a NAT gateway. Can Falcons, peered with Comets, use it for internet access?</summary>
+        <div class="reveal-body"><p>No. Peering has no edge-to-edge routing. Centralised egress through a shared NAT is a Transit Gateway pattern.</p></div></details>
+      <details class="reveal"><summary>How would you stop development VPCs from reaching production VPCs on the same transit gateway?</summary>
+        <div class="reveal-body"><p>Associate them with separate transit gateway route tables and propagate only the routes each group should see, for example shared services into both.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="hybrid">Hybrid: VPN, Client VPN and Direct Connect</h2>
+    <p>First, the problem all three options solve. Your office uses private addresses and so does your VPC, and the internet will not carry private addresses. There are two ways round it. A <strong>VPN</strong> wraps each private packet, encrypted, inside an ordinary internet packet addressed between two public endpoints, and unwraps it at the far end: a tunnel. A <strong>dedicated line</strong> skips the internet altogether. Either way, each side then has to learn which address ranges sit on the other side, usually by having the routers tell each other with BGP. The refresher covers <a href="refresher.html#tunnels">tunnels, BGP and VLANs</a> in plain terms.</p>
+    <p>With that in place, there are three ways to join the outside world to a VPC privately, and they answer different questions: a building (Site-to-Site VPN), a person on a laptop (Client VPN), or a dedicated physical line (Direct Connect).</p>
+
+    <h3>Site-to-Site VPN</h3>
+    <p>An encrypted IPsec connection over the internet between your router (the <em>customer gateway</em>) and either a virtual private gateway on one VPC or a transit gateway. Each connection has two tunnels, ending in different AZs, so one AWS-side failure does not take you down; configure your router to use both. It is ready in minutes or hours and is cheap, but its latency and throughput depend on the internet. Routing can be static (you type in the office's ranges yourself) or dynamic with Border Gateway Protocol (BGP), where your router and AWS advertise their ranges to each other. BGP is what makes the two tunnels fail over automatically: when one goes down, the routes learned through it disappear and traffic moves to the other.</p>
+
+    <h3>Client VPN</h3>
+    <p>A managed OpenVPN-based service for individual users. People connect from their laptops to a Client VPN endpoint associated with VPC subnets, and you authenticate them with Active Directory, certificates or SAML. "Remote scouts need to reach the internal tools from home" is Client VPN, not Site-to-Site.</p>
+
+    <h3>Direct Connect</h3>
+    <p>AWS Direct Connect is a physical connection from your network to an AWS Direct Connect location, giving consistent latency and bandwidth that does not cross the public internet. Two ways to get one:</p>
+    <ul>
+      <li><strong>Dedicated connection</strong>: a physical port of your own at the Direct Connect location, ordered from AWS, in fixed large sizes.</li>
+      <li><strong>Hosted connection</strong>: a share of a partner's port, provisioned by an AWS Direct Connect Partner, available in smaller increments.</li>
+    </ul>
+    <p>Either way, setting one up takes weeks, not hours. That alone decides many exam questions: "needs connectivity next week" cannot be Direct Connect alone.</p>
+    <p>Over the connection you create <strong>virtual interfaces</strong> (VIFs). Each VIF is a VLAN: a separate logical network on the shared physical line, kept apart by a number on every frame, with its own BGP session. There are three kinds: a <em>private VIF</em> to reach VPCs (through a virtual private gateway or a Direct Connect gateway), a <em>public VIF</em> to reach AWS public endpoints such as S3 over your line, and a <em>transit VIF</em> to reach transit gateways through a Direct Connect gateway. A <strong>Direct Connect gateway</strong> is a global object that lets one connection reach VPCs in many Regions.</p>
+
+    <figure class="diagram vpc-fig">
+      <svg viewBox="0 0 760 220" role="img" aria-labelledby="fig-vpc-dx-title">
+        <title id="fig-vpc-dx-title">The office connects to a Direct Connect location, then through a Direct Connect gateway to VPCs in two Regions, with a Site-to-Site VPN over the internet as a backup path</title>
+        <defs><marker id="vpc-arr-4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker></defs>
+        <rect class="d-box" x="20" y="70" width="120" height="50" rx="8"/>
+        <text class="d-title" x="80" y="100" text-anchor="middle">League office</text>
+        <rect class="d-box-info" x="200" y="70" width="140" height="50" rx="8"/>
+        <text class="d-title" x="270" y="92" text-anchor="middle">DX location</text>
+        <text class="d-muted" x="270" y="110" text-anchor="middle">private VIF</text>
+        <rect class="d-box-accent" x="400" y="70" width="140" height="50" rx="8"/>
+        <text class="d-title" x="470" y="100" text-anchor="middle">DX gateway</text>
+        <rect class="d-box-allow" x="600" y="20" width="140" height="46" rx="8"/>
+        <text x="670" y="48" text-anchor="middle">VPC, us-west-2</text>
+        <rect class="d-box-allow" x="600" y="124" width="140" height="46" rx="8"/>
+        <text x="670" y="152" text-anchor="middle">VPC, us-east-1</text>
+        <path class="d-line" d="M140 95H196" marker-end="url(#vpc-arr-4)"/>
+        <path class="d-line" d="M340 95H396" marker-end="url(#vpc-arr-4)"/>
+        <path class="d-line" d="M540 88L596 48" marker-end="url(#vpc-arr-4)"/>
+        <path class="d-line" d="M540 102L596 142" marker-end="url(#vpc-arr-4)"/>
+        <path class="d-line-deny" d="M80 120V196H670V174" stroke-dasharray="6 5"/>
+        <text class="d-deny" x="380" y="214" text-anchor="middle">backup: Site-to-Site VPN over the internet</text>
+      </svg>
+      <figcaption>One physical connection, one Direct Connect gateway, many Regions. A VPN is the cheap backup path when the line fails.</figcaption>
+    </figure>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Direct Connect is private, so it is encrypted." It is not encrypted by default; it is a private line, not an encrypted one. If the question says "encrypted in transit", run an IPsec VPN over the Direct Connect connection, or use MACsec (encryption at layer 2, on the link between your router and AWS's) where the dedicated connection supports it.</p></div>
+    <p><strong>Resilience</strong> follows the physical layers. One connection is a single point of failure. AWS's recommended models are, in rising order: a Site-to-Site VPN as backup for one Direct Connect connection (cheap, but the backup path is the internet); two connections at two different Direct Connect locations (high resilience, survives the loss of a location); and two connections at each of two locations (maximum resilience, for critical workloads).</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Site-to-Site VPN</th><th>Direct Connect</th><th>Client VPN</th></tr></thead>
+      <tbody>
+        <tr><th>Connects</th><td>A network</td><td>A network</td><td>Individual users</td></tr>
+        <tr><th>Path</th><td>Internet, encrypted</td><td>Private line, not encrypted by default</td><td>Internet, encrypted</td></tr>
+        <tr><th>Time to set up</th><td>Minutes to hours</td><td>Weeks</td><td>Minutes to hours</td></tr>
+        <tr><th>Performance</th><td>Varies with the internet</td><td>Consistent, high bandwidth</td><td>Varies</td></tr>
+        <tr><th>Exam signal</th><td>"Quickly", "low cost", "backup"</td><td>"Consistent", "large data", "not over the internet"</td><td>"Remote employees"</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Need it now: VPN. Need consistent performance: Direct Connect. Need both: start with VPN, add Direct Connect, keep the VPN as backup.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Transit Gateway or Direct Connect gateway: which one gives you transitive routing between VPCs?</summary>
+        <div class="reveal-body"><p>Transit Gateway. A Direct Connect gateway connects your on-premises network to many VPCs, but VPCs attached to it cannot talk to each other through it.</p></div></details>
+      <details class="reveal"><summary>A compliance rule requires encryption between the data centre and AWS. The company already has Direct Connect. What do you add?</summary>
+        <div class="reveal-body"><p>An IPsec Site-to-Site VPN running over the Direct Connect connection (or MACsec on a supported dedicated connection). Direct Connect alone is not encrypted.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="dns-and-ops">DNS, visibility and access</h2>
+    <h3>DNS in a VPC</h3>
+    <p>A quick recap first. Machines send their DNS questions to a <em>recursive resolver</em>, which finds each answer by asking the <em>authoritative servers</em> for the zone that holds it, then caches it (the refresher's <a href="refresher.html#dns">DNS section</a>). In a VPC:</p>
+    <ul>
+      <li>The resolver is built in: the <strong>Route 53 Resolver</strong>, at the base of the VPC range plus two, and at the link-local address <code>169.254.169.253</code>, which every instance can reach without a route. Instances use it by default.</li>
+      <li>It answers for public names, for AWS-generated instance names, and for Route 53 <strong>private hosted zones</strong> associated with the VPC: zones whose names, such as <code>db.arena.internal</code>, resolve only inside your VPCs.</li>
+      <li>Two VPC attributes, DNS resolution and DNS hostnames, must be on for private hosted zones and interface endpoint private DNS to work.</li>
+    </ul>
+    <p>Your office has DNS servers of its own, and the two sides know nothing of each other's private names. <strong>Resolver endpoints</strong> join them by forwarding questions across the VPC boundary, over the VPN or Direct Connect link. Direction is named from the VPC's point of view:</p>
+    <ul>
+      <li>An <strong>inbound endpoint</strong> is a set of IP addresses in your subnets that accepts questions from outside. The office DNS servers forward <code>arena.internal</code> to it, so on-premises servers can resolve your private names.</li>
+      <li>An <strong>outbound endpoint</strong>, plus a forwarding rule such as "for <code>office.internal</code>, ask <code>172.16.0.53</code>", sends the VPC's questions out to the office DNS, so your instances can resolve on-premises names.</li>
+    </ul>
+
+    <figure class="diagram vpc-fig">
+      <svg viewBox="0 0 760 250" role="img" aria-labelledby="fig-vpc-resolver-title">
+        <title id="fig-vpc-resolver-title">Office DNS servers forward questions about VPC names to an inbound Resolver endpoint, which hands them to the Route 53 Resolver; the Route 53 Resolver sends questions about office names through an outbound endpoint to the office DNS servers</title>
+        <defs><marker id="vpc-arr-5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+        <marker id="vpc-arr-5a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-allow" d="M0 0L10 5L0 10z"/></marker></defs>
+        <rect class="d-zone" x="10" y="24" width="200" height="212" rx="10"/>
+        <text class="d-title" x="24" y="46">Office</text>
+        <rect class="d-box" x="24" y="60" width="172" height="160" rx="8"/>
+        <text class="d-title" x="110" y="90" text-anchor="middle">Office DNS</text>
+        <text class="d-mono" x="110" y="110" text-anchor="middle">172.16.0.53</text>
+        <text class="d-muted" x="110" y="152" text-anchor="middle">answers office.internal</text>
+        <text class="d-muted" x="110" y="170" text-anchor="middle">forwards arena.internal</text>
+        <rect class="d-zone" x="260" y="24" width="490" height="212" rx="10"/>
+        <text class="d-title" x="274" y="46">VPC 10.0.0.0/16</text>
+        <rect class="d-box-accent" x="290" y="88" width="190" height="60" rx="8"/>
+        <text class="d-title" x="385" y="112" text-anchor="middle">Inbound endpoint</text>
+        <text class="d-muted" x="385" y="132" text-anchor="middle">office asks about VPC names</text>
+        <rect class="d-box-allow" x="290" y="158" width="190" height="60" rx="8"/>
+        <text class="d-title" x="385" y="182" text-anchor="middle">Outbound endpoint</text>
+        <text class="d-muted" x="385" y="202" text-anchor="middle">VPC asks about office names</text>
+        <rect class="d-box-info" x="560" y="60" width="176" height="160" rx="8"/>
+        <text class="d-title" x="648" y="90" text-anchor="middle">Route 53 Resolver</text>
+        <text class="d-mono" x="648" y="110" text-anchor="middle">VPC base + 2</text>
+        <text class="d-muted" x="648" y="152" text-anchor="middle">answers arena.internal</text>
+        <text class="d-muted" x="648" y="170" text-anchor="middle">forwards office.internal</text>
+        <path class="d-line-accent" d="M196 118H286" marker-end="url(#vpc-arr-5)"/>
+        <path class="d-line-accent" d="M480 118H556" marker-end="url(#vpc-arr-5)"/>
+        <path class="d-line-allow" d="M560 188H484" marker-end="url(#vpc-arr-5a)"/>
+        <path class="d-line-allow" d="M290 188H200" marker-end="url(#vpc-arr-5a)"/>
+      </svg>
+      <figcaption>Name each endpoint by which way the question crosses the VPC boundary: into the VPC is inbound, out of it is outbound.</figcaption>
+    </figure>
+
+    <h3>Flow logs and Reachability Analyzer</h3>
+    <p><strong>VPC Flow Logs</strong> record metadata about IP traffic at the VPC, subnet or network-interface level: source, destination, ports, protocol, bytes, and whether it was <code>ACCEPT</code>ed or <code>REJECT</code>ed. They go to CloudWatch Logs, S3 or Amazon Data Firehose. They do not capture packet contents (that is Traffic Mirroring), and some traffic is never logged, such as queries to the Amazon DNS server and instance metadata requests. A <code>REJECT</code> tells you a security group or network ACL said no; it does not tell you which.</p>
+    <p><strong>Reachability Analyzer</strong> answers "can A reach B, and if not, what blocks it?" by analysing your configuration, without sending a packet. It names the exact component (a route table, a security group rule, an ACL entry) that breaks the path. Flow logs tell you what happened; Reachability Analyzer tells you what the configuration allows.</p>
+
+    <h3>Bastion host or Session Manager</h3>
+    <p>The classic way to reach private instances is a <strong>bastion host</strong>: a hardened instance in a public subnet with SSH open to the office's IP range, from which you hop inward. It is one more server to patch, an open inbound port, and SSH keys to manage. <strong>AWS Systems Manager Session Manager</strong> replaces it: the SSM Agent on the instance makes an <em>outbound</em> connection to Systems Manager, you open a shell through the console or CLI, access is controlled by IAM, and sessions can be logged to S3 or CloudWatch Logs. No inbound port, no key, no bastion. The instance needs an instance profile with SSM permissions and a path to the Systems Manager endpoints, either through a NAT gateway or through interface endpoints.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>"Access private instances without opening inbound ports or managing SSH keys" is Session Manager. A bastion is the answer only when the question insists on SSH from a fixed network.</p></div>
+
+    <h3>Network Firewall and Gateway Load Balancer</h3>
+    <p><strong>AWS Network Firewall</strong> is a managed, stateful firewall for whole VPCs: domain filtering, intrusion prevention, protocol rules. You put its endpoints in dedicated firewall subnets and use route tables to steer traffic through them, often in a central inspection VPC behind a Transit Gateway. <strong>Gateway Load Balancer</strong> does the same steering job for third-party virtual appliances: it distributes traffic to a fleet of appliances (using GENEVE on port 6081, a tunnelling protocol: each appliance receives the original packet wrapped inside another, untouched) and you route traffic to Gateway Load Balancer endpoints. The exam signal for Gateway Load Balancer is "existing third-party firewall appliances"; for Network Firewall it is "managed", "filter outbound traffic by domain name".</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>On-premises servers must resolve names in a Route 53 private hosted zone. Inbound or outbound Resolver endpoint?</summary>
+        <div class="reveal-body"><p>Inbound. The queries come into the VPC from outside, and you forward them from your on-premises DNS servers to the inbound endpoint's IP addresses.</p></div></details>
+      <details class="reveal"><summary>Session Manager fails on an instance in a private subnet with no NAT gateway. What is missing?</summary>
+        <div class="reveal-body"><p>A path to Systems Manager: interface endpoints for <code>ssm</code>, <code>ssmmessages</code> and <code>ec2messages</code>, or a NAT route. (Exam-era answer; since SSM Agent 3.3.40.0, <code>ec2messages</code> is optional, and Regions launched in 2024 or later do not offer it.) Also check the instance profile.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="costs">What networking costs</h2>
+    <p>Data transfer pricing is the part of AWS networking that surprises people, so learn its shape rather than the numbers.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Item</th><th>How it is charged</th><th>How to keep it down</th></tr></thead>
+      <tbody>
+        <tr><th>NAT gateway</th><td>Per hour per gateway, plus per GB processed</td><td>Gateway endpoints for S3 and DynamoDB; delete NAT in idle dev VPCs</td></tr>
+        <tr><th>Interface endpoint</th><td>Per hour per AZ, plus per GB</td><td>Only create those you need; share them centrally through Transit Gateway when there are many VPCs</td></tr>
+        <tr><th>Cross-AZ traffic</th><td>Per GB, in each direction</td><td>Keep chatty tiers in the same AZ where availability allows; one NAT gateway per AZ</td></tr>
+        <tr><th>Internet egress</th><td>Per GB out; inbound from the internet is free</td><td>CloudFront in front of content</td></tr>
+        <tr><th>Peering</th><td>Data transfer only (cross-AZ or cross-Region rates)</td><td>Cheaper than Transit Gateway for high-volume pairs</td></tr>
+        <tr><th>Transit Gateway</th><td>Per attachment-hour plus per GB processed</td><td>Use peering for the few heavy pairs</td></tr>
+        <tr><th>Public IPv4 addresses</th><td>Per hour for every public IPv4, attached or not</td><td>Fewer public IPs; private subnets behind load balancers</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout cost"><span class="label">Cost</span><p>A NAT gateway costs money every hour it exists, even with zero traffic. In a learning account it is the resource most likely to blow a small budget, so tear it down at the end of every lab session.</p></div>
+    <div class="callout new"><span class="label">Newer feature</span><p>The hourly charge on all public IPv4 addresses started in 2024, after the exam was written. It is good to know for real bills; the exam's cost questions focus on NAT, endpoints and data transfer.</p></div>
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Private instances read terabytes from S3 each month through a NAT gateway. Cheapest fix?</summary>
+        <div class="reveal-body"><p>Add an S3 gateway endpoint to their route tables. It is free and removes the NAT per-GB charge for that traffic.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="newer">Newer features to recognise</h2>
+    <div class="callout new"><span class="label">Newer feature</span><p><strong>Amazon VPC Lattice</strong> (2023): an application networking service that connects services across VPCs and accounts with built-in auth policies and no route plumbing. Recognise the name; exam answers still use PrivateLink, peering and Transit Gateway.</p></div>
+    <div class="callout new"><span class="label">Newer feature</span><p><strong>VPC Block Public Access</strong> (2024): one account- or Region-level switch that blocks internet gateway traffic for VPCs, with exclusions. It is a guardrail on top of routes, not a replacement for them.</p></div>
+    <div class="callout new"><span class="label">Newer feature</span><p><strong>Amazon VPC IP Address Manager (IPAM)</strong>: plans, allocates and tracks CIDR blocks across accounts and Regions, so new VPCs never overlap. Its later features, such as IPAM policies for NAT gateway addresses, are newer still.</p></div>
+  </section>
+
+  <section>
+    <h2 id="in-the-lab">In the lab</h2>
+    <p>The lab builds the arena network twice: first by hand with the AWS CLI, then in CDK. By hand, you create every piece this page described in the order a packet depends on it: the VPC and its CIDR, two subnets per AZ, the internet gateway, the route tables and their associations, and one NAT gateway. Doing it by hand is the point, because each missing piece shows up as a specific failure you can now predict.</p>
+    <ul>
+      <li><strong>Public versus private</strong>: you will make a subnet public and private again by adding and deleting one route.</li>
+      <li><strong>Break-and-fix puzzles</strong>: a missing ephemeral-port rule, a NAT gateway in the wrong subnet, a security group that references the wrong group. Use the packet tracer above to predict each failure before you look.</li>
+      <li><strong>Endpoints</strong>: you add an S3 gateway endpoint, then remove the NAT route and show that S3 still works while the internet does not.</li>
+      <li><strong>Flow logs</strong>: you find a <code>REJECT</code> record for a packet you deliberately blocked, and confirm the cause with Reachability Analyzer.</li>
+    </ul>
+    <div class="callout cost"><span class="label">Cost</span><p>The NAT gateway is the cost risk in this lab: it bills hourly from the moment it is created. Create it last, delete it first, and release its Elastic IP.</p></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  var box = document.getElementById("vpc-tracer");
+  if (!box) { return; }
+  var verdict = document.getElementById("vpc-verdict");
+  var summary = document.getElementById("vpc-summary");
+  var trace = document.getElementById("vpc-trace");
+  var result = document.getElementById("vpc-result");
+  var flows = box.querySelectorAll('input[name="vpc-flow"]');
+  var toggles = box.querySelectorAll("input[data-vpc]");
+
+  function state() {
+    var s = {}, i;
+    for (i = 0; i < toggles.length; i++) {
+      s[toggles[i].getAttribute("data-vpc")] = toggles[i].checked;
+    }
+    for (i = 0; i < flows.length; i++) {
+      if (flows[i].checked) { s.flow = flows[i].value; }
+    }
+    return s;
+  }
+
+  function hop(ok, label, why) { return { ok: ok, label: label, why: why }; }
+
+  function hops(s) {
+    var h = [];
+    if (s.flow === "inweb") {
+      h.push(hop(s.pip, "Address", s.pip ? "The web server has a public IPv4 address the internet gateway can map to." : "No public IPv4 address, so the internet has nothing to send the packet to."));
+      h.push(hop(s.naclreq, "NACL in", s.naclreq ? "The public subnet's network ACL allows inbound TCP 443." : "The network ACL has no inbound allow for TCP 443, so its final deny drops the request."));
+      h.push(hop(s.sgin, "SG in", s.sgin ? "The web security group allows inbound TCP 443 from 0.0.0.0/0." : "The web security group has no rule for TCP 443. Security groups deny anything not allowed."));
+      h.push(hop(true, "SG out", "The reply is allowed automatically: security groups are stateful."));
+      h.push(hop(s.naclret, "NACL out", s.naclret ? "The network ACL allows outbound TCP 1024–65535, the fan's ephemeral port." : "The reply goes to the fan's ephemeral port. The stateless network ACL has no outbound rule for it, so the reply is dropped."));
+      h.push(hop(s.igw, "Route", s.igw ? "The public route table sends 0.0.0.0/0 to the internet gateway, so the reply can leave." : "No route to the internet gateway: the reply has nowhere to go. The subnet is no longer public."));
+    } else if (s.flow === "outnat") {
+      h.push(hop(s.sgout, "SG out", s.sgout ? "The app security group allows outbound traffic." : "The app security group has no outbound rule for HTTPS."));
+      h.push(hop(s.naclreq, "NACL out", s.naclreq ? "The private subnet's network ACL allows outbound TCP 443." : "The network ACL denies outbound TCP 443."));
+      h.push(hop(s.nat, "Route", s.nat ? "The private route table sends 0.0.0.0/0 to the NAT gateway." : "No default route in the private route table: only the local route matches nothing on the internet."));
+      h.push(hop(s.igw, "NAT → IGW", s.igw ? "The NAT gateway's public subnet routes 0.0.0.0/0 to the internet gateway." : "The NAT gateway's own subnet has no route to the internet gateway, so the NAT gateway cannot forward the packet."));
+      h.push(hop(s.naclret, "NACL in", s.naclret ? "The reply from the NAT gateway arrives on an ephemeral port and the network ACL allows 1024–65535 inbound." : "The reply comes back to an ephemeral port and the stateless network ACL has no inbound rule for it."));
+    } else if (s.flow === "s3") {
+      h.push(hop(s.sgout, "SG out", s.sgout ? "The app security group allows outbound traffic." : "The app security group has no outbound rule for HTTPS."));
+      h.push(hop(s.naclreq, "NACL out", s.naclreq ? "The network ACL allows outbound TCP 443." : "The network ACL denies outbound TCP 443."));
+      if (s.gwe) {
+        h.push(hop(true, "Route", "The S3 prefix list is more specific than 0.0.0.0/0, so the packet goes to the gateway endpoint and never touches the NAT gateway. No per-GB NAT charge."));
+      } else if (!s.nat) {
+        h.push(hop(false, "Route", "No gateway endpoint and no default route: nothing in the route table matches an S3 address."));
+      } else {
+        h.push(hop(true, "Route", "No gateway endpoint, so S3 traffic follows 0.0.0.0/0 to the NAT gateway. It works, but you pay NAT per-GB processing for every byte."));
+        h.push(hop(s.igw, "NAT → IGW", s.igw ? "The NAT gateway reaches S3's public endpoint through the internet gateway." : "The NAT gateway's subnet has no route to the internet gateway."));
+      }
+      h.push(hop(s.naclret, "NACL in", s.naclret ? "The reply arrives on an ephemeral port that the network ACL allows." : "The reply arrives on an ephemeral port and the stateless network ACL drops it."));
+    } else {
+      h.push(hop(s.sgout, "SG out", s.sgout ? "The app security group allows outbound traffic." : "The app security group has no outbound rule for TCP 5432."));
+      h.push(hop(s.naclreq, "NACL", s.naclreq ? "Both subnets' network ACLs allow TCP 5432 (out of the app subnet, into the database subnet)." : "A network ACL denies TCP 5432 at a subnet boundary."));
+      h.push(hop(true, "Route", "The local route covers the whole VPC CIDR. It is always there and cannot be removed, so routing never blocks traffic inside a VPC."));
+      h.push(hop(s.sgin, "SG in", s.sgin ? "The database security group allows TCP 5432 from the app security group (a group reference, not an IP range)." : "The database security group does not allow TCP 5432 from the app tier."));
+      h.push(hop(s.naclret, "NACL return", s.naclret ? "The reply's ephemeral port is allowed through both network ACLs." : "The reply's ephemeral port is not allowed by a network ACL, so the connection hangs."));
+    }
+    return h;
+  }
+
+  function render() {
+    var s = state(), list = hops(s), i, li, mark, text, failed = -1, item;
+    trace.innerHTML = "";
+    for (i = 0; i < list.length; i++) {
+      if (failed === -1 && !list[i].ok) { failed = i; }
+    }
+    for (i = 0; i < list.length; i++) {
+      item = list[i];
+      li = document.createElement("li");
+      mark = document.createElement("span");
+      text = document.createElement("span");
+      if (failed !== -1 && i > failed) {
+        mark.className = "vpc-skip";
+        mark.textContent = "—";
+        text.className = "vpc-skip";
+        text.textContent = item.label + ": not reached.";
+      } else {
+        mark.className = item.ok ? "vpc-ok" : "vpc-bad";
+        mark.textContent = item.ok ? "PASS" : "DROP";
+        text.textContent = item.label + ": " + item.why;
+      }
+      li.appendChild(mark);
+      li.appendChild(text);
+      trace.appendChild(li);
+    }
+    if (failed === -1) {
+      result.className = "vpc-result vpc-is-allow";
+      verdict.className = "vpc-verdict vpc-is-allow";
+      verdict.textContent = "DELIVERED";
+      summary.textContent = "The request reaches its destination and the reply makes it back.";
+    } else {
+      result.className = "vpc-result vpc-is-deny";
+      verdict.className = "vpc-verdict vpc-is-deny";
+      verdict.textContent = "DROPPED";
+      summary.textContent = "Dropped at: " + list[failed].label + ".";
+    }
+  }
+
+  document.getElementById("vpc-reset").addEventListener("click", function () {
+    var i, k;
+    for (i = 0; i < toggles.length; i++) {
+      k = toggles[i].getAttribute("data-vpc");
+      toggles[i].checked = (k !== "gwe");
+    }
+    render();
+  });
+  box.addEventListener("change", render);
+  render();
+})();
+</script>
+</body>
+</html>

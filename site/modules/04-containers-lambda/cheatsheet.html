@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheat sheet · Module 4 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the cheat sheet. Prefix: cs- */
+  .cs-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 12px; }
+  .cs-tools p { margin: 0; font-size: 13px; color: var(--muted); }
+  .cs-abbr { margin: 0 0 16px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .cs-abbr b { color: var(--text); font-weight: 650; }
+  .cs-grid { column-count: 2; column-gap: 14px; }
+  .cs-card { display: inline-block; width: 100%; margin: 0 0 14px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 13.5px; line-height: 1.45; break-inside: avoid; page-break-inside: avoid; -webkit-column-break-inside: avoid; }
+  .cs-card h2 { margin: 0 0 8px; padding: 0; font-size: 12.5px; line-height: 1.3; letter-spacing: .07em; text-transform: uppercase; color: var(--accent-text); }
+  .cs-card p { margin: 0 0 6px; }
+  .cs-card > :last-child { margin-bottom: 0; }
+  .cs-card ul, .cs-card ol { margin: 0 0 6px; padding-left: 18px; }
+  .cs-card li { margin: 3px 0; }
+  .cs-card code { font-size: .86em; padding: 1px 3px; }
+  .cs-card table { font-size: 12.5px; }
+  .cs-card th, .cs-card td { padding: 4px 6px; }
+  .cs-card thead th { font-size: 10.5px; }
+  .cs-card tbody th { white-space: normal; font-weight: 650; }
+  .cs-card tbody tr:last-child > th { border-bottom: 0; }
+  .cs-card .table-wrap { margin: 0 0 6px; }
+  .cs-note { font-size: 12px; color: var(--muted); }
+  .cs-kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; margin: 0; }
+  .cs-kv dt { font-family: var(--mono); font-size: 11.5px; white-space: nowrap; align-self: baseline; }
+  .cs-kv dd { margin: 0; }
+  .cs-num dt { font-family: var(--font); font-size: 13px; font-weight: 700; color: var(--accent-text); text-align: right; }
+  .cs-card.cs-new { border-left: 4px solid var(--new); }
+  .cs-card.cs-new h2 { color: var(--new); }
+  .cs-card.cs-trap { border-left: 4px solid var(--deny); }
+  .cs-card.cs-trap h2 { color: var(--deny); }
+  @media (max-width: 720px) {
+    .cs-grid { column-count: 1; }
+    .cs-kv dt { white-space: normal; }
+  }
+  @media print {
+    @page { margin: 7mm; }
+    .cs-noprint { display: none !important; }
+    .page-head .lede, .page-head .chips { display: none; }
+    .page-head .eyebrow { font-size: 6.5pt; margin: 0; }
+    h1 { font-size: 13pt; margin: 0 0 3pt; }
+    .cs-abbr { font-size: 5.8pt; line-height: 1.25; margin: 0 0 4pt; }
+    .cs-grid { column-count: 3; column-gap: 6pt; }
+    .cs-card { font-size: 6.5pt; line-height: 1.24; margin: 0 0 4pt; padding: 4pt 6pt; border-radius: 3pt; }
+    .cs-card h2 { font-size: 6.3pt; margin: 0 0 2pt; }
+    .cs-card p { margin: 0 0 2pt; }
+    .cs-card ul, .cs-card ol { margin: 0 0 2pt; padding-left: 10pt; }
+    .cs-card li { margin: .8pt 0; }
+    .cs-card table { font-size: 6.1pt; }
+    .cs-card th, .cs-card td { padding: 1.5pt 3pt; }
+    .cs-card thead th { font-size: 5.4pt; letter-spacing: 0; }
+    .cs-card .table-wrap { margin: 0 0 2pt; overflow: visible; }
+    .cs-note { font-size: 5.9pt; }
+    .cs-kv { display: block; }
+    .cs-kv dt, .cs-kv dd { display: inline; }
+    .cs-kv dt { font-size: 6pt; white-space: normal; }
+    .cs-kv dt::after { content: "\00a0\00a0"; }
+    .cs-kv dd::after { content: ""; display: block; margin-bottom: .8pt; }
+    .cs-num dt { font-size: 6.5pt; text-align: left; }
+  }
+</style>
+</head>
+<body data-root="../../" data-module="m04" data-page="cheatsheet">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 4 · Cheat sheet</p>
+    <h1>Containers and Lambda on one page</h1>
+    <p class="lede">Everything from Module 4 worth rereading the night before the exam. No explanations here; if a line surprises you, go back to the mental-model page.</p>
+    <ul class="chips"><li class="chip">About 5 min</li><li class="chip">Reference</li><li class="chip accent">Exam tasks 2.1, 3.2, 4.2</li></ul>
+  </div>
+
+  <section class="wide">
+    <div class="cs-tools cs-noprint">
+      <button class="btn small" type="button" id="cs-print">Print this page</button>
+      <p>Laid out to print on one sheet: three columns, light theme.</p>
+    </div>
+
+    <p class="cs-abbr"><b>Abbreviations.</b> <b>ECS</b> Elastic Container Service · <b>EKS</b> Elastic Kubernetes Service · <b>ECR</b> Elastic Container Registry · <b>ENI</b> elastic network interface · <b>DLQ</b> dead-letter queue · <b>ESM</b> event source mapping · <b>ALB</b> Application Load Balancer · <b>AMI</b> Amazon Machine Image · <b>SG</b> security group · <b>AZ</b> Availability Zone · <b>EFS</b> Elastic File System</p>
+
+    <div class="cs-grid">
+
+      <article class="cs-card">
+        <h2 id="choose">Choosing compute in five lines</h2>
+        <ol>
+          <li><strong>Over 15 minutes per run?</strong> Not Lambda.</li>
+          <li><strong>"Kubernetes"?</strong> EKS. Otherwise containers mean ECS.</li>
+          <li><strong>No servers to manage?</strong> Fargate for containers, Lambda for functions.</li>
+          <li><strong>GPU, custom AMI, host agent?</strong> EC2 or the EC2 launch type.</li>
+          <li><strong>Job queue, priorities, long batch?</strong> AWS Batch.</li>
+        </ol>
+        <p class="cs-note">A container that fits Lambda (image up to 10 GB, <code>/tmp</code> up to 10 GB, under 15 min) plus "least management": Lambda runs the image, nothing else to define. Longer or bigger: Fargate, still serverless, but you define ECS or EKS tasks and services.</p>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="ecs-words">ECS vocabulary</h2>
+        <dl class="cs-kv">
+          <dt>Cluster</dt><dd>Logical grouping of capacity and services</dd>
+          <dt>Task definition</dt><dd>Versioned blueprint: image, CPU, memory, roles, ports, network mode</dd>
+          <dt>Task</dt><dd>A running copy of a task definition; for jobs</dd>
+          <dt>Service</dt><dd>Keeps N tasks running, replaces failures, registers with an ALB</dd>
+          <dt>Capacity provider</dt><dd>Where tasks land: Fargate, Fargate Spot or an Auto Scaling group</dd>
+        </dl>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="roles">Two roles per task</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Role</th><th>Used by</th><th>For</th></tr></thead>
+          <tbody>
+            <tr><th>Task execution role</th><td>ECS agent</td><td>Pull from ECR, write logs, fetch secrets at start</td></tr>
+            <tr><th>Task role</th><td>Your code</td><td>App's own AWS calls (S3, DynamoDB)</td></tr>
+          </tbody>
+        </table></div>
+        <p class="cs-note">"Cannot pull image" = execution role. "AccessDenied from the app" = task role.</p>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="launch">Fargate vs EC2 launch type</h2>
+        <ul>
+          <li><strong>Fargate:</strong> no hosts, pay per task vCPU and memory, always <code>awsvpc</code>.</li>
+          <li><strong>Fargate Spot:</strong> cheaper, interruptible with a two-minute warning.</li>
+          <li><strong>EC2:</strong> you run the instances; needed for GPUs, custom AMIs, daemons.</li>
+          <li><code>awsvpc</code>: one ENI per task, so one SG per task.</li>
+          <li>Service auto scaling: target tracking on CPU, memory or ALB requests per target.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="eks">EKS in brief</h2>
+        <ul>
+          <li>AWS runs the Kubernetes control plane across multiple AZs; hourly cluster fee.</li>
+          <li>Data plane: managed node groups, self-managed nodes, or Fargate profiles.</li>
+          <li>Pick it when the question says Kubernetes, Helm, kubectl or portability.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="hybrid">Recognize the names</h2>
+        <dl class="cs-kv">
+          <dt>ECS Anywhere</dt><dd>ECS control plane, your on-premises servers</dd>
+          <dt>EKS Anywhere</dt><dd>Supported Kubernetes on your own hardware</dd>
+          <dt>EKS Distro</dt><dd>The Kubernetes distribution EKS uses, to run yourself</dd>
+          <dt>App Runner</dt><dd>Web app from a container image or source repo, fully managed (closed to new customers since 30 April 2026; AWS now recommends Amazon ECS Express Mode instead; still on the exam)</dd>
+          <dt>Beanstalk</dt><dd>Upload code; it builds ALB, Auto Scaling group, instances</dd>
+          <dt>Batch</dt><dd>Job queues and scheduling on EC2, Spot or Fargate</dd>
+        </dl>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="lambda-limits">Lambda numbers</h2>
+        <dl class="cs-kv cs-num">
+          <dt>15 min</dt><dd>Maximum timeout per invocation</dd>
+          <dt>128 MB–10 GB</dt><dd>Memory; CPU scales with it</dd>
+          <dt>512 MB–10 GB</dt><dd><code>/tmp</code> ephemeral storage (512 MB default)</dd>
+          <dt>50 MB</dt><dd>Zipped package, direct upload</dd>
+          <dt>250 MB</dt><dd>Unzipped package, layers included</dd>
+          <dt>10 GB</dt><dd>Container image size</dd>
+          <dt>5</dt><dd>Layers per function</dd>
+          <dt>6 MB</dt><dd>Synchronous request and response payload</dd>
+          <dt>1,000</dt><dd>Default concurrency per Region (a raisable quota)</dd>
+        </dl>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="invoke">Invocation models</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Model</th><th>Examples</th><th>Failures</th></tr></thead>
+          <tbody>
+            <tr><th>Sync</th><td>API Gateway, function URL, ALB</td><td>Caller sees and retries</td></tr>
+            <tr><th>Async</th><td>S3, SNS, EventBridge</td><td>2 retries, then destination or DLQ</td></tr>
+            <tr><th>ESM (poll)</th><td>SQS, Kinesis, DynamoDB Streams</td><td>SQS: queue redrive DLQ. Streams: on-failure destination, bisect batch</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="concurrency">Concurrency</h2>
+        <ul>
+          <li><strong>Reserved:</strong> guarantee plus cap, free. Set 0 to stop a function.</li>
+          <li><strong>Provisioned:</strong> pre-warmed, removes cold starts, billed while on; on a version or alias.</li>
+          <li><strong>Throttled</strong> sync calls get HTTP 429; async events are retried by Lambda.</li>
+          <li>Cold start = new environment: download code, start runtime, run init code.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="lambda-ops">Lambda features</h2>
+        <ul>
+          <li><strong>Versions</strong> are immutable; <strong>aliases</strong> point at them and can split traffic for canaries.</li>
+          <li><strong>Layers</strong> share libraries across functions.</li>
+          <li><strong>VPC:</strong> ENIs in your subnets; internet needs a NAT gateway, AWS APIs need NAT or VPC endpoints.</li>
+          <li><strong>VPC subnets need free IPs:</strong> each Lambda network interface takes an address, so a nearly full subnet fails with <code>SubnetIPAddressLimitReachedException</code>. Give it roomy subnets in several AZs.</li>
+          <li><strong>Destinations</strong> (async, streams) capture success and failure; a DLQ captures failure only.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="edge">Edge code</h2>
+        <ul>
+          <li><strong>CloudFront Functions:</strong> JavaScript, viewer events only, no network, cheapest.</li>
+          <li><strong>Lambda@Edge:</strong> Node.js or Python, viewer and origin events, network access.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card cs-trap">
+        <h2 id="traps">Traps</h2>
+        <ul>
+          <li>More memory does not extend the 15-minute limit.</li>
+          <li>Reserved concurrency does not fix cold starts.</li>
+          <li>Function DLQ is ignored for SQS event sources.</li>
+          <li>A VPC-attached function has no internet without NAT.</li>
+          <li>One-off job as an ECS service gets restarted forever.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card cs-new">
+        <h2 id="newer">Newer features (recognize only)</h2>
+        <ul>
+          <li>Function URLs, response streaming, durable functions.</li>
+          <li><strong>SnapStart:</strong> resumes from a snapshot taken when you publish a version, so it works on published versions and aliases only. Java 11+, Python 3.12+, .NET 8+. Not with provisioned concurrency, EFS, or <code>/tmp</code> over 512 MB.</li>
+          <li>EKS Auto Mode, EKS Pod Identity, ECS Service Connect.</li>
+        </ul>
+      </article>
+
+    </div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  "use strict";
+  /* Print in the light theme whatever the screen theme is, then restore it. */
+  var root = document.documentElement;
+  var saved = null;
+  var switched = false;
+
+  function toLight() {
+    if (switched) return;
+    saved = root.getAttribute("data-theme");
+    root.setAttribute("data-theme", "light");
+    switched = true;
+  }
+  function restore() {
+    if (!switched) return;
+    if (saved === null) root.removeAttribute("data-theme");
+    else root.setAttribute("data-theme", saved);
+    switched = false;
+  }
+
+  window.addEventListener("beforeprint", toLight);
+  window.addEventListener("afterprint", restore);
+
+  var btn = document.getElementById("cs-print");
+  if (btn) {
+    btn.addEventListener("click", function () {
+      window.print();
+    });
+  }
+})();
+</script>
+</body>
+</html>

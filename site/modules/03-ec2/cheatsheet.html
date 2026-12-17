@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheat sheet · Module 3 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the cheat sheet. Prefix: cs- */
+  .cs-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 12px; }
+  .cs-tools p { margin: 0; font-size: 13px; color: var(--muted); }
+  .cs-abbr { margin: 0 0 16px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .cs-abbr b { color: var(--text); font-weight: 650; }
+  .cs-grid { column-count: 2; column-gap: 14px; }
+  .cs-card {
+    display: inline-block; width: 100%; margin: 0 0 14px; padding: 12px 14px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    font-size: 13.5px; line-height: 1.45;
+    break-inside: avoid; page-break-inside: avoid; -webkit-column-break-inside: avoid;
+  }
+  .cs-card h2 { margin: 0 0 8px; padding: 0; font-size: 12.5px; line-height: 1.3; letter-spacing: .07em; text-transform: uppercase; color: var(--accent-text); }
+  .cs-card p { margin: 0 0 6px; }
+  .cs-card > :last-child { margin-bottom: 0; }
+  .cs-card ul { margin: 0 0 6px; padding-left: 18px; }
+  .cs-card li { margin: 3px 0; }
+  .cs-card code { font-size: .86em; padding: 1px 3px; }
+  .cs-card table { font-size: 12.5px; }
+  .cs-card th, .cs-card td { padding: 4px 6px; }
+  .cs-card thead th { font-size: 10.5px; }
+  .cs-card tbody th { white-space: normal; font-weight: 650; }
+  .cs-card tbody tr:last-child > th { border-bottom: 0; }
+  .cs-card .table-wrap { margin: 0 0 6px; }
+  .cs-card.cs-new { border-left: 4px solid var(--new); }
+  .cs-card.cs-new h2 { color: var(--new); }
+  .cs-card.cs-trap { border-left: 4px solid var(--deny); }
+  .cs-card.cs-trap h2 { color: var(--deny); }
+  @media (max-width: 720px) { .cs-grid { column-count: 1; } }
+  @media print {
+    @page { margin: 7mm; }
+    .cs-noprint { display: none !important; }
+    .page-head .lede, .page-head .chips { display: none; }
+    .page-head .eyebrow { font-size: 6.5pt; margin: 0; }
+    h1 { font-size: 13pt; margin: 0 0 3pt; }
+    .cs-abbr { font-size: 5.8pt; line-height: 1.25; margin: 0 0 4pt; }
+    .cs-grid { column-count: 3; column-gap: 6pt; }
+    .cs-card { font-size: 6.5pt; line-height: 1.24; margin: 0 0 4pt; padding: 4pt 6pt; border-radius: 3pt; }
+    .cs-card h2 { font-size: 6.3pt; margin: 0 0 2pt; }
+    .cs-card p { margin: 0 0 2pt; }
+    .cs-card ul { margin: 0 0 2pt; padding-left: 10pt; }
+    .cs-card li { margin: .8pt 0; }
+    .cs-card table { font-size: 6.1pt; }
+    .cs-card th, .cs-card td { padding: 1.5pt 3pt; }
+    .cs-card thead th { font-size: 5.4pt; letter-spacing: 0; }
+    .cs-card .table-wrap { margin: 0 0 2pt; overflow: visible; }
+  }
+</style>
+</head>
+<body data-root="../../" data-module="m03" data-page="cheatsheet">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 3 · Cheat sheet</p>
+    <h1>EC2, load balancing and Auto Scaling on one page</h1>
+    <p class="lede">Everything from Module 3 worth rereading the night before the exam. No explanations here; if a line surprises you, go back to the mental model.</p>
+    <ul class="chips"><li class="chip">About 5 min</li><li class="chip">Reference</li><li class="chip accent">Exam tasks 2.1, 2.2, 3.2, 4.2</li></ul>
+  </div>
+
+  <section class="wide">
+    <div class="cs-tools cs-noprint">
+      <button class="btn small" type="button" id="cs-print">Print this page</button>
+      <p>Laid out to print on one sheet: three columns, light theme.</p>
+    </div>
+
+    <p class="cs-abbr"><b>Abbreviations.</b> <b>AMI</b> Amazon Machine Image · <b>ASG</b> Auto Scaling group · <b>AZ</b> Availability Zone · <b>EBS</b> Elastic Block Store · <b>ELB</b> Elastic Load Balancing · <b>ALB / NLB / GWLB</b> Application / Network / Gateway Load Balancer · <b>ENI</b> elastic network interface · <b>IMDS</b> Instance Metadata Service · <b>RI</b> Reserved Instance · <b>IOPS</b> input/output operations per second · <b>BYOL</b> bring your own license · <b>HPC</b> high-performance computing · <b>HDFS</b> Hadoop Distributed File System · <b>MAC</b> media access control (hardware) address</p>
+
+    <div class="cs-grid">
+
+      <article class="cs-card">
+        <h2 id="type-name">Reading an instance type</h2>
+        <p><code>m7g.2xlarge</code> = family <b>m</b> · generation <b>7</b> · attribute <b>g</b> · size <b>2xlarge</b>.</p>
+        <ul>
+          <li><b>t</b> burstable · <b>m</b> general · <b>c</b> compute · <b>r, x</b> memory · <b>i, d</b> storage · <b>p, g</b> GPU</li>
+          <li>Attributes: <b>g</b> Graviton (Arm) · <b>a</b> AMD · <b>i</b> Intel · <b>d</b> local NVMe instance store · <b>n</b> extra networking</li>
+          <li>Each size step up roughly doubles vCPU and memory.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="purchase">Purchase options</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Option</th><th>Use when</th></tr></thead>
+          <tbody>
+            <tr><th>On-Demand</th><td>Short, unpredictable, cannot stop</td></tr>
+            <tr><th>Compute Savings Plan</th><td>Steady spend, fleet will change (also Fargate, Lambda)</td></tr>
+            <tr><th>EC2 Instance Savings Plan</th><td>Steady, family and Region fixed</td></tr>
+            <tr><th>Standard RI</th><td>Steady, configuration fixed; zonal RI reserves capacity</td></tr>
+            <tr><th>Convertible RI</th><td>Steady, may exchange configuration</td></tr>
+            <tr><th>Spot</th><td>Interruptible; 2-minute notice</td></tr>
+            <tr><th>Dedicated Host</th><td>BYOL per socket or core, host visibility</td></tr>
+            <tr><th>Dedicated Instance</th><td>Single-tenant hardware only</td></tr>
+            <tr><th>Capacity Reservation</th><td>Capacity in one AZ, no term, billed while held</td></tr>
+          </tbody>
+        </table></div>
+        <p>Commitments: 1 or 3 years. Spot discount up to 90%; RIs and Savings Plans up to 72%.</p>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="placement">Placement groups</h2>
+        <ul>
+          <li><b>Cluster:</b> one AZ, packed close; lowest latency, highest throughput, tightly coupled HPC.</li>
+          <li><b>Spread:</b> each instance on its own rack; max 7 running instances per AZ per group.</li>
+          <li><b>Partition:</b> up to 7 partitions per AZ; large distributed, replicated systems (HDFS, Cassandra, Kafka).</li>
+          <li>None spans Regions; spread and partition can span AZs.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="boot">Boot and metadata</h2>
+        <ul>
+          <li>User data runs once at first boot, as root, by default.</li>
+          <li>IMDS at <code>169.254.169.254</code>; IMDSv2 needs a session token from a PUT request. Require it.</li>
+          <li>Credentials for an instance profile come from IMDS; never store access keys on the instance.</li>
+          <li>AMIs are regional; copy to use in another Region.</li>
+          <li>Hibernation saves RAM to the EBS root volume; faster resume. Enable at launch only (never on an existing instance); root must be encrypted and big enough for RAM; Linux and Windows. While hibernated you pay for EBS, not compute.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="stop-start">Stop, start, reboot</h2>
+        <ul>
+          <li><b>Stop/start</b> (EBS-backed): usually lands on a new host, so RAM and instance store are lost. EBS data, private IPs, ENIs and Elastic IP stay. Auto-assigned public IPv4 changes.</li>
+          <li><b>Reboot</b>: same host; everything stays.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="ebs">EBS volumes</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Type</th><th>Fit</th></tr></thead>
+          <tbody>
+            <tr><th>gp3</th><td>Default SSD; baseline 3,000 IOPS and 125 MiB/s at any size; raise each separately</td></tr>
+            <tr><th>gp2</th><td>Older SSD; IOPS grow with size (3 per GiB), burst credits</td></tr>
+            <tr><th>io2 Block Express</th><td>Highest IOPS (up to 256,000), critical databases, Multi-Attach</td></tr>
+            <tr><th>st1</th><td>HDD, throughput, sequential; not bootable</td></tr>
+            <tr><th>sc1</th><td>HDD, cold, cheapest; not bootable</td></tr>
+          </tbody>
+        </table></div>
+        <ul>
+          <li>A volume lives in one AZ. Snapshots are regional, incremental, stored in S3.</li>
+          <li>Multi-Attach: io1/io2 only, same AZ, up to 16 Nitro instances, needs a cluster-aware file system.</li>
+          <li>Encryption by default can be turned on per Region. Unencrypted to encrypted: snapshot, copy with encryption, restore.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="store">Instance store</h2>
+        <p>Physically attached, fastest, included in price. Survives reboot. Lost on stop, hibernate, terminate or host failure. Cache, buffer, scratch, replicated data.</p>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="network">ENIs and Elastic IPs</h2>
+        <ul>
+          <li>An ENI lives in one subnet (one AZ). Move a secondary ENI to a standby instance for failover: it keeps its private IPs, Elastic IP and MAC, so no DNS or route change. The primary ENI cannot be detached.</li>
+          <li>Elastic IP: static public IPv4 you remap in seconds. Usually a smell; prefer a load balancer and DNS.</li>
+          <li>All public IPv4 addresses are billed hourly now, attached or not.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="elb">Load balancers</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th></th><th>ALB</th><th>NLB</th><th>GWLB</th></tr></thead>
+          <tbody>
+            <tr><th>Layer</th><td>7</td><td>4</td><td>3</td></tr>
+            <tr><th>Routes on</th><td>Path, host, header, query</td><td>Port, protocol</td><td>All traffic to appliances</td></tr>
+            <tr><th>Targets</th><td>Instance, IP, Lambda</td><td>Instance, IP, ALB</td><td>Appliances</td></tr>
+            <tr><th>Static IP</th><td>No</td><td>Yes, per AZ</td><td>Via endpoints</td></tr>
+            <tr><th>Cross-zone default</th><td>On</td><td>Off</td><td>Off</td></tr>
+          </tbody>
+        </table></div>
+        <ul>
+          <li>GWLB uses GENEVE on port 6081.</li>
+          <li>Deregistration delay (connection draining) default 300 s.</li>
+          <li>Sticky sessions: cookie based on ALB. Prefer an external session store.</li>
+          <li>NLB: TLS passthrough or termination; preserves client IP (always for instance targets; for IP targets over TCP/TLS it is off by default).</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="asg">Auto Scaling groups</h2>
+        <ul>
+          <li>Launch template (not launch configuration) + subnets in several AZs + min, desired, max.</li>
+          <li>Health check: EC2 by default; add ELB so app failures trigger replacement.</li>
+          <li>Policies: target tracking (default choice), step, simple, scheduled, predictive.</li>
+          <li>Default cooldown 300 s (simple scaling). Instance warm-up keeps new instances out of the metric until ready.</li>
+          <li>Lifecycle hooks: pause in Pending:Wait or Terminating:Wait; default timeout 3,600 s.</li>
+          <li>Instance refresh: rolling replacement after a template change, with minimum healthy percentage.</li>
+          <li>Mixed instances: On-Demand base + Spot across types and AZs; price-capacity-optimized (current AWS recommendation) or capacity-optimized allocation.</li>
+          <li>Warm pool: pre-initialized stopped or running instances for fast scale-out.</li>
+          <li>Default scale-in: AZ balance first (AZ with most instances), then outdated configuration (launch configuration, other template, oldest template version), then closest to the next billing hour, then random. Scale-in protection exempts an instance.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="monitoring">Monitoring</h2>
+        <ul>
+          <li>Default metrics: CPU, network, disk I/O, status checks; 5-minute basic, 1-minute detailed.</li>
+          <li>Memory and disk-space use need the CloudWatch agent, because the hypervisor cannot see inside the OS.</li>
+          <li>RDS Enhanced Monitoring is RDS-only; it does nothing for EC2.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card cs-trap">
+        <h2 id="traps">Traps</h2>
+        <ul>
+          <li>Bigger instance is not high availability.</li>
+          <li>Regional RI and Savings Plans do not reserve capacity.</li>
+          <li>ALB has no static IP.</li>
+          <li>EBS volume cannot attach across AZs.</li>
+          <li>Spot for uninterruptible work is wrong whatever the cost wording.</li>
+          <li>Stopping an RI-covered instance saves nothing.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card cs-new">
+        <h2 id="newer">Newer than the exam</h2>
+        <ul>
+          <li>Graviton widely available; gp3 the default.</li>
+          <li>io2 Block Express for all io2.</li>
+          <li>ALB mutual TLS; NLB security groups.</li>
+          <li>EBS snapshot lock; Recycle Bin for snapshots.</li>
+          <li>Public IPv4 charging.</li>
+        </ul>
+      </article>
+
+    </div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  "use strict";
+  /* Print in the light theme whatever the screen theme is, then restore it. */
+  var root = document.documentElement;
+  var saved = null;
+  var switched = false;
+  function toLight() {
+    if (switched) return;
+    saved = root.getAttribute("data-theme");
+    root.setAttribute("data-theme", "light");
+    switched = true;
+  }
+  function restore() {
+    if (!switched) return;
+    if (saved === null) root.removeAttribute("data-theme");
+    else root.setAttribute("data-theme", saved);
+    switched = false;
+  }
+  window.addEventListener("beforeprint", toLight);
+  window.addEventListener("afterprint", restore);
+  var btn = document.getElementById("cs-print");
+  if (btn) btn.addEventListener("click", function () { window.print(); });
+})();
+</script>
+</body>
+</html>

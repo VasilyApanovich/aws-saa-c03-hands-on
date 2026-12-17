@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision guides · Module 3 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the decision guides. Prefix: dec- */
+  .dec-q { margin: 18px 0; padding: 18px 20px 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .dec-q-label { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  mark.dec-m { color: var(--text); background: var(--surface-2); padding: 1px 4px; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  mark.dec-m1 { background: var(--info-soft); box-shadow: inset 0 -2px 0 var(--info); }
+  mark.dec-m2 { background: var(--allow-soft); box-shadow: inset 0 -2px 0 var(--allow); }
+  mark.dec-m3 { background: var(--warn-soft); box-shadow: inset 0 -2px 0 var(--warn); }
+  mark.dec-m4 { background: var(--deny-soft); box-shadow: inset 0 -2px 0 var(--deny); }
+  mark.dec-m sup { font-size: 10px; font-weight: 700; margin-left: 2px; }
+  .dec-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 14px; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+  .dec-legend li { margin: 0; }
+  .dec-legend mark { font-weight: 700; margin-right: 4px; }
+  .dec-options details.reveal > summary { font-weight: 500; align-items: flex-start; }
+  .dec-options details.reveal > summary::before { margin-top: 3px; }
+  main details.reveal > summary::before { flex: none; }
+  .dec-options .dec-letter { flex: none; font-weight: 700; }
+  .dec-verdict { font-weight: 700; }
+  .dec-verdict.dec-ok { color: var(--allow); }
+  .dec-verdict.dec-no { color: var(--deny); }
+  table.dec-map td:first-child { font-weight: 600; width: 30%; }
+  table.dec-map td:nth-child(2) { width: 27%; }
+  table.dec-moves td:first-child { font-weight: 700; color: var(--accent-text); white-space: nowrap; }
+  .dec-guide { margin-top: 44px; }
+  table.dec-moves { min-width: 540px; }
+  table.dec-map { min-width: 640px; }
+  table.compare { min-width: 560px; }
+  table.compare.dec-cols4 { min-width: 660px; }
+  table.compare.dec-cols5 { min-width: 740px; }
+  main table tbody tr:last-child > th { border-bottom: 0; }
+  @media print {
+    table.dec-moves, table.dec-map, table.compare, table.compare.dec-cols4, table.compare.dec-cols5 { min-width: 0; }
+  }
+</style>
+</head>
+<body data-root="../../" data-module="m03" data-page="decisions">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 3 · Decision guides</p>
+    <h1>Choosing compute, storage and scaling on EC2</h1>
+    <p class="lede">This page teaches nothing new. It trains the exam skill for compute questions: spot the workload shape and the qualifier, then pick between instance, volume, load balancer and scaling options that all look reasonable.</p>
+    <ul class="chips"><li class="chip">About 40 min</li><li class="chip accent">Exam tasks 2.1, 2.2, 3.2, 4.2</li><li class="chip">10 confusable pairs</li><li class="chip">8 traps</li></ul>
+  </div>
+
+  <section>
+    <h2 id="how-to-read">How to read an EC2 question</h2>
+    <p>Compute questions are long because they describe a workload: how it runs, how its load changes, what happens if it stops. The answer hides in that description, not in the service names. Before you look at the options, make four moves.</p>
+
+    <div class="table-wrap"><table class="dec-moves">
+      <thead><tr><th>Move</th><th>Ask</th><th>What the answer settles</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><strong>What is the load shape?</strong> Steady around the clock, predictable peaks (game nights, month end), or sudden and unknown.</td><td>The purchase option and the scaling policy. Steady load wants a commitment; known peaks want scheduled or predictive scaling; unknown spikes want target tracking.</td></tr>
+        <tr><td>2</td><td><strong>Can the work be interrupted or lost?</strong> Stateless web tier, restartable batch job, or a database that must not lose a write.</td><td>Spot or not, and instance store or EBS. Anything that survives a sudden stop can run on cheap, disposable capacity.</td></tr>
+        <tr><td>3</td><td><strong>What does the traffic look like?</strong> HTTP with paths and hosts, raw TCP or UDP, a need for fixed IP addresses, or traffic that must pass through an appliance.</td><td>The load balancer type. Layer 7 features point to ALB; static IPs and extreme throughput point to NLB; firewalls inline point to GWLB.</td></tr>
+        <tr><td>4</td><td><strong>What is the qualifier?</strong> "Most cost-effective", "least operational overhead", "highest performance", "highly available".</td><td>The tiebreaker. In this domain "cost-effective" usually decides between Spot, Savings Plans and On-Demand, and "highly available" means more than one Availability Zone.</td></tr>
+      </tbody>
+    </table></div>
+
+    <p>Each qualifier has a standard reading in compute questions:</p>
+    <ul>
+      <li><strong>Most cost-effective:</strong> match the price model to the load. A commitment is cheap only if you use what you commit to, and Spot is cheap only if the work tolerates losing an instance with two minutes' notice.</li>
+      <li><strong>Least operational overhead:</strong> prefer the Auto Scaling group, the managed load balancer and the built-in policy (target tracking, instance refresh) over scripts and cron jobs that someone has to keep alive.</li>
+      <li><strong>Highly available:</strong> at least two Availability Zones (AZs), a load balancer health check, and an Auto Scaling group that replaces failures. One large instance is never highly available, however reliable its hardware.</li>
+      <li><strong>Highest performance:</strong> read which kind. Low latency between nodes is a cluster placement group; high IOPS on one volume is io2 Block Express; the fastest scratch disk is instance store.</li>
+    </ul>
+
+    <div class="callout why"><span class="label">Why</span><p>EC2 has many knobs, and every option in a compute question names a real one. Moves 1 to 3 describe the workload in three words (for example "spiky, stateless, HTTP"), and that description rules out most of the knobs before you read a single option.</p></div>
+
+    <h3>One question, worked through</h3>
+    <p>Read the scenario and choose an option before you open any of them. The numbers on the highlights match the four moves.</p>
+
+    <ul class="dec-legend" aria-label="Highlight legend">
+      <li><mark class="dec-m dec-m1">1</mark>load shape</li>
+      <li><mark class="dec-m dec-m2">2</mark>interruptible or not</li>
+      <li><mark class="dec-m dec-m3">3</mark>the qualifier</li>
+      <li><mark class="dec-m dec-m4">4</mark>the phrase that rules options out</li>
+    </ul>
+
+    <div class="dec-q">
+      <p class="dec-q-label">Practice scenario, written for this course</p>
+      <p>Courtside serves live game statistics from a Python API on EC2 instances behind an Application Load Balancer. Traffic sits at <mark class="dec-m dec-m1">a steady baseline that needs four instances all week<sup>1</sup></mark>, and <mark class="dec-m dec-m1">climbs to about twenty instances during evening games<sup>1</sup></mark>, whose start times are published a week ahead. The API is <mark class="dec-m dec-m2">stateless and every request can be retried<sup>2</sup></mark>.</p>
+      <p>The league office wants the <mark class="dec-m dec-m3">most cost-effective<sup>3</sup></mark> design and <mark class="dec-m dec-m4">will not accept failed requests if a whole capacity pool disappears<sup>4</sup></mark> during a game.</p>
+      <p><strong>Which solution meets these requirements?</strong></p>
+    </div>
+
+    <div class="dec-options">
+      <details class="reveal"><summary><span class="dec-letter">A.</span><span>Buy a Compute Savings Plan sized for twenty instances, and run all instances On-Demand in one Auto Scaling group with target tracking on CPU.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails on phrase 3.</span> A Savings Plan bills the committed amount every hour whether you use it or not. Committing to the peak means paying for sixteen idle instances most of the week. Commit to the baseline, not the peak.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">B.</span><span>Run all twenty instances on Spot in a single instance type and AZ, with a scheduled action that sets the desired capacity before each game.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails on phrase 4.</span> The cheapest per hour, but one instance type in one AZ is one Spot capacity pool. If that pool is reclaimed, every instance goes at once, which is exactly the failure the league office ruled out. It also leaves the baseline on interruptible capacity.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">C.</span><span>Cover the four-instance baseline with a Savings Plan. Use an Auto Scaling group with a mixed instances policy: On-Demand base capacity of four, the rest Spot across several instance types and AZs with a capacity-optimized allocation strategy. Add scheduled scaling before games and target tracking for surprises.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-ok">Correct.</span> The commitment matches the load that is always there, so none of it is wasted. The peak runs on Spot, which the stateless, retryable API tolerates, and spreading it over many types and AZs means one reclaimed pool removes only a slice. Scheduled scaling uses the published game times; target tracking catches anything the schedule missed.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">D.</span><span>Buy Standard Reserved Instances for twenty instances in one AZ to reserve the capacity, and stop the extra sixteen when no game is on.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails twice.</span> A Reserved Instance is billed for the full term whether the instance runs or not, so stopping instances saves nothing. And one AZ is not resilient to a zone problem. This option confuses reserving capacity with saving money.</p></div></details>
+    </div>
+
+    <h4>The four moves on this question</h4>
+    <ol>
+      <li><strong>Load shape:</strong> a constant floor plus a predictable peak. That splits the capacity into two parts priced differently.</li>
+      <li><strong>Interruptible:</strong> stateless and retryable, so the peak may run on Spot.</li>
+      <li><strong>Qualifier:</strong> most cost-effective, so the commitment must not exceed the floor.</li>
+      <li><strong>Eliminator:</strong> "a whole capacity pool disappears" rules out a single-type, single-AZ Spot design and points to diversification.</li>
+    </ol>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Commit to the floor, scale the peak on Spot spread across many pools, and keep the floor On-Demand so that losing Spot capacity slows the service instead of taking it down.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Why does the correct answer use both scheduled scaling and target tracking?</summary>
+        <div class="reveal-body"><p>Scheduled scaling adds capacity before the crowd arrives, because new instances take minutes to boot and warm up. Target tracking reacts to load the schedule did not predict, such as overtime or a viral highlight.</p></div></details>
+      <details class="reveal"><summary>What changes if the API kept user sessions in instance memory?</summary>
+        <div class="reveal-body"><p>Losing a Spot instance would log users out, so the peak could no longer safely run on Spot. The better fix is to move session state to a shared store such as ElastiCache or DynamoDB, which makes the tier stateless again.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="keyword-map">Keyword map: phrase to choice</h2>
+    <p>These phrases appear in compute questions almost word for word. Each one points to a small set of answers, for a reason you should be able to say.</p>
+    <div class="table-wrap"><table class="dec-map">
+      <thead><tr><th>Phrase in the question</th><th>Points to</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>"Steady state", "runs 24/7 for the next three years"</td><td>Savings Plans or Reserved Instances</td><td>A commitment trades flexibility for a discount, which pays only when the usage is certain.</td></tr>
+        <tr><td>"Can be interrupted", "fault-tolerant batch", "flexible start time"</td><td>Spot Instances</td><td>Spot is spare capacity that AWS can reclaim with a two-minute warning, which only restartable work tolerates.</td></tr>
+        <tr><td>"Short-term, unpredictable, cannot be interrupted"</td><td>On-Demand</td><td>No commitment and no interruption; you pay the full rate for both freedoms.</td></tr>
+        <tr><td>"Bring your own license", "per-socket or per-core licensing", "compliance requires a dedicated physical server"</td><td>Dedicated Host</td><td>Only a Dedicated Host shows you the sockets and cores and lets you keep instances on the same physical machine.</td></tr>
+        <tr><td>"Guarantee capacity in a specific AZ" without a long-term commitment</td><td>On-Demand Capacity Reservation</td><td>It holds capacity in one AZ for as long as you keep it, with no term; pair it with a Savings Plan for the discount.</td></tr>
+        <tr><td>"Lowest latency between nodes", "HPC", "tightly coupled"</td><td>Cluster placement group</td><td>It packs instances close together in one AZ for the highest network throughput between them.</td></tr>
+        <tr><td>"Small number of critical instances must not fail together"</td><td>Spread placement group</td><td>Each instance gets its own rack, so one hardware failure takes out at most one of them.</td></tr>
+        <tr><td>"Hadoop", "Cassandra", "Kafka", "rack-aware"</td><td>Partition placement group</td><td>Large distributed systems need groups of instances on separate racks and need to know which group each node is in.</td></tr>
+        <tr><td>"Path-based routing", "host-based routing", "HTTP headers", "Lambda as a target"</td><td>Application Load Balancer</td><td>Only a layer 7 load balancer reads the request, so only it can route on its contents.</td></tr>
+        <tr><td>"Static IP", "Elastic IP for the load balancer", "millions of requests per second", "UDP"</td><td>Network Load Balancer</td><td>NLB works at layer 4, gives one static IP per AZ, and handles TCP and UDP at very high rates.</td></tr>
+        <tr><td>"Third-party firewall appliances", "inspect all traffic inline"</td><td>Gateway Load Balancer</td><td>GWLB exists to send traffic transparently through a fleet of virtual appliances and back.</td></tr>
+        <tr><td>"Users are logged out when they hit another instance"</td><td>Sticky sessions now, external session store long term</td><td>Stickiness hides the problem; storing sessions outside the instance removes it and keeps the tier stateless.</td></tr>
+        <tr><td>"Keep CPU around 50%", "react to load automatically"</td><td>Target tracking scaling policy</td><td>You state the target; the policy creates and manages the alarms for you.</td></tr>
+        <tr><td>"Every Friday at 6 pm", "known schedule"</td><td>Scheduled scaling (or predictive scaling for recurring daily or weekly patterns)</td><td>Capacity is in place before the load arrives instead of reacting after it.</td></tr>
+        <tr><td>"Instances take a long time to boot", "reduce scale-out latency"</td><td>Warm pool, or a pre-baked AMI</td><td>Pre-initialized instances skip the slow first boot; a baked AMI skips installing software at launch.</td></tr>
+        <tr><td>"Run a script before an instance is terminated", "drain logs"</td><td>Auto Scaling lifecycle hook</td><td>A hook pauses the instance in a wait state so your code can finish before the transition completes.</td></tr>
+        <tr><td>"Highest IOPS", "sub-millisecond latency for a database", "durability 99.999%"</td><td>io2 Block Express</td><td>Provisioned IOPS SSD is the only EBS type built for the highest, most consistent IOPS.</td></tr>
+        <tr><td>"Temporary scratch data", "buffer", "cache", "highest disk I/O at no extra cost"</td><td>Instance store</td><td>The disk is physically attached and included in the price, but its data is gone when the instance stops.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="decision-guides">Decision guides</h2>
+    <p>Five comparisons cover most compute choices in the exam. Each ends in a rule short enough to recall under time pressure.</p>
+
+    <div class="dec-guide">
+    <h3 id="guide-purchase">Paying for compute: which purchase option</h3>
+    <div class="table-wrap"><table class="compare dec-cols5">
+      <thead><tr><th></th><th>On-Demand</th><th>Savings Plans</th><th>Reserved Instances</th><th>Spot</th></tr></thead>
+      <tbody>
+        <tr><th>Commitment</th><td>None</td><td>Dollars per hour for 1 or 3 years</td><td>An instance configuration for 1 or 3 years</td><td>None</td></tr>
+        <tr><th>Can be interrupted</th><td>No</td><td>No</td><td>No</td><td>Yes, with a two-minute notice</td></tr>
+        <tr><th>Flexibility</th><td>Total</td><td>Compute Savings Plans follow you across families, Regions, Fargate and Lambda; EC2 Instance Savings Plans fix the family and Region</td><td>Standard: fixed. Convertible: can be exchanged for another configuration</td><td>Total, if you can use many instance types</td></tr>
+        <tr><th>Reserves capacity</th><td>No</td><td>No</td><td>Only a zonal RI</td><td>No</td></tr>
+        <tr><th>Best for</th><td>Short, unpredictable, uninterruptible work</td><td>Steady baseline in a changing fleet</td><td>Steady baseline in a fleet that will not change</td><td>Stateless, batch, CI, peaks you can lose</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Commitment for the floor, Spot for what you can lose, On-Demand for the rest. Between the two commitments, Savings Plans win whenever the question mentions change.</p></div>
+    </div>
+
+    <div class="dec-guide">
+    <h3 id="guide-elb">Spreading traffic: which load balancer</h3>
+    <div class="table-wrap"><table class="compare dec-cols4">
+      <thead><tr><th></th><th>Application (ALB)</th><th>Network (NLB)</th><th>Gateway (GWLB)</th></tr></thead>
+      <tbody>
+        <tr><th>Layer</th><td>7: HTTP, HTTPS, gRPC, WebSocket</td><td>4: TCP, UDP, TLS</td><td>3: IP packets, using GENEVE</td></tr>
+        <tr><th>Routes on</th><td>Path, host, headers, query string, method</td><td>Port and protocol only</td><td>Nothing; it sends all traffic through appliances</td></tr>
+        <tr><th>Targets</th><td>Instances, IP addresses, Lambda functions</td><td>Instances, IP addresses, an ALB</td><td>Appliance instances or IPs</td></tr>
+        <tr><th>Static IP</th><td>No, it is reached by DNS name</td><td>Yes, one per AZ, or your Elastic IPs</td><td>Not applicable; reached through endpoints</td></tr>
+        <tr><th>TLS</th><td>Terminates TLS; can require client certificates (mutual TLS)</td><td>Terminates TLS or passes it through untouched</td><td>Does not inspect</td></tr>
+        <tr><th>Cross-zone</th><td>On by default</td><td>Off by default</td><td>Off by default</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>If the question reads the request, it is ALB. If it needs a fixed IP, raw TCP or UDP, or the TLS must reach the instance intact, it is NLB. If an appliance must see every packet, it is GWLB.</p></div>
+    </div>
+
+    <div class="dec-guide">
+    <h3 id="guide-storage">Storing block data: which volume</h3>
+    <div class="table-wrap"><table class="compare dec-cols5">
+      <thead><tr><th></th><th>gp3</th><th>io2 Block Express</th><th>st1 / sc1</th><th>Instance store</th></tr></thead>
+      <tbody>
+        <tr><th>Media</th><td>SSD</td><td>SSD</td><td>HDD</td><td>Local disk on the host</td></tr>
+        <tr><th>Tuned for</th><td>General use; IOPS and throughput set independently of size</td><td>Highest, most consistent IOPS and durability</td><td>Large sequential reads (st1) or cold data at lowest cost (sc1)</td><td>Fastest I/O, included in the instance price</td></tr>
+        <tr><th>Boot volume</th><td>Yes</td><td>Yes</td><td>No</td><td>Only for some older AMIs; treat as no</td></tr>
+        <tr><th>Survives stop</th><td>Yes</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+        <tr><th>Multi-Attach</th><td>No</td><td>Yes, same AZ</td><td>No</td><td>Not applicable</td></tr>
+        <tr><th>Exam signal</th><td>"Default", "cost-effective SSD"</td><td>"Critical database", "highest IOPS"</td><td>"Big data", "log processing", "infrequently accessed"</td><td>"Scratch", "cache", "buffer", replicated data</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Start at gp3. Move up to io2 only for a named IOPS or latency need, down to HDD only for sequential or cold data, and to instance store only when losing the data costs nothing.</p></div>
+    </div>
+
+    <div class="dec-guide">
+    <h3 id="guide-placement">Placing instances: which placement group</h3>
+    <div class="table-wrap"><table class="compare dec-cols4">
+      <thead><tr><th></th><th>Cluster</th><th>Spread</th><th>Partition</th></tr></thead>
+      <tbody>
+        <tr><th>Layout</th><td>Close together in one AZ</td><td>Each instance on its own rack</td><td>Groups of instances, each group on its own racks</td></tr>
+        <tr><th>Optimizes</th><td>Network latency and throughput between instances</td><td>Independence of a few instances</td><td>Independence of large groups, with topology visible to the app</td></tr>
+        <tr><th>Spans AZs</th><td>No</td><td>Yes</td><td>Yes</td></tr>
+        <tr><th>Scale</th><td>Large, limited by capacity in one AZ</td><td>Up to 7 running instances per AZ per group</td><td>Up to 7 partitions per AZ, many instances each</td></tr>
+        <tr><th>Risk</th><td>One rack or AZ problem can hit them all</td><td>Small size limit</td><td>App must place replicas across partitions</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Cluster for speed, spread for a handful of critical instances, partition for a big distributed database that knows about racks.</p></div>
+    </div>
+
+    <div class="dec-guide">
+    <h3 id="guide-scaling">Changing capacity: which scaling policy</h3>
+    <div class="table-wrap"><table class="compare dec-cols5">
+      <thead><tr><th></th><th>Target tracking</th><th>Step</th><th>Scheduled</th><th>Predictive</th></tr></thead>
+      <tbody>
+        <tr><th>You give it</th><td>A metric and a target value</td><td>Your own CloudWatch alarm and step sizes</td><td>A time and a capacity</td><td>A metric; it learns the pattern from history</td></tr>
+        <tr><th>Reacts to</th><td>The metric drifting from target</td><td>How far the alarm metric is past its threshold</td><td>The clock</td><td>A forecast, before the load arrives</td></tr>
+        <tr><th>Effort</th><td>Lowest</td><td>Highest: alarms and steps to tune</td><td>Low, if the schedule is known</td><td>Low, needs recurring patterns</td></tr>
+        <tr><th>Exam signal</th><td>"Keep utilization at X%"</td><td>"Add more instances the further the alarm is breached"</td><td>"Every weekday at 8 am"</td><td>"Daily or weekly cyclical traffic"</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Target tracking is the default answer for "scale automatically with least effort". Choose step only when the question asks for different responses to different breach sizes, and scheduled or predictive when the load is known ahead of time.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="pairs">Confusable pairs</h2>
+    <p>These ten pairs produce most wrong answers in compute questions, because both halves are real features that solve neighbouring problems. Say the difference out loud before you open a card, then rate yourself honestly.</p>
+
+    <div class="pairs">
+      <article class="pair" id="pair-m03-alb-vs-nlb">
+        <h3>ALB <span class="vs">vs</span> NLB</h3>
+        <div class="pair-body">
+          <p><strong>An ALB reads HTTP requests and routes on their contents; an NLB forwards TCP and UDP connections without reading them.</strong></p>
+          <p>The exam points to an <strong>ALB</strong> for path or host routing, Lambda targets, authentication at the load balancer, or mutual TLS on HTTPS.</p>
+          <p>It points to an <strong>NLB</strong> for static IP addresses, non-HTTP protocols, very high connection rates, or TLS that must stay encrypted until the instance.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m03-nlb-vs-gwlb">
+        <h3>NLB <span class="vs">vs</span> GWLB</h3>
+        <div class="pair-body">
+          <p><strong>An NLB delivers traffic to the application. A GWLB detours traffic through appliances and then lets it continue to where it was going.</strong></p>
+          <p>The exam points to <strong>GWLB</strong> whenever third-party firewalls, intrusion detection or deep packet inspection must sit inline and scale. It points to <strong>NLB</strong> when the targets are the application itself.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m03-ri-vs-sp">
+        <h3>Reserved Instances <span class="vs">vs</span> Savings Plans</h3>
+        <div class="pair-body">
+          <p><strong>Both trade a 1- or 3-year commitment for a discount. A Reserved Instance commits to an instance configuration; a Savings Plan commits to a dollar amount per hour.</strong></p>
+          <p>The exam points to a <strong>Compute Savings Plan</strong> when the fleet will change family, size or Region, or move to Fargate or Lambda. It points to a <strong>zonal Reserved Instance</strong> only when the discount and a capacity reservation in one AZ are both required; otherwise pair a Savings Plan with a Capacity Reservation.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m03-spot-vs-ondemand">
+        <h3>Spot <span class="vs">vs</span> On-Demand</h3>
+        <div class="pair-body">
+          <p><strong>Same instances, different promise: On-Demand stays until you stop it; Spot can be taken back with a two-minute notice in exchange for a deep discount.</strong></p>
+          <p>The exam points to <strong>Spot</strong> for work that is stateless, checkpointed or retryable. It points to <strong>On-Demand</strong> for anything that cannot stop mid-task and has no commitment, such as a short migration job or a single database.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m03-host-vs-instance">
+        <h3>Dedicated Host <span class="vs">vs</span> Dedicated Instance</h3>
+        <div class="pair-body">
+          <p><strong>Both run on hardware no other customer uses. Only a Dedicated Host gives you the physical server: its sockets, cores and host ID.</strong></p>
+          <p>The exam points to a <strong>Dedicated Host</strong> for bring-your-own-license software counted per socket or core, or for keeping instances on the same server over time. It points to a <strong>Dedicated Instance</strong> when the only requirement is single-tenant hardware.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m03-target-vs-step">
+        <h3>Target tracking <span class="vs">vs</span> step scaling</h3>
+        <div class="pair-body">
+          <p><strong>Target tracking holds a metric at a value you choose and manages its own alarms. Step scaling runs on your alarm and adds a different amount for each size of breach.</strong></p>
+          <p>The exam points to <strong>target tracking</strong> for "keep CPU at 60%" or "least effort". It points to <strong>step scaling</strong> when the response must grow with how far a threshold is exceeded, or when the metric does not change in proportion to capacity.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m03-gp3-vs-io2">
+        <h3>gp3 <span class="vs">vs</span> io2 Block Express</h3>
+        <div class="pair-body">
+          <p><strong>Both are SSDs with provisioned performance. gp3 is the general default; io2 Block Express is for the highest IOPS, the most consistent latency and higher durability.</strong></p>
+          <p>The exam points to <strong>gp3</strong> for boot volumes and most databases where cost matters. It points to <strong>io2 Block Express</strong> for critical databases that name an IOPS figure beyond general purpose, or when Multi-Attach is required.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m03-store-vs-ebs">
+        <h3>Instance store <span class="vs">vs</span> EBS</h3>
+        <div class="pair-body">
+          <p><strong>Instance store is a disk inside the host: fastest and included in the price, but its data is lost on stop, hibernation, termination or host failure. EBS is a network volume that outlives the instance and can be snapshotted.</strong></p>
+          <p>The exam points to <strong>instance store</strong> for caches, buffers, scratch space and data replicated elsewhere. It points to <strong>EBS</strong> whenever the data must survive the instance.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m03-cluster-vs-spread">
+        <h3>Cluster <span class="vs">vs</span> spread placement group</h3>
+        <div class="pair-body">
+          <p><strong>Opposite goals. Cluster puts instances as close as possible for speed; spread puts each instance on separate hardware for independence.</strong></p>
+          <p>The exam points to <strong>cluster</strong> for HPC and tightly coupled workloads that need low latency between nodes. It points to <strong>spread</strong> for a few critical instances, such as a primary and its standbys, that must not share a failure.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m03-ec2hc-vs-elbhc">
+        <h3>ASG health check: EC2 <span class="vs">vs</span> ELB</h3>
+        <div class="pair-body">
+          <p><strong>The EC2 check asks whether the instance is running and passing its status checks. The ELB check asks whether the application answers the load balancer's health check.</strong></p>
+          <p>An Auto Scaling group uses only the EC2 check by default. The exam points to <strong>turning on ELB health checks</strong> when instances are running but the app has crashed, and the group "does not replace" them.</p>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="traps">Eight exam traps</h2>
+    <p>Each trap is an idea that sounds right and appears as a wrong option. Read the tempting idea, state why it fails, then check the reason.</p>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Use a bigger instance type to make the application highly available."</strong> Vertical scaling buys capacity, not availability. One instance, however large, is still one AZ and one host. High availability needs instances in at least two AZs behind a load balancer, with an Auto Scaling group to replace failures.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"A regional Reserved Instance guarantees capacity."</strong> Only a zonal Reserved Instance reserves capacity, and only in its AZ. A regional RI and a Savings Plan are billing discounts. When the question needs guaranteed capacity, look for a zonal RI or an On-Demand Capacity Reservation.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Assign an Elastic IP to the Application Load Balancer."</strong> An ALB has no static IP; clients reach it by DNS name, and its addresses change. When a client must allow-list fixed IPs, use an NLB (optionally in front of the ALB) or AWS Global Accelerator.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"The Auto Scaling group will replace an instance whose application has crashed."</strong> Not by default. The group uses EC2 status checks, and a running instance with a dead process passes them. Enable ELB health checks on the group so a failed load balancer check marks the instance unhealthy.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Store the database on instance store for the best performance."</strong> The I/O is the fastest available, but the data disappears when the instance stops or its host fails. Instance store is right only when the data is disposable or replicated elsewhere. A database that must keep its data needs EBS.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Attach the EBS volume to an instance in another AZ."</strong> An EBS volume lives in one AZ and attaches only to instances in that AZ. To move the data, take a snapshot (stored regionally) and create a new volume from it in the target AZ.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Run the critical, always-on workload on Spot to save the most."</strong> Spot is the cheapest option only for work that can stop without warning. If the stem says the process cannot be interrupted, Spot is wrong however strong the cost wording is. Use a Savings Plan or Reserved Instance for steady, critical load.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Enable sticky sessions to make the web tier scale."</strong> Stickiness keeps a user on one instance, which makes load uneven and loses the session when that instance is replaced. It is a patch, not a design. The scalable answer moves session state to ElastiCache or DynamoDB so any instance can serve any request.</p></div>
+
+    <div class="callout new"><span class="label">Newer feature</span><p>Since the exam was written: Graviton instances are now widely offered, gp3 is the default EBS type in the console, io2 Block Express replaced older io2 limits, ALB supports mutual TLS, NLB supports security groups, EBS snapshots can be locked against deletion, and public IPv4 addresses (including Elastic IPs) are now charged. Recognize these; do not expect them to decide a question.</p></div>
+
+    <p>Next, see the design in the <a href="lab.html">lab plan</a>, then take the <a href="quiz.html">quiz</a>. If any pair above is still fuzzy, reread its section in the <a href="concepts.html">mental model</a> page first.</p>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

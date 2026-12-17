@@ -1,0 +1,9 @@
+[
+  {
+    "Sid": "OwnerManagesTheQueue",
+    "Effect": "Allow",
+    "Principal": { "AWS": "arn:aws:iam::__ACCOUNT__:root" },
+    "Action": "sqs:*",
+    "Resource": "__QUEUE_ARN__"
+  }
+]

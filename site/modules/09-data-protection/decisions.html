@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision guides · Module 9 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the decision guides. Prefix: dp- */
+  .dp-q { margin: 18px 0; padding: 18px 20px 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .dp-q-label { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  mark.dp-m { color: var(--text); background: var(--warn-soft); box-shadow: inset 0 -2px 0 var(--warn); padding: 1px 4px; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .dp-options details.reveal > summary { font-weight: 500; align-items: flex-start; }
+  main details.reveal > summary::before { flex: none; }
+  .dp-letter { flex: none; font-weight: 700; margin-right: 6px; }
+  .dp-verdict { font-weight: 700; }
+  .dp-ok { color: var(--allow); }
+  .dp-no { color: var(--deny); }
+  table.dp-map td:first-child { font-weight: 600; width: 30%; }
+  table.dp-map td:nth-child(2) { width: 26%; }
+  table.dp-map { min-width: 640px; }
+  table.compare { min-width: 560px; }
+  table.compare.dp-cols4 { min-width: 680px; }
+  table.compare.dp-cols5 { min-width: 760px; }
+  .dp-guide { margin-top: 40px; }
+  main table tbody tr:last-child > th { border-bottom: 0; }
+  @media print {
+    table.dp-map, table.compare, table.compare.dp-cols4, table.compare.dp-cols5 { min-width: 0; }
+  }
+</style>
+</head>
+<body data-root="../../" data-module="m09" data-page="decisions">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 9 · Decision guides</p>
+    <h1>Choosing keys, secrets, shields and detectors</h1>
+    <p class="lede">This page teaches nothing new. It trains you to spot the phrase that decides a data protection or threat detection question, and to choose between security services that all sound like they could help.</p>
+    <ul class="chips"><li class="chip">About 35 min</li><li class="chip accent">Exam tasks 1.2, 1.3</li><li class="chip">10 confusable pairs</li><li class="chip">8 traps</li></ul>
+  </div>
+
+  <section>
+    <h2 id="how-to-read">How to read a data protection question</h2>
+    <p>Security questions in this area are rarely about whether something can be protected. Almost every option protects something. The question is which service owns the job described, and who has to hold the key, run the rotation or read the finding. Before you read the options, answer three questions.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Ask</th><th>Why it narrows the field</th></tr></thead>
+      <tbody>
+        <tr><th>What verb is the service doing?</th><td>Encrypt, store a secret, block traffic, detect, assess, audit and investigate are different jobs with different owners. "Detect" and "block" are never the same service on this exam: GuardDuty detects, WAF and Network Firewall block.</td></tr>
+        <tr><th>Who must control the key or the evidence?</th><td>"AWS manages it" points to the defaults (SSE-S3, AWS managed keys). "We control the key policy, rotation or deletion" points to a customer managed key. "We alone control the hardware" points to CloudHSM.</td></tr>
+        <tr><th>What is the qualifier?</th><td>"Least operational overhead" favours managed rotation, managed rules and services that are switched on rather than built. "Most secure" or "compliance requires" can justify the heavier option, but only if the requirement is actually stated.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="dp-q">
+      <p class="dp-q-label">Worked scenario</p>
+      <p>Courtside stores scouting reports in an S3 bucket in the league office account. The Falcons' analytics account must read them. The league's security policy says the office must be able to <mark class="dp-m">revoke the Falcons' access to the encryption key at any time</mark> and must <mark class="dp-m">see every use of the key in an audit log</mark>, with the <mark class="dp-m">least operational overhead</mark>.</p>
+      <p><strong>Which solution meets these requirements?</strong></p>
+    </div>
+    <div class="dp-options">
+      <details class="reveal"><summary><span class="dp-letter">A.</span><span>Keep default SSE-S3 encryption and add a bucket policy that grants the Falcons' account read access.</span></summary>
+        <div class="reveal-body"><p><span class="dp-verdict dp-no">Fails on the first phrase.</span> The read works, but SSE-S3 keys are owned by S3. There is no key policy to revoke and no per-request key usage in CloudTrail.</p></div></details>
+      <details class="reveal"><summary><span class="dp-letter">B.</span><span>Encrypt with the AWS managed key <code>aws/s3</code> and grant the Falcons' account access in the bucket policy.</span></summary>
+        <div class="reveal-body"><p><span class="dp-verdict dp-no">Fails, and the read itself fails.</span> You cannot edit the key policy of an AWS managed key, so another account can never be allowed to decrypt with it. Cross-account reads of SSE-KMS objects need a customer managed key.</p></div></details>
+      <details class="reveal"><summary><span class="dp-letter">C.</span><span>Encrypt with a customer managed KMS key whose key policy allows the Falcons' account to decrypt, and grant read access in the bucket policy.</span></summary>
+        <div class="reveal-body"><p><span class="dp-verdict dp-ok">Correct.</span> Removing the statement from the key policy revokes access even if the bucket policy still allows the read. Every decrypt call is a KMS API call, so it lands in CloudTrail. The Falcons' account also needs an IAM policy that allows <code>kms:Decrypt</code> on the key, because cross-account access needs both sides.</p></div></details>
+      <details class="reveal"><summary><span class="dp-letter">D.</span><span>Use client-side encryption with keys stored in a CloudHSM cluster and share the HSM credentials with the Falcons.</span></summary>
+        <div class="reveal-body"><p><span class="dp-verdict dp-no">Fails on the qualifier.</span> It can be made to work, but you now run a cluster, manage HSM users and share credentials. Nothing in the question demands single-tenant hardware.</p></div></details>
+    </div>
+    <h4>How the phrases decided it</h4>
+    <ol>
+      <li><strong>Verb:</strong> encrypt and share. That makes it a key question, not a detection question, so options about GuardDuty or Macie would be noise.</li>
+      <li><strong>Who controls the key:</strong> "revoke at any time" demands a key policy you can edit. That removes both AWS owned and AWS managed keys before you weigh anything else.</li>
+      <li><strong>Qualifier:</strong> "least operational overhead" removes CloudHSM, because nothing asked for dedicated hardware and running a cluster is the opposite of low overhead.</li>
+    </ol>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>"Revoke", "audit key use", "cross-account" or "control rotation" all point to a customer managed key. Only "dedicated hardware", "single tenant" or "we manage the HSM" points past KMS to CloudHSM.</p></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="keyword-map">Keyword map: phrase to service</h2>
+    <p>The phrase on the left is what the question says. The middle column is where it usually points. The right column is the reason, so you can tell when a question is using the phrase loosely.</p>
+    <div class="table-wrap"><table class="dp-map">
+      <thead><tr><th>Phrase in the question</th><th>Points to</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>"Control who can use the key", "key policy", "audit key usage"</td><td>KMS customer managed key</td><td>Only customer managed keys let you edit the key policy, add grants, disable or schedule deletion.</td></tr>
+        <tr><td>"Single-tenant HSM", "full control of the hardware", "keys must never be accessible to AWS"</td><td>CloudHSM (or a KMS custom key store backed by it)</td><td>KMS HSMs are shared and run by AWS; CloudHSM gives you a dedicated cluster where you manage the crypto users.</td></tr>
+        <tr><td>"Encrypt data larger than a few kilobytes with KMS"</td><td>Envelope encryption with a data key</td><td>KMS <code>Encrypt</code> takes only small payloads; <code>GenerateDataKey</code> returns a data key you use locally.</td></tr>
+        <tr><td>"Same key in several Regions", "decrypt in the DR Region without a call back"</td><td>KMS multi-Region keys</td><td>Replicas share key material and key ID, so ciphertext moves between Regions without re-encryption.</td></tr>
+        <tr><td>"Generate key material on premises", "bring your own key"</td><td>Imported key material</td><td>You supply the material; you also lose automatic rotation and take responsibility for keeping a copy.</td></tr>
+        <tr><td>"Rotate the database password automatically"</td><td>Secrets Manager</td><td>Built-in rotation with Lambda, and managed rotation for RDS and other supported databases.</td></tr>
+        <tr><td>"Store configuration values cheaply", "hierarchy of parameters"</td><td>Systems Manager Parameter Store</td><td>Standard parameters cost nothing to store and can be <code>SecureString</code> with KMS, but there is no native rotation.</td></tr>
+        <tr><td>"HTTPS certificate that renews itself", "TLS on the load balancer"</td><td>AWS Certificate Manager (ACM)</td><td>ACM public certificates are free and renew automatically while they are in use and validation still succeeds.</td></tr>
+        <tr><td>"SQL injection", "cross-site scripting", "block requests from a country", "too many requests from one IP"</td><td>AWS WAF</td><td>Layer 7 rules on CloudFront, ALB, API Gateway and a few others; rate-based rules handle floods from one source.</td></tr>
+        <tr><td>"DDoS response team", "cost protection during an attack"</td><td>Shield Advanced</td><td>Shield Standard is automatic and free; the team, cost protection and detailed attack reporting are paid features.</td></tr>
+        <tr><td>"Inspect and filter traffic between VPCs or to the internet", "stateful domain allow list"</td><td>AWS Network Firewall</td><td>It sits in the VPC route path, so it sees all protocols, not only HTTP requests to one endpoint.</td></tr>
+        <tr><td>"Apply WAF rules across all accounts in the organization"</td><td>Firewall Manager</td><td>It pushes WAF, Shield Advanced, security group and Network Firewall policies centrally, including to new accounts.</td></tr>
+        <tr><td>"Unusual API calls", "instance talking to a known crypto-mining domain", "compromised credentials"</td><td>GuardDuty</td><td>Threat detection from CloudTrail, VPC Flow Logs and DNS logs, with no agents or log setup on your side (optional Runtime Monitoring adds an agent).</td></tr>
+        <tr><td>"Software vulnerabilities (CVEs)", "unintended network exposure" on EC2, containers or Lambda</td><td>Amazon Inspector</td><td>It scans what is installed and reachable, not what is happening.</td></tr>
+        <tr><td>"Find personally identifiable information in S3"</td><td>Amazon Macie</td><td>Sensitive data discovery in S3 objects with machine learning and pattern matching.</td></tr>
+        <tr><td>"Who changed the security group last Tuesday", "API activity history"</td><td>CloudTrail</td><td>It records who called which API, from where, and when.</td></tr>
+        <tr><td>"Was the resource compliant at a point in time", "flag unencrypted volumes and fix them"</td><td>AWS Config</td><td>It records resource configuration over time and evaluates rules, with optional remediation.</td></tr>
+        <tr><td>"Single dashboard of findings across accounts", "CIS benchmark score"</td><td>Security Hub</td><td>It aggregates findings and runs standards checks; it does not generate threat detections itself.</td></tr>
+        <tr><td>"Root cause of a finding", "visualize related activity"</td><td>Amazon Detective</td><td>It builds a behaviour graph for investigation after something has been flagged.</td></tr>
+        <tr><td>"Download the SOC report", "compliance reports from AWS"</td><td>AWS Artifact</td><td>Self-service access to AWS audit reports and agreements.</td></tr>
+        <tr><td>"Write once, read many", "no one, including root, can delete for seven years"</td><td>S3 Object Lock in compliance mode (or Backup Vault Lock in compliance mode)</td><td>Compliance mode cannot be shortened or removed by any user until retention ends.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="decision-guides">Decision guides</h2>
+
+    <div class="dp-guide">
+    <h3>Who owns the encryption key</h3>
+    <div class="table-wrap"><table class="compare dp-cols5">
+      <thead><tr><th></th><th>AWS owned key (for example SSE-S3)</th><th>AWS managed key (<code>aws/service</code>)</th><th>Customer managed key</th><th>CloudHSM or custom key store</th></tr></thead>
+      <tbody>
+        <tr><th>Visible in your account</th><td>No</td><td>Yes, read only</td><td>Yes</td><td>Yes, plus the cluster</td></tr>
+        <tr><th>Edit key policy, grants</th><td>No</td><td>No</td><td>Yes</td><td>Yes (KMS key) and HSM users</td></tr>
+        <tr><th>Cross-account use</th><td>No</td><td>No</td><td>Yes, with key policy and IAM on the other side</td><td>Yes, through the KMS key</td></tr>
+        <tr><th>Rotation</th><td>AWS decides</td><td>Automatic, yearly</td><td>Optional automatic, or on demand</td><td>No automatic rotation; create a new key and move the alias</td></tr>
+        <tr><th>Usage in CloudTrail</th><td>No</td><td>Yes</td><td>Yes</td><td>Yes, plus HSM audit logs</td></tr>
+        <tr><th>Cost and effort</th><td>None</td><td>No monthly key fee</td><td>Monthly key fee plus requests</td><td>Hourly per HSM; you run the cluster</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Move one column to the right only when the question asks for something the left column cannot give: a policy you can edit, cross-account use, then dedicated hardware.</p></div>
+    </div>
+
+    <div class="dp-guide">
+    <h3>Where a secret lives</h3>
+    <div class="table-wrap"><table class="compare dp-cols4">
+      <thead><tr><th></th><th>Secrets Manager</th><th>Parameter Store SecureString</th><th>Environment variable or config file</th></tr></thead>
+      <tbody>
+        <tr><th>Encryption</th><td>Always, with KMS</td><td>KMS</td><td>Whatever the host does</td></tr>
+        <tr><th>Automatic rotation</th><td>Yes, Lambda or managed rotation</td><td>No; you build it</td><td>No</td></tr>
+        <tr><th>Cross-Region replication</th><td>Yes, replica secrets</td><td>No</td><td>No</td></tr>
+        <tr><th>Cross-account access</th><td>Resource policy on the secret</td><td>Advanced parameters can be shared</td><td>No</td></tr>
+        <tr><th>Cost</th><td>Per secret per month plus API calls</td><td>Standard tier free; advanced tier paid</td><td>Free, and unsafe</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>"Rotate" or "database credentials" means Secrets Manager. "Configuration", "cheapest" or "hierarchy" with no rotation requirement means Parameter Store.</p></div>
+    </div>
+
+    <div class="dp-guide">
+    <h3>What to put in front of the traffic</h3>
+    <div class="table-wrap"><table class="compare dp-cols5">
+      <thead><tr><th></th><th>Security group</th><th>AWS WAF</th><th>Network Firewall</th><th>Shield Advanced</th></tr></thead>
+      <tbody>
+        <tr><th>Layer</th><td>3 and 4, stateful</td><td>7 (HTTP and HTTPS)</td><td>3 to 7, stateful and stateless rules</td><td>3, 4 and 7 DDoS</td></tr>
+        <tr><th>Attaches to</th><td>ENIs (instances, ALB, endpoints)</td><td>CloudFront, ALB, API Gateway REST, AppSync, Cognito user pools and more</td><td>Subnets, through route tables</td><td>CloudFront, Route 53, Global Accelerator, ELB, Elastic IPs</td></tr>
+        <tr><th>Can say</th><td>Allow only; no deny rules</td><td>Allow, block, count, CAPTCHA by request content or rate</td><td>Allow, drop, alert by IP, port, domain, signature</td><td>Detect and mitigate; WAF rules auto-applied on request</td></tr>
+        <tr><th>Typical signal</th><td>"Only the ALB can reach the instances"</td><td>"SQL injection", "rate per IP", "geo block"</td><td>"Egress filtering by domain", "inspect between VPCs"</td><td>"DDoS response team", "cost protection"</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Match the layer to the attack: request content means WAF, packets and domains across a VPC mean Network Firewall, volume attacks with expert help mean Shield Advanced, and simple port allow lists mean a security group.</p></div>
+    </div>
+
+    <div class="dp-guide">
+    <h3>Which service found it</h3>
+    <div class="table-wrap"><table class="compare dp-cols5">
+      <thead><tr><th></th><th>GuardDuty</th><th>Inspector</th><th>Macie</th><th>Config</th></tr></thead>
+      <tbody>
+        <tr><th>Looks at</th><td>Activity: logs of API calls, network flows, DNS</td><td>Software and reachability of EC2, ECR images, Lambda</td><td>Contents of S3 objects and bucket posture</td><td>Resource configuration over time</td></tr>
+        <tr><th>Answers</th><td>"Is something bad happening?"</td><td>"Is this workload vulnerable?"</td><td>"Where is the sensitive data?"</td><td>"Is this set up the way we require?"</td></tr>
+        <tr><th>Example finding</th><td>Credentials used from an unusual location</td><td>Package with a known CVE</td><td>Credit card numbers in a CSV</td><td>EBS volume not encrypted</td></tr>
+        <tr><th>Setup</th><td>Enable; no agents or log setup (Runtime Monitoring optional, uses an agent)</td><td>Enable; uses SSM agent or agentless scan for EC2</td><td>Enable; choose buckets or automated discovery</td><td>Enable recorder; add rules</td></tr>
+      </tbody>
+    </table></div>
+    <p>Above these sit Security Hub, which collects all their findings and scores you against standards, and Detective, which you open after a finding to trace what happened.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Activity is GuardDuty, vulnerability is Inspector, data content is Macie, configuration is Config. Aggregation is Security Hub, investigation is Detective.</p></div>
+    </div>
+
+    <div class="dp-guide">
+    <h3>Which log answers the audit question</h3>
+    <div class="table-wrap"><table class="compare dp-cols4">
+      <thead><tr><th></th><th>CloudTrail</th><th>AWS Config</th><th>CloudWatch Logs</th></tr></thead>
+      <tbody>
+        <tr><th>Records</th><td>API calls: who, what, when, from where</td><td>Configuration items and their changes</td><td>Application, OS and service log lines</td></tr>
+        <tr><th>Default</th><td>Event history of management events, 90 days</td><td>Off until you start the recorder</td><td>Only what you send</td></tr>
+        <tr><th>Long-term</th><td>A trail to S3 (optionally to CloudWatch Logs)</td><td>Delivery to S3</td><td>Retention you set per log group</td></tr>
+        <tr><th>Tamper evidence</th><td>Log file integrity validation (digest files)</td><td>None of its own</td><td>None of its own</td></tr>
+        <tr><th>Organization-wide</th><td>Organization trail from the management or delegated admin account</td><td>Aggregator; organization rules and conformance packs</td><td>Cross-account subscriptions</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>"Who did it" is CloudTrail. "What did it look like then, and is it compliant" is Config. Data events (S3 object reads, Lambda invokes) are off by default and cost extra, so a question about object-level access needs them turned on.</p></div>
+    </div>
+
+    <div class="dp-guide">
+    <h3>How to make data undeletable</h3>
+    <div class="table-wrap"><table class="compare dp-cols4">
+      <thead><tr><th></th><th>S3 Object Lock, governance</th><th>S3 Object Lock, compliance</th><th>AWS Backup Vault Lock</th></tr></thead>
+      <tbody>
+        <tr><th>Protects</th><td>Object versions</td><td>Object versions</td><td>Recovery points in a backup vault</td></tr>
+        <tr><th>Who can override</th><td>Users with the bypass permission</td><td>Nobody, including root, until retention ends</td><td>Governance mode: authorized users. Compliance mode: nobody after the grace period</td></tr>
+        <tr><th>Prerequisite</th><td>Versioning</td><td>Versioning</td><td>A vault and a lock configuration</td></tr>
+        <tr><th>Exam signal</th><td>"Protect from accidental deletion but let admins fix mistakes"</td><td>"Regulator requires WORM", "no one can delete"</td><td>"Backups must be immutable across services"</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>"Nobody, not even the root user" means compliance mode. If the question leaves room for an administrator to intervene, governance mode is the intended answer.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="pairs">Confusable pairs</h2>
+    <p>Say the distinguishing rule out loud before you open each one.</p>
+    <div class="pairs">
+      <article class="pair" id="pair-m09-kms-vs-cloudhsm">
+        <h3>KMS <span class="vs">vs</span> CloudHSM</h3>
+        <div class="pair-body"><p>KMS is a managed, multi-tenant key service integrated with almost every AWS service; AWS runs the HSMs. CloudHSM gives you single-tenant HSMs in your VPC; you manage users, keys, high availability and backups. Pick CloudHSM only for "dedicated", "single tenant", "we must control the HSM" or standard crypto APIs such as PKCS#11 for an application. If services must also integrate, the answer may be a KMS custom key store backed by CloudHSM.</p></div>
+      </article>
+      <article class="pair" id="pair-m09-managed-vs-customer-key">
+        <h3>AWS managed key <span class="vs">vs</span> customer managed key</h3>
+        <div class="pair-body"><p>Both are KMS keys in your account. AWS managed keys are created by a service on first use, rotate yearly and have a fixed key policy, so you cannot share them across accounts or disable them. Customer managed keys cost a monthly fee and give you the key policy, grants, rotation choices and deletion. Cross-account sharing of encrypted snapshots, AMIs or S3 objects needs a customer managed key.</p></div>
+      </article>
+      <article class="pair" id="pair-m09-secrets-vs-parameter">
+        <h3>Secrets Manager <span class="vs">vs</span> Parameter Store</h3>
+        <div class="pair-body"><p>Secrets Manager is built for credentials: rotation, replication across Regions and resource policies, at a per-secret price. Parameter Store is built for configuration: hierarchies, free standard tier, optional KMS encryption, no native rotation. Rotation in the question decides it.</p></div>
+      </article>
+      <article class="pair" id="pair-m09-waf-vs-shield">
+        <h3>WAF <span class="vs">vs</span> Shield</h3>
+        <div class="pair-body"><p>WAF inspects each HTTP request against rules you write or subscribe to. Shield protects against DDoS. Shield Standard is on for every account at no charge for common layer 3 and 4 attacks; Shield Advanced adds the Shield Response Team, cost protection for scaling during an attack, and WAF at no extra charge on protected resources. Request content means WAF; attack volume and response help mean Shield.</p></div>
+      </article>
+      <article class="pair" id="pair-m09-shield-std-vs-adv">
+        <h3>Shield Standard <span class="vs">vs</span> Shield Advanced</h3>
+        <div class="pair-body"><p>Standard: automatic, free, no setup, no visibility beyond basics. Advanced: subscription with a yearly commitment, per-resource protection, attack diagnostics, the response team, cost protection, and health-based detection with Route 53 health checks. If a question mentions a cost or expert-help requirement during an attack, only Advanced fits.</p></div>
+      </article>
+      <article class="pair" id="pair-m09-guardduty-vs-inspector">
+        <h3>GuardDuty <span class="vs">vs</span> Inspector</h3>
+        <div class="pair-body"><p>GuardDuty watches behaviour: what calls are made, where traffic goes, which domains are resolved. Inspector examines what is installed and exposed: CVEs in packages and images, open network paths. "Is happening" is GuardDuty; "could happen because of a weakness" is Inspector.</p></div>
+      </article>
+      <article class="pair" id="pair-m09-guardduty-vs-macie">
+        <h3>GuardDuty <span class="vs">vs</span> Macie</h3>
+        <div class="pair-body"><p>Both can raise findings about S3. GuardDuty's S3 protection flags suspicious access patterns, such as a burst of reads from an unusual IP. Macie looks inside objects for sensitive data and flags buckets that are public or unencrypted. Who is touching the data is GuardDuty; what the data is is Macie.</p></div>
+      </article>
+      <article class="pair" id="pair-m09-cloudtrail-vs-config">
+        <h3>CloudTrail <span class="vs">vs</span> Config</h3>
+        <div class="pair-body"><p>CloudTrail is the event log of actions. Config is the timeline of states plus the rules that judge them. To learn who opened port 22, read CloudTrail. To see that the security group has been non-compliant since Tuesday and fix it automatically, use Config. They are often used together: Config shows the change, CloudTrail names the caller.</p></div>
+      </article>
+      <article class="pair" id="pair-m09-securityhub-vs-detective">
+        <h3>Security Hub <span class="vs">vs</span> Detective</h3>
+        <div class="pair-body"><p>Security Hub is the front door: it collects findings from GuardDuty, Inspector, Macie and partners, runs standards checks and drives automated responses through EventBridge. Detective is the back room: you pivot from one finding into a graph of related accounts, IPs and roles to find the root cause. Overview and posture is Security Hub; investigation is Detective.</p></div>
+      </article>
+      <article class="pair" id="pair-m09-waf-vs-network-firewall">
+        <h3>WAF <span class="vs">vs</span> Network Firewall</h3>
+        <div class="pair-body"><p>WAF attaches to a specific HTTP front end and reads requests. Network Firewall sits in subnets on the route path and filters any protocol, including egress to the internet by domain name and traffic between VPCs through a Transit Gateway. "Outbound to approved domains only" or "non-HTTP traffic" rules out WAF. A security group differs from both: it allows by port and source only, cannot deny and cannot read content.</p></div>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="traps">Traps</h2>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Enable encryption on the existing unencrypted RDS instance." You cannot switch it on in place. Take a snapshot, copy the snapshot with encryption enabled, and restore a new instance from the copy. The same pattern applies to an unencrypted EBS volume.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>Sharing an encrypted EBS snapshot or AMI with another account while it is encrypted with the default <code>aws/ebs</code> key. The other account can never decrypt it. Re-encrypt with a customer managed key and allow the other account in its key policy.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>Requesting an ACM certificate in the application's Region for a CloudFront distribution. CloudFront only uses certificates from US East (N. Virginia). For an ALB, the certificate must be in the ALB's Region. ACM certificates are Regional resources.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>Attaching WAF to a Network Load Balancer. WAF works at layer 7 and supports ALB, CloudFront, API Gateway and a few others, not NLB. For an NLB front end, put CloudFront or an ALB in front, or use Network Firewall or Shield Advanced for the layer 3 and 4 concerns.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>Choosing GuardDuty to block an attack. GuardDuty only reports. Blocking happens through an EventBridge rule that triggers a Lambda function, a WAF IP set update or a network ACL change.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>Expecting automatic rotation on a key with imported key material, or on an asymmetric key. Automatic rotation applies to symmetric KMS keys whose material KMS generated. With imported material the 2022 exam expects manual rotation: create a new key and move the alias. Since 2025 KMS also supports on-demand rotation of imported material in the same single-Region symmetric key.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>Believing a multi-Region key is one global key. Each replica is an independent KMS key with its own key policy and its own Region, which happens to share key ID and material. You must set policies and grants in each Region.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>Reading S3 object access history from CloudTrail event history. Event history covers management events only. Object-level reads and writes are data events, which you must enable on a trail and pay for.</p></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+[
+  {
+    "Sid": "OwnerManagesTheQueue",
+    "Effect": "Allow",
+    "Principal": { "AWS": "arn:aws:iam::__ACCOUNT__:root" },
+    "Action": "sqs:*",
+    "Resource": "__QUEUE_ARN__"
+  },
+  {
+    "Sid": "AllowPlayByPlayTopic",
+    "Effect": "Allow",
+    "Principal": { "Service": "sns.amazonaws.com" },
+    "Action": "sqs:SendMessage",
+    "Resource": "__QUEUE_ARN__",
+    "Condition": { "ArnEquals": { "aws:SourceArn": "__TOPIC_ARN__" } }
+  }
+]

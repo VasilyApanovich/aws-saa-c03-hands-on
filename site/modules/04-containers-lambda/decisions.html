@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision guides · Module 4 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the decision guides. Prefix: dec- */
+  .dec-q { margin: 18px 0; padding: 18px 20px 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .dec-q-label { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  mark.dec-m { color: var(--text); background: var(--surface-2); padding: 1px 4px; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  mark.dec-m1 { background: var(--info-soft); box-shadow: inset 0 -2px 0 var(--info); }
+  mark.dec-m2 { background: var(--allow-soft); box-shadow: inset 0 -2px 0 var(--allow); }
+  mark.dec-m3 { background: var(--warn-soft); box-shadow: inset 0 -2px 0 var(--warn); }
+  mark.dec-m4 { background: var(--deny-soft); box-shadow: inset 0 -2px 0 var(--deny); }
+  mark.dec-m sup { font-size: 10px; font-weight: 700; margin-left: 2px; }
+  .dec-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 14px; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+  .dec-legend li { margin: 0; }
+  .dec-legend mark { font-weight: 700; margin-right: 4px; }
+  .dec-options details.reveal > summary { font-weight: 500; align-items: flex-start; }
+  .dec-options details.reveal > summary::before { margin-top: 3px; }
+  main details.reveal > summary::before { flex: none; }
+  .dec-options .dec-letter { flex: none; font-weight: 700; }
+  .dec-verdict { font-weight: 700; }
+  .dec-verdict.dec-ok { color: var(--allow); }
+  .dec-verdict.dec-no { color: var(--deny); }
+  table.dec-map td:first-child { font-weight: 600; width: 30%; }
+  table.dec-map td:nth-child(2) { width: 27%; }
+  table.dec-moves td:first-child { font-weight: 700; color: var(--accent-text); white-space: nowrap; }
+  .dec-guide { margin-top: 44px; }
+  table.dec-moves { min-width: 540px; }
+  table.dec-map { min-width: 640px; }
+  table.compare { min-width: 560px; }
+  table.compare.dec-cols4 { min-width: 660px; }
+  main table tbody tr:last-child > th { border-bottom: 0; }
+  @media print {
+    table.dec-moves, table.dec-map, table.compare, table.compare.dec-cols4 { min-width: 0; }
+  }
+</style>
+</head>
+<body data-root="../../" data-module="m04" data-page="decisions">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 4 · Decision guides</p>
+    <h1>Choosing between containers and Lambda</h1>
+    <p class="lede">This page teaches nothing new. It trains the exam skill for compute questions: spot the phrase that rules out a whole family of compute, then pick the right shape inside the family that is left.</p>
+    <ul class="chips"><li class="chip">About 35 min</li><li class="chip accent">Exam tasks 2.1, 3.2, 4.2</li><li class="chip">10 confusable pairs</li><li class="chip">8 traps</li></ul>
+  </div>
+
+  <section>
+    <h2 id="how-to-read">How to read a compute question</h2>
+    <p>Compute questions look open-ended, because almost any workload can run on Amazon EC2, on containers or on AWS Lambda. They are not open-ended. The question writer plants one or two hard limits that remove whole families, and a qualifier that picks the winner among what survives. Make four moves before you read the options.</p>
+
+    <div class="table-wrap"><table class="dec-moves">
+      <thead><tr><th>Move</th><th>Ask</th><th>What the answer settles</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><strong>How long does one unit of work run?</strong> Milliseconds per request, minutes per job, hours per batch, or "always on".</td><td>Whether Lambda is even possible. Anything that can exceed 15 minutes in one invocation rules Lambda out, because that is a hard ceiling you cannot raise.</td></tr>
+        <tr><td>2</td><td><strong>What does the workload already look like?</strong> A container image, a Kubernetes manifest, a zip of Python, a legacy app that needs a specific OS or a GPU.</td><td>The family. "Kubernetes" points to Amazon EKS. "Docker image, no servers to manage" points to Fargate. "Kernel module", "OS agent" or "specific instance type" points to EC2 or the EC2 launch type.</td></tr>
+        <tr><td>3</td><td><strong>What is the traffic shape?</strong> Steady, spiky, idle most of the day, or a queue of jobs.</td><td>The cost model. Idle-heavy and spiky traffic favours pay-per-invocation (Lambda). Steady, high utilisation favours capacity you size and can commit to with Savings Plans.</td></tr>
+        <tr><td>4</td><td><strong>What is the qualifier?</strong> "Least operational overhead", "most cost-effective", "lowest latency", "without changing the code".</td><td>The winner among survivors. Overhead usually means serverless or managed control plane. "Without changing code" protects the current packaging.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout why"><span class="label">Why</span><p>Moves 1 and 2 are hard limits, so they eliminate. Moves 3 and 4 are preferences, so they rank. Doing the eliminations first matters because the cheapest or simplest option is often one that cannot run the workload at all, and it is written to look attractive.</p></div>
+
+    <h3>One question, worked through</h3>
+    <p>Read the scenario and choose before you open any option. The numbers on the highlights match the four moves.</p>
+
+    <ul class="dec-legend" aria-label="Highlight legend">
+      <li><mark class="dec-m dec-m1">1</mark>run time</li>
+      <li><mark class="dec-m dec-m2">2</mark>current shape</li>
+      <li><mark class="dec-m dec-m3">3</mark>traffic shape</li>
+      <li><mark class="dec-m dec-m4">4</mark>the qualifier</li>
+    </ul>
+
+    <div class="dec-q">
+      <p class="dec-q-label">Practice scenario, written for this course</p>
+      <p>After each game, Courtside renders a highlight reel from raw camera files stored in Amazon S3. The rendering tool is <mark class="dec-m dec-m2">already packaged as a Docker image<sup>2</sup></mark> and <mark class="dec-m dec-m1">takes between 20 and 50 minutes per game<sup>1</sup></mark>. Games happen <mark class="dec-m dec-m3">a few evenings a week, and nothing runs in between<sup>3</sup></mark>.</p>
+      <p>The two-person platform team wants <mark class="dec-m dec-m4">the least operational overhead<sup>4</sup></mark> and does not want to patch or scale any servers.</p>
+      <p><strong>Which solution meets these requirements?</strong></p>
+    </div>
+
+    <div class="dec-options">
+      <details class="reveal"><summary><span class="dec-letter">A.</span><span>Deploy the image as an AWS Lambda function with 10 GB of memory, triggered by an S3 event notification when a camera upload completes.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails on phrase 1.</span> Lambda does run container images, which is why this option tempts. But a single invocation stops at 15 minutes, and a 50-minute render cannot be split here without rewriting the tool. More memory makes it faster, not unlimited.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">B.</span><span>Use an Amazon EventBridge rule on the S3 upload event to run an Amazon ECS task on AWS Fargate with the existing image.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-ok">Correct.</span> A Fargate task has no time limit, runs the image unchanged, and costs nothing between games because no task is running. There are no instances to patch or scale, which is exactly the overhead the team refused. EventBridge can start an ECS task directly as a target.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">C.</span><span>Create an ECS cluster with an Auto Scaling group of EC2 instances and run the image as an ECS service with a desired count of one.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails on phrases 3 and 4.</span> It works, but a service keeps one task (and its instance) running all week for a few evenings of work, and the team now owns the instances' AMI updates and scaling. A service is for long-running work; a one-off job is a task.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">D.</span><span>Run the image on an Amazon EKS cluster with a managed node group, and start a Kubernetes Job for each game.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails on phrase 4.</span> Kubernetes Jobs fit the work, but nothing in the question says "Kubernetes". EKS adds a cluster fee, node groups to keep current, and Kubernetes skills the two-person team did not ask to learn. Choose EKS when the question brings Kubernetes with it.</p></div></details>
+    </div>
+
+    <h4>The four moves on this question</h4>
+    <ol>
+      <li><strong>Run time:</strong> up to 50 minutes. Lambda is out before you read the options.</li>
+      <li><strong>Shape:</strong> a Docker image, no mention of Kubernetes or an OS requirement. Containers on ECS are the natural home.</li>
+      <li><strong>Traffic:</strong> bursts with long idle gaps. Something that runs only when there is work beats a service that sits waiting.</li>
+      <li><strong>Qualifier:</strong> least overhead and "no servers to patch" picks Fargate over the EC2 launch type.</li>
+    </ol>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Containerized job over 15 minutes, no servers wanted: a Fargate task started by an event. Change one fact and the answer moves: under 15 minutes points to Lambda, "thousands of queued jobs with priorities" points to AWS Batch, "Kubernetes" points to EKS.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>The render now takes 8 minutes and runs on spiky demand. What changes?</summary>
+        <div class="reveal-body"><p>Lambda becomes a strong candidate: it runs container images up to 10 GB, finishes inside the 15-minute limit, and bills per millisecond with no idle cost. If it also needed a GPU, Lambda would be out again, because Lambda has no GPU option.</p></div></details>
+      <details class="reveal"><summary>Why is "ECS service" wrong for a one-off job even on Fargate?</summary>
+        <div class="reveal-body"><p>A service's job is to keep a desired number of tasks running and replace any that stop. A job is supposed to stop when it is done, so a service would restart it. Use RunTask (or a scheduled or event-driven task) for jobs.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="keyword-map">Keyword map: phrase to compute</h2>
+    <p>These phrases do most of the deciding. Learn the pointer and, more importantly, the reason, so you can handle a phrasing you have not seen.</p>
+    <div class="table-wrap"><table class="dec-map">
+      <thead><tr><th>Phrase in the question</th><th>Points to</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>"Runs for up to two hours", "long-running process"</td><td>Not Lambda: ECS/EKS task, EC2 or Batch</td><td>Lambda's 15-minute timeout is a hard limit.</td></tr>
+        <tr><td>"Existing Kubernetes manifests", "Helm", "kubectl", "portable across clouds"</td><td>Amazon EKS</td><td>EKS runs upstream Kubernetes, so the tooling moves unchanged. ECS has its own API.</td></tr>
+        <tr><td>"Containers without managing servers or clusters of instances"</td><td>Fargate (ECS or EKS)</td><td>Fargate supplies the compute per task or pod, so there are no instances to patch or scale.</td></tr>
+        <tr><td>"GPU", "specific instance type", "privileged container", "daemon on every host"</td><td>ECS or EKS on EC2</td><td>These need control of the host that Fargate does not give you. (Newer than the exam: ECS Managed Instances runs GPU tasks on EC2 that AWS manages.)</td></tr>
+        <tr><td>"Pull the image from a private registry", "write logs to CloudWatch" failing at task start</td><td>Task execution role</td><td>The ECS agent uses the execution role before your code runs.</td></tr>
+        <tr><td>"The application in the container needs to read S3 / DynamoDB"</td><td>Task role</td><td>The task role is what your code's SDK calls receive as credentials.</td></tr>
+        <tr><td>"Each task needs its own security group"</td><td><code>awsvpc</code> network mode</td><td>In <code>awsvpc</code>, each task gets its own elastic network interface (ENI), and security groups attach to ENIs. Fargate always uses it.</td></tr>
+        <tr><td>"Cold start latency is unacceptable", "predictable low latency at a known peak"</td><td>Provisioned concurrency</td><td>It keeps execution environments initialized ahead of requests.</td></tr>
+        <tr><td>"Must not overwhelm the downstream database", "guarantee capacity for this function"</td><td>Reserved concurrency</td><td>It is both a cap and a guaranteed slice of the account's concurrency, and it costs nothing extra.</td></tr>
+        <tr><td>"Failed asynchronous events must be kept for analysis"</td><td>On-failure destination or a dead-letter queue (DLQ)</td><td>Async invocations retry, then drop the event unless you configure somewhere to send it.</td></tr>
+        <tr><td>"Process messages from an SQS queue / Kinesis stream"</td><td>Event source mapping</td><td>Lambda polls the source for you and invokes in batches; you do not write a poller.</td></tr>
+        <tr><td>"Function must reach an RDS database in private subnets"</td><td>Lambda in a VPC</td><td>VPC attachment gives the function ENIs in your subnets. It then needs a NAT gateway or VPC endpoints for the internet and AWS APIs.</td></tr>
+        <tr><td>"Many short batch jobs", "job queue with priorities", "Spot to save cost"</td><td>AWS Batch</td><td>Batch manages queues, scheduling and the compute environment (EC2, Spot or Fargate) for you.</td></tr>
+        <tr><td>"Upload code, let AWS handle capacity, load balancing, health"</td><td>AWS Elastic Beanstalk (or AWS App Runner for a container or source repo web app; App Runner closed to new customers on 30 April 2026 and AWS now points to Amazon ECS Express Mode, but the 2022 exam still uses App Runner)</td><td>Both are platform layers that provision the underlying resources for you.</td></tr>
+        <tr><td>"Rewrite headers / redirect at the edge with sub-millisecond latency"</td><td>CloudFront Functions</td><td>Lightweight JavaScript at viewer events only, at a fraction of Lambda@Edge's cost.</td></tr>
+        <tr><td>"Run containers in our own data center with the same control plane"</td><td>ECS Anywhere or EKS Anywhere</td><td>The control plane stays in AWS (ECS Anywhere) or is AWS-supported Kubernetes on your hardware (EKS Anywhere).</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="decision-guides">Decision guides</h2>
+    <p>Six choices that cover most compute questions in this module. Each table ends with the rule worth carrying into the exam.</p>
+
+    <div class="dec-guide">
+      <h3>1. Lambda, containers or EC2</h3>
+      <div class="table-wrap"><table class="compare dec-cols4">
+        <thead><tr><th></th><th>AWS Lambda</th><th>Containers on Fargate</th><th>Amazon EC2 (or EC2 launch type)</th></tr></thead>
+        <tbody>
+          <tr><th>Longest single run</th><td>15 minutes</td><td>No limit</td><td>No limit</td></tr>
+          <tr><th>What you manage</th><td>Code and configuration</td><td>Image, task size, scaling policy</td><td>Instances, OS, AMI, capacity</td></tr>
+          <tr><th>Scales to zero</th><td>Yes, by default</td><td>Yes, if you set the service to zero or run tasks on demand</td><td>Only if you build it</td></tr>
+          <tr><th>Billing</th><td>Per request and per GB-second of run time</td><td>Per vCPU and GB per second while the task runs</td><td>Per instance-second, whether busy or idle</td></tr>
+          <tr><th>Best traffic shape</th><td>Spiky, event-driven, often idle</td><td>Steady or variable services, long jobs</td><td>Steady, high utilisation, special hardware</td></tr>
+          <tr><th>OS or host control</th><td>None</td><td>None</td><td>Full</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>Eliminate by run time and host control first, then rank by traffic shape. Lambda for short, bursty work; Fargate for containers you do not want to host; EC2 when you need the host.</p></div>
+    </div>
+
+    <div class="dec-guide">
+      <h3>2. ECS capacity: Fargate, Fargate Spot, EC2</h3>
+      <div class="table-wrap"><table class="compare dec-cols4">
+        <thead><tr><th></th><th>Fargate</th><th>Fargate Spot</th><th>EC2 launch type / capacity provider</th></tr></thead>
+        <tbody>
+          <tr><th>Who runs the hosts</th><td>AWS</td><td>AWS, from spare capacity</td><td>You, in an Auto Scaling group</td></tr>
+          <tr><th>Interruptions</th><td>No</td><td>Yes, with a two-minute warning</td><td>Only if you use Spot instances</td></tr>
+          <tr><th>Fits</th><td>Most services, least overhead</td><td>Fault-tolerant, stateless or retryable work</td><td>GPUs, custom AMIs, dense bin-packing at steady scale</td></tr>
+          <tr><th>Cost lever</th><td>Compute Savings Plans</td><td>Spot discount</td><td>Reserved Instances, Savings Plans, Spot, packing many tasks per host</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>A capacity provider strategy can mix these: keep a base on Fargate for availability and send the rest to Fargate Spot for cost. Choose the EC2 side only when a host requirement or steady-state cost at scale forces it.</p></div>
+    </div>
+
+    <div class="dec-guide">
+      <h3>3. Which container platform</h3>
+      <div class="table-wrap"><table class="compare dec-cols4">
+        <thead><tr><th></th><th>Amazon ECS</th><th>Amazon EKS</th><th>Elastic Beanstalk / App Runner</th></tr></thead>
+        <tbody>
+          <tr><th>API you learn</th><td>AWS-native (task definitions, services)</td><td>Kubernetes</td><td>A platform: give it code or an image</td></tr>
+          <tr><th>Control plane cost</th><td>None</td><td>Per-cluster hourly fee</td><td>None for the platform; you pay for what it creates</td></tr>
+          <tr><th>Picks it</th><td>"Containers on AWS, simplest"</td><td>"Kubernetes", "existing manifests", "portability"</td><td>"Developers just deploy the app", little AWS knowledge</td></tr>
+          <tr><th>Control</th><td>High</td><td>Highest, with Kubernetes ecosystem</td><td>Lowest; opinionated defaults</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>No word "Kubernetes" in the question: lean ECS. "Kubernetes" anywhere: EKS, with Fargate profiles if they also want no nodes.</p></div>
+    </div>
+
+    <div class="dec-guide">
+      <h3>4. Lambda invocation models and failure handling</h3>
+      <div class="table-wrap"><table class="compare dec-cols4">
+        <thead><tr><th></th><th>Synchronous</th><th>Asynchronous</th><th>Event source mapping</th></tr></thead>
+        <tbody>
+          <tr><th>Typical callers</th><td>API Gateway, function URL, SDK <code>Invoke</code></td><td>S3 events, SNS, EventBridge</td><td>SQS, Kinesis, DynamoDB Streams, Amazon MSK</td></tr>
+          <tr><th>Who waits</th><td>The caller, for the response</td><td>Nobody; Lambda queues the event</td><td>Lambda's poller</td></tr>
+          <tr><th>Who retries</th><td>The caller</td><td>Lambda (twice by default)</td><td>Lambda, until the record succeeds, expires or hits your retry limit</td></tr>
+          <tr><th>Where failures go</th><td>Back to the caller as an error</td><td>On-failure destination or DLQ</td><td>SQS: the queue's own redrive DLQ. Streams: an on-failure destination</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>Name the invoker first; it fixes the model. Then the failure tool follows: destinations (preferred, they also capture successes) or a DLQ for async, the queue's redrive policy for SQS.</p></div>
+    </div>
+
+    <div class="dec-guide">
+      <h3>5. Lambda concurrency and cold starts</h3>
+      <div class="table-wrap"><table class="compare dec-cols4">
+        <thead><tr><th></th><th>Unreserved (default)</th><th>Reserved concurrency</th><th>Provisioned concurrency</th></tr></thead>
+        <tbody>
+          <tr><th>What it does</th><td>Shares the account's Regional pool</td><td>Sets aside a slice and caps the function at it</td><td>Keeps N environments initialized and ready</td></tr>
+          <tr><th>Solves</th><td>Nothing specific</td><td>Noisy neighbours; protecting a downstream system</td><td>Cold-start latency</td></tr>
+          <tr><th>Extra cost</th><td>None</td><td>None</td><td>Yes, for every hour it is configured</td></tr>
+          <tr><th>Applies to</th><td>Function</td><td>Function</td><td>A version or alias, not <code>$LATEST</code></td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>Latency problem: provisioned. Capacity or throttling problem: reserved. Reserved set to zero is the standard way to stop a function from running at all.</p></div>
+    </div>
+
+    <div class="dec-guide">
+      <h3>6. Code at the CloudFront edge</h3>
+      <div class="table-wrap"><table class="compare">
+        <thead><tr><th></th><th>CloudFront Functions</th><th>Lambda@Edge</th></tr></thead>
+        <tbody>
+          <tr><th>Events</th><td>Viewer request and viewer response</td><td>Viewer and origin request and response</td></tr>
+          <tr><th>Runtime</th><td>JavaScript only, very short run time</td><td>Node.js or Python, seconds of run time</td></tr>
+          <tr><th>Network or body access</th><td>No network calls, no request body</td><td>Network calls and body access</td></tr>
+          <tr><th>Typical use</th><td>Header rewrites, redirects, URL normalising, simple token checks</td><td>Auth calling an external service, origin selection, image transforms</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>Default to CloudFront Functions for cheap per-request tweaks. Move to Lambda@Edge only when the question needs the network, the body, origin events or more run time.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="pairs">Confusable pairs</h2>
+    <p>Say the distinguishing rule out loud before you open each one, then rate yourself.</p>
+    <div class="pairs">
+      <article class="pair" id="pair-m04-fargate-vs-ec2-launch">
+        <h3>Fargate <span class="vs">vs</span> EC2 launch type</h3>
+        <div class="pair-body"><p>Both run the same ECS task definitions. Fargate means AWS owns the hosts, so you size tasks, not instances. The EC2 launch type means the tasks land on instances you run, patch and scale. The exam picks Fargate for "least overhead" and EC2 for GPUs, custom AMIs, host-level agents, or cost at large steady scale where you can pack tasks densely.</p></div>
+      </article>
+      <article class="pair" id="pair-m04-ecs-vs-eks">
+        <h3>ECS <span class="vs">vs</span> EKS</h3>
+        <div class="pair-body"><p>ECS is AWS's own orchestrator with no control-plane fee and fewer moving parts. EKS is managed Kubernetes: the control plane is run for you, but you take on the Kubernetes API and an hourly cluster fee. The deciding phrase is "Kubernetes" or an existing Kubernetes investment. Without it, ECS is simpler.</p></div>
+      </article>
+      <article class="pair" id="pair-m04-task-vs-execution-role">
+        <h3>Task role <span class="vs">vs</span> task execution role</h3>
+        <div class="pair-body"><p>The execution role is used by ECS itself to start the task: pull the image from ECR, send logs to CloudWatch, fetch secrets for environment variables. The task role is handed to your application code for its own AWS calls. "Task fails to start, cannot pull image" is the execution role. "App gets AccessDenied on S3" is the task role.</p></div>
+      </article>
+      <article class="pair" id="pair-m04-reserved-vs-provisioned">
+        <h3>Reserved <span class="vs">vs</span> provisioned concurrency</h3>
+        <div class="pair-body"><p>Reserved concurrency is a number of concurrent executions guaranteed to the function and also its ceiling; it is free and does nothing for cold starts. Provisioned concurrency pre-initializes environments so requests skip the cold start; it is billed while configured and attaches to a version or alias.</p></div>
+      </article>
+      <article class="pair" id="pair-m04-lambda-vs-fargate">
+        <h3>Lambda <span class="vs">vs</span> Fargate</h3>
+        <div class="pair-body"><p>Both are serverless, and both can run a container image. Lambda is per-invocation, event-driven, capped at 15 minutes, and scales to zero by itself. Fargate runs a task as long as you like with steadier per-second pricing, and suits long-running services and jobs. Run time over 15 minutes, or a process that must stay up, decides for Fargate.</p></div>
+      </article>
+      <article class="pair" id="pair-m04-batch-vs-lambda">
+        <h3>AWS Batch <span class="vs">vs</span> Lambda</h3>
+        <div class="pair-body"><p>Lambda handles many short, independent events. Batch handles jobs: queues, priorities, dependencies between jobs, array jobs, and runs of any length on EC2, Spot or Fargate. "Job queue", "hours-long jobs" or "hundreds of thousands of batch computing jobs" points to Batch.</p></div>
+      </article>
+      <article class="pair" id="pair-m04-beanstalk-vs-ecs">
+        <h3>Elastic Beanstalk <span class="vs">vs</span> ECS</h3>
+        <div class="pair-body"><p>Beanstalk is a platform that takes your application and builds the load balancer, Auto Scaling group and instances for you, with deployment policies built in. ECS is an orchestrator you configure piece by piece. "Developers want to deploy without learning the infrastructure" is Beanstalk; "control over container scheduling and networking" is ECS.</p></div>
+      </article>
+      <article class="pair" id="pair-m04-sync-vs-async">
+        <h3>Synchronous <span class="vs">vs</span> asynchronous invocation</h3>
+        <div class="pair-body"><p>Synchronous: the caller waits and handles the error and any retry itself. Asynchronous: Lambda accepts the event, returns at once, queues it internally, retries on failure, and then sends it to a destination or DLQ if you configured one. Destinations and DLQs only apply to the asynchronous model (and, for streams, to event source mappings).</p></div>
+      </article>
+      <article class="pair" id="pair-m04-edge-vs-cf-functions">
+        <h3>Lambda@Edge <span class="vs">vs</span> CloudFront Functions</h3>
+        <div class="pair-body"><p>CloudFront Functions are tiny JavaScript functions on viewer events, cheap and very fast, with no network access. Lambda@Edge is full Lambda (Node.js or Python) running in Regional edge caches, able to call other services and handle origin events. Simple header or URL logic picks Functions; anything that needs the network or origin events picks Lambda@Edge.</p></div>
+      </article>
+      <article class="pair" id="pair-m04-version-vs-alias">
+        <h3>Lambda version <span class="vs">vs</span> alias</h3>
+        <div class="pair-body"><p>A version is an immutable snapshot of code and configuration with its own ARN. An alias is a named pointer to a version, which callers use so you can move it without changing them. Aliases can split traffic between two versions, which is how you canary a Lambda release.</p></div>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="traps">Eight exam traps</h2>
+    <p>Each trap is an idea that sounds right and appears as a wrong option. Read the tempting idea, state why it fails, then check the reason.</p>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Give the Lambda function more memory so the long job finishes."</strong> More memory brings more CPU and makes the function faster, but the 15-minute timeout does not move. If the work cannot fit, it belongs on Fargate, Batch or EC2, or must be split, for example with AWS Step Functions.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Put the S3 permissions in the task execution role."</strong> The execution role is for ECS to start the task, not for your code. The application inside the container uses the task role, so the S3 call still fails with AccessDenied.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Use reserved concurrency to remove cold starts."</strong> Reserved concurrency only guarantees and caps capacity. Environments still start cold. Provisioned concurrency (or SnapStart for supported runtimes) is the cold-start tool.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Put the Lambda function in a VPC so it can call public APIs more securely."</strong> A function attached to a VPC loses its default internet path. It needs a NAT gateway in a public subnet (or VPC endpoints for AWS services). Only attach to a VPC when the function must reach private resources.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Configure a DLQ on the function for messages that fail from an SQS queue."</strong> With SQS as an event source, Lambda is polling, not being invoked asynchronously, so the function's DLQ is never used. Failed messages return to the queue, and the queue's own redrive policy moves them to a DLQ.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Choose EKS for containers because it is the most flexible."</strong> Flexibility is not a requirement unless the question says so. Without "Kubernetes", EKS adds a cluster fee and operational load that ECS avoids, so it loses on overhead and cost.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Run the nightly job as an ECS service."</strong> A service keeps tasks running and replaces those that exit. A job that should run and stop is a task, started by an EventBridge schedule or rule, or a Batch job.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>"Use Lambda@Edge to add a security header to every response."</strong> It works but costs more and runs slower than needed. A header on viewer responses with no network call is the textbook CloudFront Functions job (or a CloudFront response headers policy, with no code at all).</p></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

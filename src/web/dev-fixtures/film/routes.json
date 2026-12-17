@@ -1,0 +1,4 @@
+{
+  "$comment": "Lab 6: GET /api/film from src/lab06/film_api/handler.py. Swap in empty.json to preview the empty archive.",
+  "/api/film": "film.json"
+}

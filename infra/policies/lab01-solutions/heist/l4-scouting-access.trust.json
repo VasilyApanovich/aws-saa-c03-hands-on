@@ -1,0 +1,15 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ScoutsMayAssumeOnlyWithTheirOwnTeamTag",
+      "Effect": "Allow",
+      "Principal": { "AWS": "arn:aws:iam::__ACCOUNT__:role/heist-l4-scout" },
+      "Action": ["sts:AssumeRole", "sts:TagSession"],
+      "Condition": {
+        "StringEquals": { "aws:RequestTag/team": "${aws:PrincipalTag/team}" },
+        "ForAllValues:StringEquals": { "aws:TagKeys": ["team"] }
+      }
+    }
+  ]
+}

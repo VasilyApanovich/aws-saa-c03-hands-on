@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab: game day · Module 10 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  .lab-map { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin: 18px 0; padding: 0; list-style: none; }
+  .lab-map li { margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14.5px; }
+  .lab-map b { display: block; }
+  .lab-map span { color: var(--muted); font-size: 13px; }
+  .l10-sheet input, .l10-sheet textarea { width: 100%; min-width: 6em; box-sizing: border-box; font: inherit; font-size: 14px; padding: 4px 6px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 4px; }
+  .l10-sheet textarea { min-height: 3.2em; }
+</style>
+</head>
+<body data-root="../../" data-module="m10" data-page="lab">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 10 · Lab</p>
+    <h1>Game day: break Courtside and time the recovery</h1>
+    <p class="lede">Write down how long Courtside may be down and how much it may lose, then break it on purpose three ways and measure both numbers: lose an Availability Zone, run a buggy script against the real scores, and make the single-AZ mistake. You finish with alarms that stay, a tier-by-tier answer to "what does losing an AZ do to Courtside?", and a written pilot-light plan for <code>us-east-1</code>.</p>
+    <ul class="chips">
+      <li class="chip">About 2 h 20 to 2 h 35, plus stretch</li>
+      <li class="chip accent">Exam tasks 2.2, 3.1, 3.2</li>
+      <li class="chip" data-steps-counter>0 steps done</li>
+    </ul>
+  </div>
+
+  <section class="wide">
+    <div class="callout checkpoint"><span class="label">Verified</span><p>This lab has been run end to end on a real account.</p></div>
+
+    <h2 id="what-you-build">What you build</h2>
+    <p>Two stacks. <code>Courtside-Ops</code> is a platform stack that stays: three CloudWatch alarms on signals Courtside emits all the time, and one dashboard. <code>Session-GameDay</code> is the drill target for this sitting only: Lab 3's <code>StatsFleet</code> construct, imported unchanged, with score writes switched on, in the arena VPC. A small tool on your laptop, <code>python tools/lab10.py drill</code>, writes a numbered score through it once a second and is your stopwatch.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 360" role="img" aria-labelledby="fig-l10-title"><title id="fig-l10-title">The drill tool on your laptop writes numbered drill scores through Session-GameDay's load balancer to a fleet in two Availability Zones, which writes to the platform scores table. The bad-write tool writes straight to the table; point-in-time recovery restores the table into a copy. Courtside-Ops watches the shared API, the Lambda functions and the play-by-play queue.</title>
+        <defs>
+          <marker id="l10-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead"/></marker>
+          <marker id="l10-arrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead-accent"/></marker>
+        </defs>
+        <rect x="10" y="40" width="130" height="62" rx="8" class="d-box-accent"/>
+        <text x="75" y="66" text-anchor="middle" class="d-title">lab10.py drill</text>
+        <text x="75" y="86" text-anchor="middle" class="d-mono">PUT score n, 1/s</text>
+        <rect x="10" y="230" width="130" height="62" rx="8" class="d-box-accent"/>
+        <text x="75" y="256" text-anchor="middle" class="d-title">lab10.py</text>
+        <text x="75" y="276" text-anchor="middle" class="d-mono">bad-write, repair</text>
+        <path d="M140 71 H182" class="d-line-accent" marker-end="url(#l10-arrow-a)"/>
+
+        <rect x="170" y="12" width="300" height="196" rx="12" class="d-zone"/>
+        <text x="182" y="30" class="d-muted">Session-GameDay (session) · arena VPC</text>
+        <rect x="184" y="44" width="80" height="54" rx="8" class="d-box-accent"/>
+        <text x="224" y="68" text-anchor="middle" class="d-title">ALB</text>
+        <text x="224" y="86" text-anchor="middle" class="d-muted">public</text>
+        <rect x="290" y="44" width="166" height="70" rx="8" class="d-zone"/>
+        <text x="300" y="60" class="d-muted">AZ a</text>
+        <rect x="320" y="66" width="120" height="38" rx="6" class="d-box-accent"/>
+        <text x="380" y="90" text-anchor="middle" class="d-mono">instance</text>
+        <rect x="290" y="124" width="166" height="70" rx="8" class="d-zone"/>
+        <text x="300" y="140" class="d-muted">AZ b</text>
+        <rect x="320" y="146" width="120" height="38" rx="6" class="d-box-accent"/>
+        <text x="380" y="170" text-anchor="middle" class="d-mono">instance</text>
+        <path d="M264 71 H318" class="d-line-accent" marker-end="url(#l10-arrow-a)"/>
+        <path d="M264 80 L318 160" class="d-line-accent" marker-end="url(#l10-arrow-a)"/>
+
+        <rect x="200" y="236" width="230" height="58" rx="8" class="d-box"/>
+        <text x="315" y="260" text-anchor="middle" class="d-title">scores table (Lab 0)</text>
+        <text x="315" y="280" text-anchor="middle" class="d-muted">point-in-time recovery on</text>
+        <path d="M380 194 V234" class="d-line" marker-end="url(#l10-arrow)"/>
+        <path d="M140 262 H198" class="d-line-accent" marker-end="url(#l10-arrow-a)"/>
+        <rect x="200" y="310" width="230" height="40" rx="8" class="d-box-accent"/>
+        <text x="315" y="335" text-anchor="middle" class="d-mono">courtside-scores-restored</text>
+        <path d="M430 280 C470 290 470 320 432 330" class="d-line-accent" marker-end="url(#l10-arrow-a)"/>
+
+        <rect x="500" y="12" width="250" height="196" rx="12" class="d-zone"/>
+        <text x="512" y="30" class="d-muted">Courtside-Ops (platform, stays)</text>
+        <rect x="514" y="44" width="222" height="44" rx="8" class="d-box-accent"/>
+        <text x="625" y="71" text-anchor="middle" class="d-mono">alarm: api-5xx</text>
+        <rect x="514" y="96" width="222" height="44" rx="8" class="d-box-accent"/>
+        <text x="625" y="123" text-anchor="middle" class="d-mono">alarm: function-errors</text>
+        <rect x="514" y="148" width="222" height="44" rx="8" class="d-box-accent"/>
+        <text x="625" y="175" text-anchor="middle" class="d-mono">alarm: scoreboard-backlog</text>
+        <rect x="500" y="236" width="250" height="58" rx="8" class="d-box"/>
+        <text x="625" y="260" text-anchor="middle" class="d-title">shared API, functions, queues</text>
+        <text x="625" y="280" text-anchor="middle" class="d-muted">Labs 0, 4, 5, 6, 7</text>
+        <path d="M625 234 V194" class="d-line" marker-end="url(#l10-arrow)"/>
+      </svg>
+      <figcaption>Accent boxes are what this lab adds; the restored copy lives only during Part 2 to Part 5. Everything inside the dashed Session-GameDay box is destroyed in the wrap-up.</figcaption>
+    </figure>
+
+    <ul class="lab-map">
+      <li><b>Part 0 · Start of every sitting</b><span>10 min · sign in, quota, endpoint check</span></li>
+      <li><b>Part 1 · Targets first, then switch on</b><span>20 min · RTO, RPO, alarms, dashboard (deploy and boot included)</span></li>
+      <li><b>Part 2 · Drill: the bad write</b><span>15 min, then a 20-minute restore in the background · PITR</span></li>
+      <li><b>Part 3 · Drill: lose an Availability Zone</b><span>25 min · Auto Scaling across AZs, then a rebalance</span></li>
+      <li><b>Part 4 · Break: single-AZ by accident</b><span>30 min · the outage that lasts (two deploys and two rebalances)</span></li>
+      <li><b>Part 5 · Finish the repair</b><span>10 min · compare, repair, delete the copy</span></li>
+      <li><b>Part 6 · What an AZ loss does to Courtside</b><span>10 min · no deploy; do it during Part 4's waits</span></li>
+      <li><b>Part 7 · The pilot-light plan for us-east-1</b><span>15 min · no deploy</span></li>
+      <li><b>Stretch X1 · Zonal shift</b><span>Stretch · 10 min · move traffic away from an AZ without touching the group</span></li>
+      <li><b>Stretch X2 · Retries versus no retries</b><span>Stretch · 15 min · backoff with jitter, then a rebalance</span></li>
+      <li><b>Stretch X3 · A composite alarm</b><span>Stretch · 5 min · no deploy</span></li>
+      <li><b>Stretch X4 · The health check that lies</b><span>Stretch · 25 min · deep versus shallow, one deploy and an instance refresh</span></li>
+      <li><b>Stretch X5 · Measure an Aurora failover</b><span>Stretch · 30 min · Lab 7's Session-Proxy</span></li>
+      <li><b>Part 8 · Wrap up</b><span>15 min · destroy (about 5 min), what stays, what it costs</span></li>
+    </ul>
+
+    <div class="callout cost"><span class="label">Cost</span><p><strong>Platform (<code>Courtside-Ops</code>), idle:</strong> nothing while it stays inside CloudWatch's free allowance of 10 standard-resolution alarm metrics and 3 dashboards (up to 50 metrics each) per account. With Lab 5's two alarms the platform holds five alarms and one dashboard; later labs may add at most two each. While <code>Session-GameDay</code> is up, its scaling policy adds two more alarms of its own (seven in all), which go when the stack goes. <strong>Session (<code>Session-GameDay</code>), per hour:</strong> it bills by the hour for two (briefly three) <code>t4g.micro</code> instances, an Application Load Balancer with a public IPv4 address in each of its two AZs, and three interface endpoints in one AZ, the same shape as Lab 3's fleet. Estimated, not checked against the pricing pages this session: about 10 cents an hour (load balancer about 2 to 3 cents, the two IPv4 addresses 1 cent, the endpoints about 3 cents, the instances about 2 cents), so about 25 to 30 cents for the sitting. The restored table and the restore itself bill per GB of a table that holds a few kilobytes: fractions of a cent, as long as you delete the copy in Part 5. Do the whole lab in one sitting.</p></div>
+  </section>
+
+  <section>
+    <h2 id="part-0">Part 0 · Start of every sitting</h2>
+    <ol class="steps">
+      <li class="step" id="p0-s1">
+        <h3>Sign in and confirm the account</h3>
+        <pre data-lang="bash"><code>aws login --profile default
+aws login --profile sandbox
+source .venv/bin/activate
+aws sts get-caller-identity --profile sandbox
+python tools/courtside.py ready 10</code></pre>
+        <div class="expected"><span class="label">Expected (the end of ready)</span><pre data-lang="text" data-nocopy><code>Ready.</code></pre></div>
+        <p>The account in <code>get-caller-identity</code> must be the sandbox. If <code>ready</code> lists a missing platform stack, run the catch-up command it prints and come back.</p>
+      </li>
+      <li class="step" id="p0-s2">
+        <h3>Check the vCPU quota and the VPC</h3>
+        <pre data-lang="bash"><code>python tools/lab10.py check quota
+python tools/lab10.py check network</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Part 0 · room for the fleet
+  PASS  Room for the fleet's first two instances (4 vCPUs)  (quota &lt;n&gt; vCPUs, 0 in use by 0 instance(s))
+  PASS  Room to scale out to four instances (8 vCPUs)
+        A third instance (6 vCPUs) is needed only for a few minutes, when the group rebalances after the drills.
+
+All checks pass.
+
+Part 0 · the arena VPC and the scores table are ready for game day
+  PASS  The arena VPC is published (Lab 2)  (vpc-…)
+  PASS  No other stack holds Systems Manager endpoints in this VPC  (none)
+  PASS  Point-in-time recovery is on for the scores table  (courtside-scores: ENABLED)
+
+All checks pass.</code></pre></div>
+        <p>The fleet needs the On-Demand standard-instance vCPU quota that Lab 0 asked AWS to raise. A new account may still be at 5 vCPUs: two instances fit, but the drills ask for a third instance for a few minutes while the group moves capacity between AZs. With 5 vCPUs that launch is refused (the group's activity history says the vCPU limit was exceeded); the drills still work, the group just rebalances later. If the endpoint check names another stack (for example <code>Session-Fleet</code> or <code>Session-Probes</code>), switch it off first with <code>python tools/courtside.py off</code>: a VPC can hold only one set of Systems Manager endpoints with private DNS.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="wide">
+    <h2 id="part-1">Part 1 · Targets first, then switch on</h2>
+    <ol class="steps">
+      <li class="step" id="p1-s1">
+        <h3>Write your targets before you touch anything</h3>
+        <p>The recovery time objective (RTO) is how long Courtside may be unusable after something breaks. The recovery point objective (RPO) is how much work, measured in time or in writes, you may lose. They are requirements, set by what the league can live with, so you write them before the drill, not after. Fill in the target columns now; the measured columns come from the drills. The page keeps what you type in this browser.</p>
+        <div class="table-wrap"><table class="compare l10-sheet" id="l10-results">
+          <thead><tr><th>Drill</th><th>RTO target</th><th>RPO target</th><th>RTO measured</th><th>RPO measured</th></tr></thead>
+          <tbody>
+            <tr><th>Bad write to the scores (Part 2)</th><td><input aria-label="bad write RTO target" data-k="bw-rto-t"></td><td><input aria-label="bad write RPO target" data-k="bw-rpo-t"></td><td><input aria-label="bad write RTO measured" data-k="bw-rto-m"></td><td><input aria-label="bad write RPO measured" data-k="bw-rpo-m"></td></tr>
+            <tr><th>Lose AZ a, fleet in two AZs (Part 3)</th><td><input aria-label="lose AZ RTO target" data-k="az-rto-t"></td><td><input aria-label="lose AZ RPO target" data-k="az-rpo-t"></td><td><input aria-label="lose AZ RTO measured" data-k="az-rto-m"></td><td><input aria-label="lose AZ RPO measured" data-k="az-rpo-m"></td></tr>
+            <tr><th>Lose AZ a, fleet in one AZ (Part 4)</th><td><input aria-label="single AZ RTO target" data-k="one-rto-t"></td><td><input aria-label="single AZ RPO target" data-k="one-rpo-t"></td><td><input aria-label="single AZ RTO measured" data-k="one-rto-m"></td><td><input aria-label="single AZ RPO measured" data-k="one-rpo-m"></td></tr>
+          </tbody>
+        </table></div>
+        <div class="callout why"><span class="label">Why</span><p>An RTO or RPO picked after a drill is a description, not a target, and it always passes. Writing it first turns the drill into a test you can fail, and the gap between target and measurement is what tells you which DR strategy (backup and restore, pilot light, warm standby, active-active) you actually need.</p></div>
+      </li>
+      <li class="step" id="p1-s2">
+        <h3>Deploy the alarms and the drill target</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Ops Session-GameDay --profile sandbox)</code></pre>
+        <p>CDK lists the IAM and security group changes and asks you to confirm: answer <code>y</code>. The deploy takes about 6 to 8 minutes, most of it the load balancer and the endpoints, and the instances need another 3 to 4 minutes to boot after it finishes (the next step waits for them). <code>Session-GameDay</code> bills by the hour from now on; you destroy it in Part 8. Meanwhile, open <code>infra/lib/lab10/ops-stack.ts</code> and <code>gameday-stack.ts</code> and read the doc comments, and predict: if the instance in AZ a dies, how many of the drill's once-a-second writes will fail?</p>
+        <div class="callout why"><span class="label">Why the public load balancer is safe</span><p>The listener forwards <code>PUT</code> this time, so the load balancer is public and writable while the session lasts. The service behind it writes only ids that start with <code>drill-</code> and answers 403 to anything else, so nobody can alter a real game through it, and <code>GET /api/scores</code> leaves drill items out of the site.</p></div>
+      </li>
+      <li class="step" id="p1-s3">
+        <h3>Prove both stacks</h3>
+        <pre data-lang="bash"><code>python tools/lab10.py check ops
+python tools/lab10.py check gameday</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Part 1 · Courtside-Ops alarms and dashboard
+  PASS  Alarm courtside-ops-api-5xx exists  (OK)
+  PASS  Alarm courtside-ops-function-errors exists  (OK)
+  PASS  Alarm courtside-ops-scoreboard-backlog exists  (OK)
+  PASS  Dashboard courtside-ops exists
+
+All checks pass.
+
+Part 1 · Session-GameDay takes drill writes
+  PASS  At least two instances InService  (2 InService in us-west-2a, us-west-2b)
+  PASS  Instances in two Availability Zones  (us-west-2a, us-west-2b)
+  waiting: two healthy targets (a fresh instance needs about 3 to 4 minutes) (up to 420 s)...
+  PASS  Two or more targets healthy  (2 healthy)
+  PASS  /health answers 200  (HTTP 200, table_status reachable)
+  PASS  A drill write goes through the load balancer  (PUT drill-lab10-check: HTTP 200)
+  PASS  A real game cannot be written through it (403)  (PUT g001: HTTP 403)
+  PASS  The fleet serves the same game as the platform API (g…)  (same)
+
+All checks pass.</code></pre></div>
+        <p>An alarm may show <code>INSUFFICIENT_DATA</code> for its first minutes instead of <code>OK</code>; both are fine. <code>table_status reachable</code> means this fleet's health check is deep: <code>/health</code> reads the table, so an instance that cannot reach it is taken out of service.</p>
+      </li>
+      <li class="step" id="p1-s4">
+        <h3>Look at the dashboard and fire one alarm by hand</h3>
+        <p>In the CloudWatch console, open Dashboards, <code>courtside-ops</code>: the alarm status row shows this lab's three alarms and Lab 5's two. Now test the alarm path without breaking anything. <code>set-alarm-state</code> changes the state until the next evaluation, which is how you test what an alarm triggers.</p>
+        <pre data-lang="bash"><code>aws cloudwatch set-alarm-state --alarm-name courtside-ops-api-5xx --state-value ALARM --state-reason "game day test" --profile sandbox
+aws cloudwatch describe-alarms --alarm-names courtside-ops-api-5xx --query 'MetricAlarms[0].StateValue' --output text --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>ALARM</code></pre></div>
+        <p>Refresh the dashboard: the box turns red. A standard alarm is evaluated every minute, so within about a minute it looks at its metric again, finds no 5xx (missing data counts as "not breaching" here) and goes back to <code>OK</code> on its own; refresh quickly or you miss the red. These alarms have no action: in production you would add an SNS topic with your on-call address. You already get email from the budget in the management account, so this lab does not add another subscription.</p>
+        <div class="callout why"><span class="label">Why these three signals</span><p>Each watches something every visitor depends on and that runs all the time: the shared API's 5xx count (visitors see errors), the account-wide Lambda <code>Errors</code> metric (one alarm covers every function, now and in later labs), and the age of the oldest message in the scoreboard queue (plays arrive but nobody applies them). The dead-letter queue already has Lab 5's alarm, so this stack shows it on the dashboard instead of duplicating it.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-2">Part 2 · Drill: the bad write</h2>
+    <p>A junior developer runs a script that was meant to fix a home and away mix-up in a test table. It runs against the real scores table, with real credentials. No server failed; the data is simply wrong.</p>
+    <ol class="steps">
+      <li class="step" id="p2-s1">
+        <h3>Run the buggy script</h3>
+        <pre data-lang="bash"><code>python tools/lab10.py bad-write</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>The buggy script runs against courtside-scores with your credentials:
+  g0…  2026-…  &lt;away&gt; at &lt;home&gt;: 97-88 -&gt; 88-97
+  g0…  …
+  g0…  …
+
+Bad write from &lt;time&gt; to &lt;time&gt; (UTC). The last good moment: &lt;time&gt;
+Recorded in /courtside/lab10/bad-write. eval "$(python tools/lab10.py env)" sets RESTORE_TO.</code></pre></div>
+        <p>It picks the three most recent games whose status is <code>final</code> (which ones depends on how many games Lab 5 has played) and swaps their scores. Write the time of the bad write in your notes: the clock for this drill's RTO starts now. Open the site and look at those games: the winners have changed.</p>
+        <pre data-lang="bash"><code>python tools/courtside.py open</code></pre>
+        <div class="callout trap"><span class="label">Exam trap</span><p>Multi-AZ, read replicas and global tables would not have helped. DynamoDB already copies every write to several Availability Zones before it acknowledges it, and a global table would have carried the swapped scores to <code>us-east-1</code> within a second. Replication protects against losing infrastructure; it copies mistakes faithfully. Only a copy of the past, a backup or point-in-time recovery, undoes a bad write.</p></div>
+        <p>Lab 7's standings are a snapshot computed by <code>python tools/lab07.py sync</code>. If you sync before the repair, the standings take the wrong winners too, until the next sync. Leave it alone for now; the wrap-up tells you when to run it.</p>
+      </li>
+      <li class="step" id="p2-s2">
+        <h3>Find out when you can restore</h3>
+        <pre data-lang="bash"><code>python tools/lab10.py pitr</code></pre>
+        <div class="expected"><span class="label">Expected (right after the bad write)</span><pre data-lang="text" data-nocopy><code>Point-in-time recovery window of courtside-scores
+  earliest restorable  &lt;time&gt;
+  latest restorable    &lt;time&gt;   (5.0 minutes behind now)
+  &lt;restore-to&gt; is not yet restorable: about 5 more minute(s).</code></pre></div>
+        <p>Point-in-time recovery restores to any second between <code>EarliestRestorableDateTime</code> and <code>LatestRestorableDateTime</code>, and the latest restorable time typically trails the present by about five minutes. So you cannot restore to "one second before the script" until about five minutes after it ran. Wait for it:</p>
+        <pre data-lang="bash"><code>python tools/lab10.py pitr --wait</code></pre>
+        <p>While it waits (up to 10 minutes), answer for yourself: the restore always creates a <em>new</em> table. What does the new table bring with it, and what not? Then open the reveal.</p>
+        <details class="reveal"><summary>What a restored table does and does not inherit</summary>
+          <div class="reveal-body"><p>It brings the data as of the chosen second, the global and local secondary indexes, the capacity settings and the encryption settings (taken from the source table as it is now). It does <strong>not</strong> bring auto scaling policies, IAM policies, CloudWatch metrics and alarms, tags, stream settings, Time to Live settings, or point-in-time recovery itself: you set those up again if the copy is to become the real table. That list is why this lab repairs the original table from the copy instead of switching the application to the copy.</p></div></details>
+      </li>
+      <li class="step" id="p2-s3">
+        <h3>Write the restore command and start it</h3>
+        <p>Re-derive the variables, then write the command yourself: the AWS CLI's <code>dynamodb restore-table-to-point-in-time</code> needs the source table, the name of the new table (<code>$COPY_TABLE</code>) and the time (<code>$RESTORE_TO</code>).</p>
+        <pre data-lang="bash"><code>eval "$(python tools/lab10.py env)"
+echo "$SCORES_TABLE $COPY_TABLE $RESTORE_TO"</code></pre>
+        <details class="reveal"><summary>Hint</summary>
+          <div class="reveal-body"><p>Three options: <code>--source-table-name</code>, <code>--target-table-name</code>, <code>--restore-date-time</code>. The time is ISO 8601 in UTC, which is how <code>RESTORE_TO</code> is written. Name the profile.</p></div></details>
+        <details class="reveal"><summary>Answer</summary>
+          <div class="reveal-body"><pre data-lang="bash"><code>aws dynamodb restore-table-to-point-in-time --source-table-name "$SCORES_TABLE" --target-table-name "$COPY_TABLE" --restore-date-time "$RESTORE_TO" --profile sandbox</code></pre></div></details>
+        <p>Then watch its status:</p>
+        <pre data-lang="bash"><code>aws dynamodb describe-table --table-name "$COPY_TABLE" --query 'Table.[TableStatus,RestoreSummary.RestoreDateTime]' --output text --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>CREATING	&lt;restore-to&gt;</code></pre></div>
+        <p>A point-in-time restore takes at least about 20 minutes, however small the table, because DynamoDB provisions the new table before it copies anything (AWS re:Post knowledge center; the developer guide only says restore time is not tied to table size). Do not wait: go on to Part 3 and come back in Part 5. That is a real lesson about RTO: this drill's recovery point is one second, but its recovery time is dominated by the restore.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-3">Part 3 · Drill: lose an Availability Zone</h2>
+    <p>You simulate the loss of AZ a with <code>python tools/lab10.py outage a</code>: for as long as it runs, every instance of the group that appears in <code>us-west-2a</code> is terminated at once, as if the zone could not keep anything alive. It is realistic in the way that matters (abrupt, and the group does not know why), reversible (stop the command), and visible in the group's activity history. You need two terminals.</p>
+    <ol class="steps">
+      <li class="step" id="p3-s1">
+        <h3>Start the stopwatch</h3>
+        <p>In terminal 1:</p>
+        <pre data-lang="bash"><code>python tools/lab10.py drill --label lose-az</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Drill 'lose-az': one numbered write a second to drill-lab10-lose-az  (up to 600 s, retries 0, timeout 2 s; Ctrl-C ends it)
+  18:04:10  #10    PUT 200  read 10
+  18:04:20  #20    PUT 200  read 20</code></pre></div>
+        <p>It prints every tenth success and every failure. Let it run for half a minute so you have a clean baseline.</p>
+      </li>
+      <li class="step" id="p3-s2">
+        <h3>Take AZ a away</h3>
+        <p>In terminal 2:</p>
+        <pre data-lang="bash"><code>python tools/lab10.py outage a</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>us-west-2a is down for up to 15 minutes.  Every instance of the group that appears there is terminated at once. Ctrl-C ends the outage.
+  18:04:41  i-0… in us-west-2a: terminated
+  18:04:41  desired 2; subnets subnet-…,subnet-…; i-0… us-west-2a Terminating, i-0… us-west-2b InService</code></pre></div>
+        <p>Watch terminal 1. A few writes may fail while the load balancer still sends requests to the dying target; then everything goes to the instance in AZ b. Now watch terminal 2 for two minutes: the group launches a replacement, and it launches it in AZ a, where it is killed again.</p>
+        <div class="callout why"><span class="label">Why the group keeps trying AZ a</span><p>Auto Scaling balances capacity evenly across the AZs it is given. Its default distribution strategy, balanced best effort, tries another AZ only when a launch <em>fails</em>. Here launches succeed and the instances die afterwards, which is what a partly impaired zone looks like, so the group has no reason to leave AZ a. Someone (or something, like zonal shift) has to tell it.</p></div>
+      </li>
+      <li class="step" id="p3-s3">
+        <h3>Do the runbook step: take AZ a out of the group</h3>
+        <p>Leave both running. In a third terminal, write the command that gives the group only the private subnet in AZ b. The variables come from the tool.</p>
+        <pre data-lang="bash"><code>eval "$(python tools/lab10.py env)"
+echo "$ASG_NAME $SUBNET_A $SUBNET_B"</code></pre>
+        <details class="reveal"><summary>Answer</summary>
+          <div class="reveal-body"><pre data-lang="bash"><code>aws autoscaling update-auto-scaling-group --auto-scaling-group-name "$ASG_NAME" --vpc-zone-identifier "$SUBNET_B" --profile sandbox</code></pre></div></details>
+        <pre data-lang="bash"><code>aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names "$ASG_NAME" --query 'AutoScalingGroups[0].Instances[].[InstanceId,AvailabilityZone,LifecycleState]' --output table --profile sandbox</code></pre>
+        <p>Within a minute the group launches its second instance in <code>us-west-2b</code>; three to four minutes later it is <code>InService</code> and healthy. Capacity is back to two, both in one AZ.</p>
+      </li>
+      <li class="step" id="p3-s4">
+        <h3>Stop the drill, record, end the outage</h3>
+        <p>Press Ctrl-C in terminal 1.</p>
+        <div class="expected"><span class="label">Expected (the end)</span><pre data-lang="text" data-nocopy><code>What the drill measured
+  writes sent &lt;n&gt;, failed &lt;k&gt;; highest acknowledged #&lt;n&gt;, the table holds #&lt;n&gt;
+  longest gap in successful writes: last success &lt;time&gt; UTC, next success &lt;time&gt;
+
+Copy this row into the results table on the page:
+  | lose-az | measured RTO &lt;s&gt; s | measured RPO 0 acknowledged write(s) lost | errors &lt;k&gt; of &lt;n&gt; (&lt;status&gt; x&lt;k&gt;) |
+  (drill-lab10-lose-az deleted from the table again)</code></pre></div>
+        <p>The status codes in the row are what the drill saw: <code>timeout</code> means the 2-second client timeout ran out (a request the load balancer sent to the dead target, which it gives up on only after its own 10-second connect timeout, as a 504), and 502 or 503 come from the load balancer. Which mix you get was not verified before publishing. Copy the measured RTO and RPO into the Part 1 table. Expect seconds of RTO, possibly zero, and an RPO of zero: every acknowledged write was in DynamoDB, which was never at risk. Then press Ctrl-C in terminal 2 to end the outage, and give the group back its two subnets:</p>
+        <pre data-lang="bash"><code>python tools/lab10.py restore az
+python tools/lab10.py check gameday</code></pre>
+        <p>The group rebalances: it launches in AZ a first and then terminates one instance in AZ b, so for a few minutes it runs three instances (6 vCPUs). Until that finishes, <code>check gameday</code> may report one AZ; run it again after five minutes.</p>
+        <div class="check-yourself">
+          <h3>Check yourself</h3>
+          <details class="reveal"><summary>Why was the outage only seconds long with two instances, and what would have made it longer?</summary>
+            <div class="reveal-body"><p>Each AZ held enough capacity to serve all the traffic on its own (N+1 across AZs), and the load balancer stopped routing to the dead target within a couple of health checks. With instances sized so that one AZ could not carry the load, the outage would have lasted until replacement capacity in AZ b was healthy: minutes, not seconds.</p></div></details>
+          <details class="reveal"><summary>Your drill measured RPO 0. Which part of the design gave you that?</summary>
+            <div class="reveal-body"><p>The instances keep no state. Every acknowledged score is in DynamoDB, which is Regional and stores data across several AZs, so losing an AZ's compute loses nothing that was acknowledged.</p></div></details>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-4">Part 4 · Break: single-AZ by accident</h2>
+    <p>Somebody "simplified" the stack and gave the group one subnet. Every instance is now in AZ a.</p>
+    <ol class="steps">
+      <li class="step" id="p4-s1">
+        <h3>Deploy the mistake</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Session-GameDay --profile sandbox -c fault=single-az)</code></pre>
+        <p>About 3 minutes for the stack, then the group moves its capacity into AZ a (launch first, terminate after): give it 5 more minutes, then <code>python tools/lab10.py check gameday</code> should show two healthy targets and a note that the fault is deployed. Use those 8 minutes for Part 6 (a table to fill in, no deploy), then come back here. With a 5-vCPU quota the move needs the third instance that may be refused; if the group stays split for more than 10 minutes, run <code>(cd infra &amp;&amp; npx cdk destroy Session-GameDay --profile sandbox)</code> and deploy the fault again from scratch.</p>
+      </li>
+      <li class="step" id="p4-s2">
+        <h3>Run the same drill</h3>
+        <p>Terminal 1 runs the drill, this time for up to 20 minutes, because this outage lasts until you fix it and the default 10 minutes may end the drill first (its row would then say "never recovered"). Wait for a clean baseline, then terminal 2 starts the outage.</p>
+        <pre data-lang="bash"><code>python tools/lab10.py drill --label single-az --seconds 1200</code></pre>
+        <pre data-lang="bash"><code>python tools/lab10.py outage a</code></pre>
+        <p><strong>Symptom:</strong> every write fails, first as timeouts or 502s while the targets die, then with 503 from the load balancer itself once no target is left, and it does not stop. The group launches replacements and they die too. Find the cause with AWS's own tools: in the EC2 console, Auto Scaling groups, <code>courtside-lab10-gameday</code>, look at the Activity tab and at Details, Network.</p>
+        <details class="reveal"><summary>Hint</summary>
+          <div class="reveal-body"><p>Which Availability Zones and subnets can this group launch into? What did you do in Part 3 that the group cannot do for itself?</p></div></details>
+        <details class="reveal"><summary>Answer</summary>
+          <div class="reveal-body"><p>The group knows only the subnet in AZ a, so there is nowhere to put capacity while AZ a is down, and a 503 means the load balancer has no healthy target at all. The immediate fix is the Part 3 runbook step, giving the group the subnet in AZ b:</p>
+            <pre data-lang="bash"><code>eval "$(python tools/lab10.py env)"
+aws autoscaling update-auto-scaling-group --auto-scaling-group-name "$ASG_NAME" --vpc-zone-identifier "$SUBNET_B" --profile sandbox</code></pre>
+            <p>The outage lasts until an instance in AZ b is healthy, about 4 to 5 minutes after the command. The real fix is in the code: the stack must give the group subnets in at least two AZs, which is what the deploy without the fault does.</p></div></details>
+        <p>Once the drill shows successes again, press Ctrl-C in terminal 1 and copy the row into the "fleet in one AZ" line of the table. Compare it with Part 3: the same failure, two very different RTOs.</p>
+      </li>
+      <li class="step" id="p4-s3">
+        <h3>Fix it in code and prove it</h3>
+        <p>Press Ctrl-C in terminal 2 to end the outage, then deploy the stack as it should be. CloudFormation sets the group's subnets back to both AZs and the group rebalances. Start Part 7's plan while it does.</p>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Session-GameDay --profile sandbox)
+python tools/lab10.py check gameday</code></pre>
+        <div class="expected"><span class="label">Expected (after about 5 minutes of rebalancing)</span><pre data-lang="text" data-nocopy><code>  PASS  At least two instances InService  (2 InService in us-west-2a, us-west-2b)
+  PASS  Instances in two Availability Zones  (us-west-2a, us-west-2b)
+  …
+All checks pass.</code></pre></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-5">Part 5 · Finish the repair</h2>
+    <ol class="steps">
+      <li class="step" id="p5-s1">
+        <h3>Compare the live table with the copy</h3>
+        <pre data-lang="bash"><code>python tools/lab10.py compare</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>courtside-scores (live) against courtside-scores-restored (as of &lt;restore-to&gt;)
+  damaged  g0…  live 88-97 final  updated &lt;bad-write time&gt;
+                 copy 97-88 final  updated &lt;earlier&gt;
+  …
+
+3 damaged by the bad write, 0 changed by something else since the restore point.</code></pre></div>
+        <p>If it stops with "is CREATING", the restore is still running: wait and run it again. A <code>changed</code> row means something legitimate wrote that game after the restore point (a game you played with Lab 5, for example). Copying the whole table back would undo that work, which is why the repair copies back only items whose change falls inside the bad write's window.</p>
+      </li>
+      <li class="step" id="p5-s2">
+        <h3>Repair and delete the copy</h3>
+        <pre data-lang="bash"><code>python tools/lab10.py repair</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>  repaired  g0…  88-97 final  updated …  -&gt;  97-88 final  updated …
+  …
+
+3 item(s) copied back from courtside-scores-restored. Prove it: python tools/lab10.py check repaired</code></pre></div>
+        <p>Now write the command that deletes the copy (the CLI's <code>dynamodb delete-table</code>; the name is in <code>$COPY_TABLE</code>). It is billed as a table of its own for as long as it exists.</p>
+        <details class="reveal"><summary>Answer</summary>
+          <div class="reveal-body"><pre data-lang="bash"><code>eval "$(python tools/lab10.py env)"
+aws dynamodb delete-table --table-name "$COPY_TABLE" --profile sandbox</code></pre></div></details>
+        <pre data-lang="bash"><code>python tools/lab10.py check repaired</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Part 5 · the scores table is exactly as it was
+  PASS  No bad write is waiting for repair  (none)
+  PASS  Every final score agrees with gamesim  (&lt;n&gt; final game(s) checked)
+  PASS  The restored copy courtside-scores-restored is gone
+
+All checks pass.</code></pre></div>
+        <p>The copy may need a few seconds in <code>DELETING</code> before the last check passes. Record this drill: RTO from the bad-write time to now (around 30 minutes, almost all of it the restore window and the restore), RPO zero for the damaged games. Open the site again: the winners are right.</p>
+        <div class="check-yourself">
+          <h3>Check yourself</h3>
+          <details class="reveal"><summary>Why could you not restore to "one second ago" straight after the bad write?</summary>
+            <div class="reveal-body"><p>The latest restorable time trails the present by about five minutes. A runbook for bad writes must budget for that wait plus the restore itself, which takes at least about 20 minutes.</p></div></details>
+          <details class="reveal"><summary>Why repair the original table instead of pointing Courtside at the restored one?</summary>
+            <div class="reveal-body"><p>The copy lacks the original's point-in-time recovery, alarms, tags, streams and IAM policies, and every stack and parameter names the original. Copying back the few damaged items keeps everything else, including legitimate writes made after the restore point.</p></div></details>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <section class="wide">
+    <h2 id="part-6">Part 6 · What an AZ loss does to Courtside</h2>
+    <p>No deploy. For each always-on piece, write what losing <code>us-west-2a</code> does to it and why. Then open the model answer. Each row is checked against the service's own resilience documentation.</p>
+    <ol class="steps">
+      <li class="step" id="p6-s1">
+        <h3>Fill in the table</h3>
+        <div class="table-wrap"><table class="compare l10-sheet" id="l10-az">
+          <thead><tr><th>Piece (lab)</th><th>What losing AZ a does, and why</th></tr></thead>
+          <tbody>
+            <tr><th>Shared HTTP API (0)</th><td><textarea aria-label="API" data-k="az-api"></textarea></td></tr>
+            <tr><th>Lambda functions outside the VPC (0, 4, 5, 6, 7)</th><td><textarea aria-label="Lambda" data-k="az-lambda"></textarea></td></tr>
+            <tr><th>DynamoDB tables (0, 5, 6, 7)</th><td><textarea aria-label="DynamoDB" data-k="az-ddb"></textarea></td></tr>
+            <tr><th>S3 buckets: site, film archive (6, 8)</th><td><textarea aria-label="S3" data-k="az-s3"></textarea></td></tr>
+            <tr><th>SNS topic and SQS queues (5)</th><td><textarea aria-label="queues" data-k="az-q"></textarea></td></tr>
+            <tr><th>Aurora cluster, one instance in AZ a (7)</th><td><textarea aria-label="Aurora" data-k="az-aurora"></textarea></td></tr>
+            <tr><th>CloudFront (8)</th><td><textarea aria-label="CloudFront" data-k="az-cf"></textarea></td></tr>
+          </tbody>
+        </table></div>
+        <details class="reveal"><summary>Model answer</summary>
+          <div class="reveal-body">
+            <ul>
+              <li><strong>Shared HTTP API:</strong> nothing visible. API Gateway is a Regional managed service that runs in several AZs and is designed to recover from the loss of one by itself.</li>
+              <li><strong>Lambda outside a VPC:</strong> nothing visible. Lambda runs functions in several AZs. A function attached to a VPC (Lab 7's probe, a session piece) is only as resilient as the subnets you give it, so give it subnets in two AZs.</li>
+              <li><strong>DynamoDB:</strong> nothing visible. Tables are Regional and DynamoDB stores the data across several AZs; that is also why Part 3's RPO was zero.</li>
+              <li><strong>S3:</strong> nothing visible. S3 Standard stores objects across at least three AZs. (One Zone-IA would be the exception: it lives in one AZ.)</li>
+              <li><strong>SNS and SQS:</strong> nothing visible. Both are Regional; SQS stores messages redundantly across many servers. Plays published during the event are delivered.</li>
+              <li><strong>Aurora:</strong> the one real gap. The data is safe (the cluster volume keeps copies across AZs whatever the instances do), but the only instance is in AZ a. Without a reader in another AZ there is nothing to promote. Aurora recovers a failed instance in the same AZ, which cannot happen while that AZ is out, so you would have to create a new instance in another AZ yourself, and that takes far longer than a failover. The public standings route reads Lab 7's DynamoDB snapshot, so the site keeps showing standings; only <code>lab07.py sync</code> fails until there is a writer. The fix, with its cost, is a reader in AZ b (what <code>Session-Proxy</code> adds for a sitting).</li>
+              <li><strong>CloudFront:</strong> nothing visible. It serves from edge locations outside the Region's AZs, and both of its origins (S3 and the API) are Regional.</li>
+            </ul>
+            <p>Pattern for the exam: Regional managed services absorb an AZ loss for you; anything you place in subnets (instances, a database instance, a VPC function) survives only if you placed it in more than one AZ.</p>
+          </div></details>
+      </li>
+    </ol>
+  </section>
+
+  <section class="wide">
+    <h2 id="part-7">Part 7 · The pilot-light plan for us-east-1</h2>
+    <p>A Region-wide event, not an AZ, takes <code>us-west-2</code> away. Pilot light means the data is already replicated to the second Region and always on there, while compute is not running and is created only when needed. AWS's Well-Architected reliability pillar (REL13-BP02) ranks the four strategies by RTO and RPO: backup and restore (RPO in hours, RTO up to a day), pilot light (RPO in minutes, RTO in tens of minutes), warm standby (RPO in seconds, RTO in minutes) and multi-site active-active (both near zero). The Lab 1 guardrail allows exactly one other Region, <code>us-east-1</code>, and CDK is already bootstrapped there (Lab 0).</p>
+    <ol class="steps">
+      <li class="step" id="p7-s1">
+        <h3>Write the plan</h3>
+        <div class="table-wrap"><table class="compare l10-sheet" id="l10-pilot">
+          <thead><tr><th>Question</th><th>Your plan</th></tr></thead>
+          <tbody>
+            <tr><th>What is replicated to us-east-1 already?</th><td><textarea aria-label="replicated" data-k="pl-rep"></textarea></td></tr>
+            <tr><th>What would you add to replicate the data, and what does it cost?</th><td><textarea aria-label="add replication" data-k="pl-add"></textarea></td></tr>
+            <tr><th>What stands by at zero?</th><td><textarea aria-label="standby" data-k="pl-zero"></textarea></td></tr>
+            <tr><th>Which DNS or routing change fails over?</th><td><textarea aria-label="failover" data-k="pl-route"></textarea></td></tr>
+            <tr><th>Which quotas do you check in us-east-1 first?</th><td><textarea aria-label="quotas" data-k="pl-quota"></textarea></td></tr>
+            <tr><th>The runbook, in order</th><td><textarea aria-label="runbook" data-k="pl-run"></textarea></td></tr>
+          </tbody>
+        </table></div>
+        <details class="reveal"><summary>Model answer</summary>
+          <div class="reveal-body">
+            <ul>
+              <li><strong>Replicated already:</strong> the film archive. Lab 6 replicates every new film to <code>courtside-film-replica-&lt;account&gt;-us-east-1</code> with Cross-Region Replication. Nothing else is.</li>
+              <li><strong>To add:</strong> the scores, plays and standings tables as DynamoDB global tables (replicas in us-east-1, billed per replicated write and for storage, nothing per hour); the league database as an Aurora global database, or more cheaply cross-Region copies of its snapshots (backup and restore for that tier, a longer RTO); the site bucket replicated like the film archive.</li>
+              <li><strong>At zero:</strong> the serverless tiers cost nothing idle, so deploy them in us-east-1 now with the same CDK app: the HTTP API, the functions, the topic and queues. Anything that bills by the hour (a fleet, a NAT gateway, a database instance) stays as code, ready to deploy, or as an Auto Scaling group at desired capacity 0. Strictly, the Well-Architected pilot light leaves even serverless compute undeployed; deploying it now costs nothing while idle and moves this tier toward warm standby, which shortens the RTO.</li>
+              <li><strong>Routing:</strong> Courtside has no domain, so the switch is CloudFront: an origin group whose secondary origin is the us-east-1 API (origin failover works for GET, HEAD and OPTIONS, which is all CloudFront forwards to the API), or an update of the origin by the runbook. With a domain, a Route 53 failover record with a health check would do the same.</li>
+              <li><strong>Quotas:</strong> Lambda concurrency and the EC2 vCPU quota in us-east-1 (new accounts start low in every Region), and the Aurora and DynamoDB limits you rely on. Ask for increases before the day you need them.</li>
+              <li><strong>Runbook:</strong> declare the event and decide to fail over; promote the data (global database failover; global tables are already writable); scale up whatever stands at zero; switch the routing; prove it with the checks; tell the league; later, fail back in the reverse order after the data has resynchronised.</li>
+            </ul>
+          </div></details>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x1">Stretch X1 · Zonal shift, the managed way</h2>
+    <p class="lab-part">Optional. Needs <code>Session-GameDay</code> with instances in two AZs. A zonal shift is the managed version of the Part 3 runbook step: it moves the load balancer's traffic away from one AZ for a set time and leaves the group alone. The stack switched on the load balancer's zonal shift integration. You need two terminals.</p>
+    <ol class="steps">
+      <li class="step" id="x1-s1">
+        <h3>Confirm the fleet spans two AZs</h3>
+        <pre data-lang="bash"><code>python tools/lab10.py check gameday</code></pre>
+        <p>A zonal shift works only while the target group has healthy targets in more than one AZ. If the check reports one AZ, wait for the group to rebalance and run it again.</p>
+      </li>
+      <li class="step" id="x1-s2">
+        <h3>Start the stopwatch</h3>
+        <p>In terminal 1:</p>
+        <pre data-lang="bash"><code>python tools/lab10.py drill --label zonal-shift</code></pre>
+        <p>Let it run for half a minute so you have a clean baseline, and leave it running.</p>
+      </li>
+      <li class="step" id="x1-s3">
+        <h3>Shift traffic away from AZ a</h3>
+        <p>In terminal 2, load the variables, then look up the AZ ID. A zonal shift takes the AZ ID, not the name, because AZ names are mapped to physical zones differently in each account.</p>
+        <pre data-lang="bash"><code>eval "$(python tools/lab10.py env)"</code></pre>
+        <pre data-lang="bash"><code>AZ_ID_A=$(aws ec2 describe-availability-zones --zone-names us-west-2a --query 'AvailabilityZones[0].ZoneId' --output text --profile sandbox); echo "$AZ_ID_A"</code></pre>
+        <pre data-lang="bash"><code>SHIFT_ID=$(aws arc-zonal-shift start-zonal-shift --resource-identifier "$ALB_ARN" --away-from "$AZ_ID_A" --expires-in 30m --comment "game day" --query zonalShiftId --output text --profile sandbox); echo "$SHIFT_ID"</code></pre>
+        <p>The shift removes the load balancer's node in that AZ from DNS and stops the other nodes routing to targets there. Watch terminal 1: you should see no errors (not verified by a real run).</p>
+      </li>
+      <li class="step" id="x1-s4">
+        <h3>See where requests land</h3>
+        <p>In terminal 2, ask the fleet six times which instance answered:</p>
+        <pre data-lang="bash"><code>for i in 1 2 3 4 5 6; do curl -s "$FLEET_URL/whoami" | python3 -c 'import json,sys; print(json.load(sys.stdin)["availability_zone"])'; done</code></pre>
+        <div class="expected"><span class="label">Expected (once the shift is in effect)</span><pre data-lang="text" data-nocopy><code>us-west-2b
+us-west-2b
+…</code></pre></div>
+        <p>If you still see <code>us-west-2a</code>, your machine cached the load balancer's old DNS answer: wait a minute and repeat. The group still holds an instance in AZ a; only the traffic moved.</p>
+      </li>
+      <li class="step" id="x1-s5">
+        <h3>End the shift and stop the stopwatch</h3>
+        <p>In terminal 2:</p>
+        <pre data-lang="bash"><code>aws arc-zonal-shift cancel-zonal-shift --zonal-shift-id "$SHIFT_ID" --profile sandbox</code></pre>
+        <p>Run the <code>whoami</code> loop again after a minute: both AZs answer again. Then press Ctrl-C in terminal 1 and note the error count. Without the cancel, the shift would end by itself after 30 minutes.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x2">Stretch X2 · Retries versus no retries</h2>
+    <p class="lab-part">Optional. Needs <code>Session-GameDay</code> with instances in two AZs. Part 3 gave you the row without retries; this repeats the same outage with a client that retries failed writes. You need two terminals.</p>
+    <ol class="steps">
+      <li class="step" id="x2-s1">
+        <h3>Start the stopwatch with retries</h3>
+        <pre data-lang="bash"><code>python tools/lab10.py check gameday</code></pre>
+        <p>Then, in terminal 1:</p>
+        <pre data-lang="bash"><code>python tools/lab10.py drill --label backoff --retries 3</code></pre>
+        <p>Each failed write is retried up to three times, after a random wait that grows each time (exponential backoff with jitter, at most 1 second). Wait for a clean baseline of half a minute.</p>
+      </li>
+      <li class="step" id="x2-s2">
+        <h3>Take AZ a away</h3>
+        <p>In terminal 2:</p>
+        <pre data-lang="bash"><code>python tools/lab10.py outage a</code></pre>
+        <p>Watch terminal 1 for a minute. Writes that needed a retry print <code>(2 tries)</code> or more; a write fails only if all four attempts fail. Then press Ctrl-C in terminal 1 and compare the error count with Part 3's row: retries hide a short outage from the client without making the server any healthier.</p>
+      </li>
+      <li class="step" id="x2-s3">
+        <h3>End the outage and rebalance</h3>
+        <p>Press Ctrl-C in terminal 2, then give the group back both AZs:</p>
+        <pre data-lang="bash"><code>python tools/lab10.py restore az</code></pre>
+        <pre data-lang="bash"><code>python tools/lab10.py check gameday</code></pre>
+        <p>If the check reports one AZ, the group is still rebalancing: run it again after five minutes.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x3">Stretch X3 · A composite alarm</h2>
+    <p class="lab-part">Optional. Needs only <code>Courtside-Ops</code>, so it also works after the wrap-up. A composite alarm watches other alarms' states, so you can page someone only when visitors see errors <em>and</em> functions fail, instead of on each signal alone. It is billed by the hour and is not in the free allowance, so it is not in the stack. The CloudWatch pricing page lists composite alarms at $0.50 per alarm per month (about 0.07 cents an hour, prorated); that figure was not re-checked this session.</p>
+    <ol class="steps">
+      <li class="step" id="x3-s1">
+        <h3>Write the composite alarm</h3>
+        <pre data-lang="bash"><code>aws cloudwatch put-composite-alarm --alarm-name courtside-ops-site-down --alarm-rule 'ALARM("courtside-ops-api-5xx") AND ALARM("courtside-ops-function-errors")' --profile sandbox</code></pre>
+      </li>
+      <li class="step" id="x3-s2">
+        <h3>Fire both alarms by hand and read the composite</h3>
+        <p>Run these three commands right after each other. A state set by hand lasts only until the alarm's next evaluation (about a minute), and the composite needs both in <code>ALARM</code> at once.</p>
+        <pre data-lang="bash"><code>aws cloudwatch set-alarm-state --alarm-name courtside-ops-api-5xx --state-value ALARM --state-reason "game day test" --profile sandbox</code></pre>
+        <pre data-lang="bash"><code>aws cloudwatch set-alarm-state --alarm-name courtside-ops-function-errors --state-value ALARM --state-reason "game day test" --profile sandbox</code></pre>
+        <pre data-lang="bash"><code>aws cloudwatch describe-alarms --alarm-names courtside-ops-site-down --alarm-types CompositeAlarm --query 'CompositeAlarms[0].StateValue' --output text --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>ALARM</code></pre></div>
+        <p>If it says <code>OK</code>, one child already went back: run the three commands again, faster.</p>
+      </li>
+      <li class="step" id="x3-s3">
+        <h3>Delete it</h3>
+        <pre data-lang="bash"><code>aws cloudwatch delete-alarms --alarm-names courtside-ops-site-down --profile sandbox</code></pre>
+        <p>If you keep it, it costs the small monthly fee above, and <code>check all</code> reminds you it exists.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x4">Stretch X4 · The health check that lies</h2>
+    <p class="lab-part">Optional, and the longest stretch: one extra deploy and an instance refresh. Needs <code>Session-GameDay</code>. You make one instance broken but alive (its process runs, but it reads a table that does not exist) and watch what the deep and the shallow health check do with it. You need two terminals.</p>
+    <ol class="steps">
+      <li class="step" id="x4-s1">
+        <h3>Break an instance under the deep check</h3>
+        <p>In terminal 1:</p>
+        <pre data-lang="bash"><code>python tools/lab10.py drill --label liar-deep</code></pre>
+        <p>After a clean baseline, in terminal 2:</p>
+        <pre data-lang="bash"><code>python tools/lab10.py break lying-instance</code></pre>
+        <p>With this fleet's deep check, <code>/health</code> reads the table, so the broken target turns unhealthy within about 20 seconds and the group replaces it: a short burst of 503s, then clean writes. Press Ctrl-C in terminal 1 once the writes are clean again.</p>
+      </li>
+      <li class="step" id="x4-s2">
+        <h3>Deploy the shallow check and replace the instances</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Session-GameDay --profile sandbox -c fault=shallow-health)</code></pre>
+        <p>The new health check lives in the launch template, so running instances keep the old one until they are replaced. An instance refresh replaces them one at a time:</p>
+        <pre data-lang="bash"><code>eval "$(python tools/lab10.py env)"</code></pre>
+        <pre data-lang="bash"><code>aws autoscaling start-instance-refresh --auto-scaling-group-name "$ASG_NAME" --preferences '{"MinHealthyPercentage":50,"InstanceWarmup":120}' --profile sandbox</code></pre>
+        <p>Check its progress every few minutes until the status is <code>Successful</code> (about 10 minutes):</p>
+        <pre data-lang="bash"><code>aws autoscaling describe-instance-refreshes --auto-scaling-group-name "$ASG_NAME" --query 'InstanceRefreshes[0].[Status,PercentageComplete]' --output text --profile sandbox</code></pre>
+      </li>
+      <li class="step" id="x4-s3">
+        <h3>Break it again under the shallow check</h3>
+        <p>In terminal 1:</p>
+        <pre data-lang="bash"><code>python tools/lab10.py drill --label liar-shallow</code></pre>
+        <p>After a clean baseline, in terminal 2:</p>
+        <pre data-lang="bash"><code>python tools/lab10.py break lying-instance</code></pre>
+        <p>About half the writes fail for as long as you watch. Ask the load balancer what it thinks of the targets:</p>
+        <pre data-lang="bash"><code>aws elbv2 describe-target-health --target-group-arn "$TG_ARN" --query 'TargetHealthDescriptions[].[Target.Id,TargetHealth.State]' --output text --profile sandbox</code></pre>
+        <p>Every target is <code>healthy</code>, because <code>/health</code> answers 200 without touching the table. The trade-off: a deep check catches a broken instance, but if the shared dependency itself fails, every target turns unhealthy at once (an ALB then routes to all of them anyway).</p>
+      </li>
+      <li class="step" id="x4-s4">
+        <h3>Undo the break</h3>
+        <p>Press Ctrl-C in terminal 1, then:</p>
+        <pre data-lang="bash"><code>python tools/lab10.py restore lying-instance</code></pre>
+        <p>The fleet still runs the shallow check. The wrap-up destroys it, so there is nothing more to undo; if you want to run X1 or X2 afterwards, deploy without <code>-c fault</code> and refresh the instances again first.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x5">Stretch X5 · Measure an Aurora failover</h2>
+    <p class="lab-part">Optional. Uses Lab 7's <code>Session-Proxy</code>, not <code>Session-GameDay</code>, and bills by the hour while it is up. It adds a reader in AZ b and an RDS Proxy, which is the fix for the Aurora gap in Part 6.</p>
+    <ol class="steps">
+      <li class="step" id="x5-s1">
+        <h3>Deploy the reader and the proxy</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Session-Proxy --profile sandbox)</code></pre>
+        <p>Creating the reader instance takes a while, often ten minutes or more.</p>
+      </li>
+      <li class="step" id="x5-s2">
+        <h3>Load the cluster through the proxy and fail over</h3>
+        <pre data-lang="bash"><code>python tools/lab07.py load --target proxy --failover-after 30</code></pre>
+        <p>It prints one line a second. After 30 seconds it starts a failover: the reader in AZ b becomes the writer. Read the gap in the per-second output: how long no request succeeded.</p>
+      </li>
+      <li class="step" id="x5-s3">
+        <h3>Put the writer back and switch it off</h3>
+        <pre data-lang="bash"><code>python tools/lab07.py failback</code></pre>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk destroy Session-Proxy --profile sandbox)</code></pre>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-8">Part 8 · Wrap up</h2>
+    <ol class="steps">
+      <li class="step" id="p8-s1">
+        <h3>Prove the platform is healthy</h3>
+        <pre data-lang="bash"><code>python tools/lab10.py check all</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Lab 10 · the platform is healthy and nothing broken is left
+  PASS  The platform API answers /api/scores with the season  (HTTP 200, 24 games)
+  PASS  Alarm courtside-ops-api-5xx exists  (OK)
+  PASS  Alarm courtside-ops-function-errors exists  (OK)
+  PASS  Alarm courtside-ops-scoreboard-backlog exists  (OK)
+  PASS  Dashboard courtside-ops exists
+  PASS  No bad write is waiting for repair  (none)
+  PASS  Every final score agrees with gamesim  (&lt;n&gt; final game(s) checked)
+  PASS  The restored copy courtside-scores-restored is gone
+        Lab 7's standings are a snapshot. If you ran python tools/lab07.py sync between the bad write and the repair, run it once more so the standings match the scoreboard again.
+
+All checks pass.</code></pre></div>
+        <p>If you did sync the standings between the bad write and the repair, run <code>python tools/lab07.py sync</code> now (it wakes the paused database for a few minutes). <code>python tools/lab10.py cleanup</code> removes anything left outside CloudFormation: the copy, drill items, the bad-write record, the composite alarm.</p>
+      </li>
+      <li class="step" id="p8-s2">
+        <h3>Switch the drill target off</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk destroy Session-GameDay --profile sandbox --force)
+python tools/courtside.py status</code></pre>
+        <div class="expected"><span class="label">Expected (the end of status)</span><pre data-lang="text" data-nocopy><code>…
+Nothing is billing by the hour. Only the platform is up.</code></pre></div>
+        <p>The destroy takes about 5 minutes (the load balancer and the endpoints). <code>status</code> does not look at DynamoDB tables or alarms, so the restored copy and the composite alarm are covered by <code>check all</code> above, not by <code>status</code>. What stays: <code>Courtside-Ops</code>, three alarms and a dashboard inside the free allowance, so nothing while the account stays within ten alarms and three dashboards. They now watch Courtside for every lab that follows.</p>
+      </li>
+    </ol>
+    <div class="check-yourself">
+      <h3>Say it back</h3>
+      <details class="reveal"><summary>Which of today's failures did replication protect you from, and which did it not?</summary>
+        <div class="reveal-body"><p>Replication across AZs (DynamoDB, a two-AZ group) made the AZ loss cost seconds and no data. It did nothing for the bad write, which it copies faithfully; only point-in-time recovery undid that.</p></div></details>
+      <details class="reveal"><summary>What did the single-AZ group need from a person that the two-AZ group did not?</summary>
+        <div class="reveal-body"><p>A subnet in another AZ. Auto Scaling replaces capacity only inside the AZs it is given, so a one-subnet group has nowhere to go and the outage lasts until someone changes it.</p></div></details>
+      <details class="reveal"><summary>Why does a DynamoDB point-in-time restore have a long RTO even for a tiny table?</summary>
+        <div class="reveal-body"><p>The moment you need is restorable only about five minutes later, and the restore into a new table takes at least about 20 minutes, then you still compare and repair.</p></div></details>
+      <details class="reveal"><summary>Which piece of Courtside is the weak spot in an AZ loss, and what would fix it?</summary>
+        <div class="reveal-body"><p>The Aurora cluster's single instance. A reader in a second AZ gives Aurora something to promote; the data itself was never at risk.</p></div></details>
+    </div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  if (!window.SAA || !SAA.store) { return; }
+  var saved = SAA.store.get("lab10-sheets", {}) || {};
+  Array.prototype.forEach.call(document.querySelectorAll(".l10-sheet [data-k]"), function (field) {
+    var key = field.getAttribute("data-k");
+    if (typeof saved[key] === "string") { field.value = saved[key]; }
+    field.addEventListener("input", function () {
+      saved[key] = field.value;
+      SAA.store.set("lab10-sheets", saved);
+    });
+  });
+})();
+</script>
+</body>
+</html>

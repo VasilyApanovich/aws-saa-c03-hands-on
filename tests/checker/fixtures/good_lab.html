@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lab: fixture · Module 1 · Courtside</title>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>.fx-box { color: var(--accent); }</style>
+</head>
+<body data-root="../../" data-module="m01" data-page="lab">
+<main class="content">
+  <div class="page-head"><p class="eyebrow">Module 1 · Lab</p><h1>Fixture</h1>
+    <ul class="chips"><li class="chip" data-steps-counter>0 steps done</li></ul></div>
+  <section>
+    <div class="callout trap"><span class="label">Not yet run end to end</span><p>This lab was checked without deploying it: the CDK stacks type-check and synthesize, including every fault variant; the templates pass cfn-lint; the Python compiles and its unit tests pass; the AWS CLI parsed every command on this page; and an independent reviewer walked the steps against the code. It has <strong>not</strong> been deployed to a real account. If a step behaves differently from what this page says, treat it as a bug in the lab, not in your understanding, and tell Claude what you saw.</p></div>
+    <h2 id="part-0">Part 0 · Start of every sitting</h2>
+    <ol class="steps">
+      <li class="step" id="p0-s1">
+        <h3>Sign in</h3>
+        <pre data-lang="bash"><code>aws sso login
+source .venv/bin/activate
+aws sts get-caller-identity --profile sandbox --query Account --output text
+python tools/courtside.py ready 01</code></pre>
+        <p>See <a href="#p1-s1">the next step</a>.</p>
+      </li>
+    </ol>
+  </section>
+  <section>
+    <h2 id="part-1">Part 1 · Look around</h2>
+    <ol class="steps">
+      <li class="step" id="p1-s1">
+        <h3>Shell features</h3>
+        <pre data-lang="bash"><code># a comment: aws s3 ls (not a command)
+VPC_ID=$(aws ec2 describe-vpcs --profile sandbox \
+  --filters Name=tag:project,Values=courtside \
+  --query 'Vpcs[0].VpcId' --output text)
+aws ec2 describe-subnets --profile sandbox --filters "Name=vpc-id,Values=$VPC_ID" \
+  --query 'Subnets[].{id: SubnetId, az: AvailabilityZone, public: MapPublicIpOnLaunch}' | head -20
+aws ec2 create-tags --profile sandbox --resources "$VPC_ID" --tags Key=team,Value=falcons &amp;&amp; echo tagged
+cat &lt;&lt;'JSON' &gt; /tmp/policy.json
+{ "aws": "this is a heredoc body, not a command --profile" }
+JSON
+aws iam get-role --profile sandbox --role-name &lt;role-name&gt; --query 'Role.Arn'
+aws s3 ls --profile sandbox
+aws ec2 wait vpc-available --profile sandbox --vpc-ids "$VPC_ID"
+aws organizations list-roots --profile default --query 'Roots[0].Id' --output text
+aws cloudformation describe-stacks --profile sandbox --stack-name Lab01-PlaybookVault \
+  --query "Stacks[0].Outputs[?OutputKey=='VaultBucketName'].OutputValue" --output text
+python tools/referee.py check vault
+(cd infra &amp;&amp; npx cdk deploy Lab01-PlaybookVault --profile sandbox -c solutions=true)
+(cd infra &amp;&amp; npx cdk deploy Session-Demo --profile sandbox)
+less infra/lib/lab01/heist.ts</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>aws something without a profile is fine in expected output</code></pre></div>
+      </li>
+    </ol>
+  </section>
+  <section>
+    <h2 id="wrap-up">Part 2 · Wrap up</h2>
+    <ol class="steps">
+      <li class="step" id="p2-s1">
+        <h3>Prove it, switch the session off, sweep</h3>
+        <pre data-lang="bash"><code>python tools/lab01.py check all
+python tools/courtside.py off
+python tools/courtside.py status</code></pre>
+      </li>
+    </ol>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script>var fx = 1;</script>
+</body>
+</html>

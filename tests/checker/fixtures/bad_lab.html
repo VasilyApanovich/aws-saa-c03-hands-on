@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lab: broken fixture · Module 1 · Courtside</title>
+<link rel="stylesheet" href="https://cdn.example.com/x.css">
+<style>.fx-box { color: #ff0000; }</style>
+</head>
+<body data-root="../../" data-module="m01" data-page="lab">
+<main class="content">
+  <section>
+    <div class="callout trap"><span class="label">Not yet run end to end</span><p>This lab was checked without deploying it: the CDK stacks type-check and synthesize, including every fault variant; the templates pass cfn-lint; the Python compiles and its unit tests pass; the AWS CLI parsed every command on this page; and an independent reviewer walked the steps against the code. It has <strong>not</strong> been deployed to a real account. If a step behaves differently from what this page says, treat it as a bug in the lab, not in your understanding, and tell Claude what you saw.</p></div>
+    <h2 id="part-1">Part 1 · Mistakes</h2>
+    <ol class="steps">
+      <li class="step" id="p1-s1">
+        <h3>Each line has one deliberate mistake</h3>
+        <pre data-lang="bash"><code>aws ec2 describe-vpcs --profile sandbox --vpc-idz vpc-123
+aws ec2 describe-vpcz --profile sandbox
+aws sts get-caller-identity
+aws ec2 describe-vpcs --profile sandbox --query 'Vpcs[0.VpcId'
+aws ec2 describe-vpcs --profile sandbox --query 'Vpcs[0].VpcID'
+aws ec2 create-tags --profile sandbox --resources vpc-1 --tags Key=team,Value
+aws sts assume-role --profile sandbox --role-arn arn:aws:iam::123456789012:role/x
+less infra/lib/lab01/no-such-file.ts
+python tools/referee.py frobnicate
+(cd infra &amp;&amp; npx cdk deploy Lab01-NoSuchStack --profile sandbox)
+(cd infra &amp;&amp; npx cdk deploy Lab01-PlaybookVault --profile sandbox -c fault=no-such-fault)
+aws cloudformation describe-stacks --profile sandbox --stack-name Lab01-PlaybookVault \
+  --query "Stacks[0].Outputs[?OutputKey=='NoSuchOutput'].OutputValue"
+python tools/courtside.py ready 02
+(cd infra &amp;&amp; npx cdk deploy Session-Forgotten --profile sandbox)
+(cd infra &amp;&amp; npx cdk destroy Lab01-PlaybookVault --profile sandbox)
+X=$(aws s3api list-buckets --profile sandbox --query 'Buckets[].Name' | grep x)</code></pre>
+        <p>Jump to <a href="#nowhere">a missing anchor</a>.</p>
+      </li>
+      <li class="step" id="p1-s1"><h3>Duplicate id</h3></li>
+    </ol>
+  </section>
+</main>
+<script>var broken = ;</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+[
+  {
+    "Sid": "OnlyCourtsideDistributionReads",
+    "Effect": "Allow",
+    "Principal": { "Service": "cloudfront.amazonaws.com" },
+    "Action": "s3:GetObject",
+    "Resource": "arn:aws:s3:::__SITE_BUCKET__/*",
+    "Condition": {
+      "StringEquals": {
+        "AWS:SourceArn": "arn:aws:cloudfront::__ACCOUNT__:distribution/__DISTRIBUTION_ID__"
+      }
+    }
+  }
+]

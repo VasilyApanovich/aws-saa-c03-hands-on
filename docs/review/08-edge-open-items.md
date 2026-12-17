@@ -1,0 +1,10 @@
+## Resolved
+- quiz-data.js m08-q06, Global Accelerator distractor relied on an implied budget limit: the stem now says the budget rules out a load balancer "or any other service with an hourly charge", and the GA explanation points back to that. node --check passes.
+- cheatsheet.html "Newer features" could list CloudFront Anycast static IPs and ACM exportable certificates: no change. Nothing on the page is wrong, and both features came after the 2022 exam, so they are optional extras and not exam content.
+- decisions.html, Lambda@Edge "Runs at: Regional edge caches": confirmed correct. AWS says Lambda@Edge always runs at the regional edge caches, even for viewer triggers. CloudFront Functions run at the edge locations (PoPs). Source: https://aws.amazon.com/blogs/networking-and-content-delivery/charting-the-life-of-an-amazon-cloudfront-request/ and https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-functions-choosing.html
+- concepts.html alias table, "No charge for queries to alias records that point at AWS resources" was too broad: reworded to free queries for alias A/AAAA records that point at supported AWS resources (ELB, CloudFront, S3 website, API Gateway, Global Accelerator and others). An alias to another record in the same zone is still charged. Source: https://aws.amazon.com/route53/pricing/
+- tools/render_diagrams.py missed `class="diagram ed-fig"` figures: already fixed (the regex now matches `diagram[^"]*`). All 5 concepts figures render.
+- concepts.html Global Accelerator diagram, client-to-anycast line had no arrowhead: added a neutral arrowhead marker (ed-arr-ga-n). Re-rendered and checked.
+
+## Still open
+- concepts.html line ~676, Route 53 widget, IP-based + down case: AWS docs confirm that the default "*" record answers queries that match no CIDR block. They do not say what Route 53 returns when that default record is the only match and its health check fails, and the IP-based pages do not cover it. The widget is worded so it makes no claim about this. A human should test it or find a source.

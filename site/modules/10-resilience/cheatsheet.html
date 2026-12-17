@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheat sheet · Module 10 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the cheat sheet. Prefix: cs- */
+  .cs-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 12px; }
+  .cs-tools p { margin: 0; font-size: 13px; color: var(--muted); }
+  .cs-abbr { margin: 0 0 16px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .cs-abbr b { color: var(--text); font-weight: 650; }
+
+  .cs-grid { column-count: 2; column-gap: 14px; }
+  .cs-card {
+    display: inline-block; width: 100%; margin: 0 0 14px; padding: 12px 14px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    font-size: 13.5px; line-height: 1.45;
+    break-inside: avoid; page-break-inside: avoid; -webkit-column-break-inside: avoid;
+  }
+  .cs-card h2 { margin: 0 0 8px; padding: 0; font-size: 12.5px; line-height: 1.3; letter-spacing: .07em; text-transform: uppercase; color: var(--accent-text); }
+  .cs-card p { margin: 0 0 6px; }
+  .cs-card > :last-child { margin-bottom: 0; }
+  .cs-card ul, .cs-card ol { margin: 0 0 6px; padding-left: 18px; }
+  .cs-card li { margin: 3px 0; }
+  .cs-card code { font-size: .86em; padding: 1px 3px; }
+  .cs-card table { font-size: 12.5px; }
+  .cs-card th, .cs-card td { padding: 4px 6px; }
+  .cs-card thead th { font-size: 10.5px; }
+  .cs-card tbody th { white-space: normal; font-weight: 650; }
+  .cs-card tbody tr:last-child > th { border-bottom: 0; }
+  .cs-card .table-wrap { margin: 0 0 6px; }
+  .cs-note { font-size: 12px; color: var(--muted); }
+  .cs-yes { color: var(--allow); font-weight: 650; }
+  .cs-no { color: var(--deny); font-weight: 650; }
+
+  .cs-kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; margin: 0; }
+  .cs-kv dt { font-family: var(--mono); font-size: 11.5px; white-space: nowrap; align-self: baseline; }
+  .cs-kv dd { margin: 0; }
+  .cs-num dt { font-family: var(--font); font-size: 13px; font-weight: 700; color: var(--accent-text); text-align: right; }
+
+  .cs-card.cs-new { border-left: 4px solid var(--new); }
+  .cs-card.cs-new h2 { color: var(--new); }
+  .cs-card.cs-trap { border-left: 4px solid var(--deny); }
+  .cs-card.cs-trap h2 { color: var(--deny); }
+
+  @media (max-width: 720px) {
+    .cs-grid { column-count: 1; }
+    .cs-kv dt { white-space: normal; }
+  }
+
+  @media print {
+    @page { margin: 7mm; }
+    .cs-noprint { display: none !important; }
+    .page-head .lede, .page-head .chips { display: none; }
+    .page-head .eyebrow { font-size: 6.5pt; margin: 0; }
+    h1 { font-size: 13pt; margin: 0 0 3pt; }
+    .cs-abbr { font-size: 5.8pt; line-height: 1.25; margin: 0 0 4pt; }
+    .cs-grid { column-count: 3; column-gap: 6pt; }
+    .cs-card { font-size: 6.5pt; line-height: 1.24; margin: 0 0 4pt; padding: 4pt 6pt; border-radius: 3pt; }
+    .cs-card h2 { font-size: 6.3pt; margin: 0 0 2pt; }
+    .cs-card p { margin: 0 0 2pt; }
+    .cs-card ul, .cs-card ol { margin: 0 0 2pt; padding-left: 10pt; }
+    .cs-card li { margin: .8pt 0; }
+    .cs-card code { padding: 0 1.5pt; }
+    .cs-card table { font-size: 6.1pt; }
+    .cs-card th, .cs-card td { padding: 1.5pt 3pt; }
+    .cs-card thead th { font-size: 5.4pt; letter-spacing: 0; }
+    .cs-card .table-wrap { margin: 0 0 2pt; overflow: visible; }
+    .cs-card .chip { font-size: 5.4pt; padding: 0 3pt; }
+    .cs-note { font-size: 5.9pt; }
+    /* definition lists run inline in print: one entry per line */
+    .cs-kv { display: block; }
+    .cs-kv dt, .cs-kv dd { display: inline; }
+    .cs-kv dt { font-size: 6pt; white-space: normal; }
+    .cs-kv dt::after { content: "\00a0\00a0"; }
+    .cs-kv dd::after { content: ""; display: block; margin-bottom: .8pt; }
+    .cs-num dt { font-size: 6.5pt; text-align: left; }
+  }
+</style>
+</head>
+<body data-root="../../" data-module="m10" data-page="cheatsheet">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 10 · Cheat sheet</p>
+    <h1>Resilience and disaster recovery on one page</h1>
+    <p class="lede">The Module 10 facts worth rereading the night before the exam. No explanations here; follow anything surprising back to the mental-model page.</p>
+    <ul class="chips"><li class="chip">About 5 min</li><li class="chip">Reference</li><li class="chip accent">Exam task 2.2</li><li class="chip">Domain 2 · 26% of the exam</li></ul>
+  </div>
+
+  <section class="wide">
+    <div class="cs-tools cs-noprint">
+      <button class="btn small" type="button" id="cs-print">Print this page</button>
+      <p>Laid out to print on one sheet: three columns, light theme.</p>
+    </div>
+
+    <p class="cs-abbr"><b>Abbreviations.</b> <b>RPO</b> recovery point objective · <b>RTO</b> recovery time objective · <b>DR</b> disaster recovery · <b>AZ</b> Availability Zone · <b>DRS</b> AWS Elastic Disaster Recovery · <b>MGN</b> Application Migration Service · <b>CRR</b> Cross-Region Replication · <b>RTC</b> Replication Time Control · <b>PITR</b> point-in-time recovery · <b>ARC</b> Application Recovery Controller · <b>FIS</b> Fault Injection Service · <b>TTL</b> time to live · <b>ELB</b> Elastic Load Balancing · <b>ASG</b> Auto Scaling group</p>
+
+    <div class="cs-grid">
+
+      <article class="cs-card">
+        <h2 id="words">Four words, four meanings</h2>
+        <dl class="cs-kv">
+          <dt>Availability</dt><dd>Share of time the service works. Raised by redundancy and fast recovery.</dd>
+          <dt>Durability</dt><dd>Odds the data survives. S3 is designed for 11 nines; durable data can still be unavailable.</dd>
+          <dt>Fault tolerance</dt><dd>No interruption at all when a part fails. Costs more than high availability.</dd>
+          <dt>Scalability</dt><dd>Handles more load by adding capacity. Not the same as surviving failure.</dd>
+        </dl>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="rpo-rto">RPO and RTO</h2>
+        <ul>
+          <li><strong>RPO</strong>: data you may lose, in time. Set by how often you copy.</li>
+          <li><strong>RTO</strong>: time you may be down. Set by how much is already running.</li>
+          <li>Lower either one and the running cost rises.</li>
+          <li>Pick the cheapest strategy that meets <em>both</em>.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="strategies">DR strategies, cheapest first</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Strategy</th><th>Running in DR Region</th><th>RPO / RTO</th></tr></thead>
+          <tbody>
+            <tr><th>Backup and restore</th><td>Backups only</td><td>Hours / hours</td></tr>
+            <tr><th>Pilot light</th><td>Data live, compute off</td><td>Seconds-minutes / tens of minutes</td></tr>
+            <tr><th>Warm standby</th><td>Full stack, small</td><td>Seconds-minutes / minutes</td></tr>
+            <tr><th>Multi-site</th><td>Full stack, serving</td><td>Near zero / near zero</td></tr>
+          </tbody>
+        </table></div>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="scope">Failure scope to fix</h2>
+        <dl class="cs-kv">
+          <dt>Instance</dt><dd>Auto Scaling health checks, load balancer</dd>
+          <dt>AZ</dt><dd>Multi-AZ database, ASG and ELB across 2+ AZs</dd>
+          <dt>Region</dt><dd>Cross-Region replication plus Route 53 or Global Accelerator</dd>
+          <dt>Mistake</dt><dd>PITR, snapshots, AWS Backup; replicas copy the mistake</dd>
+        </dl>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="where">Where things live</h2>
+        <dl class="cs-kv">
+          <dt>AZ</dt><dd>Subnet, EBS volume, instance store, cluster placement group</dd>
+          <dt>Regional</dt><dd>VPC, ELB, ASG, Aurora cluster, S3 bucket</dd>
+          <dt>Global</dt><dd>IAM, Route 53, CloudFront, Global Accelerator</dd>
+        </dl>
+        <ul>
+          <li>An ELB or ASG never spans Regions. Multi-Region = one stack per Region, joined by Route 53 or Global Accelerator.</li>
+          <li>Default high-availability answer: several AZs in one Region. Go multi-Region only when the requirement names a Region outage or global users, because it costs far more.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="replication">Cross-Region data</h2>
+        <dl class="cs-kv">
+          <dt>Aurora Global DB</dt><dd>Storage-level, typically about 1 s lag; secondaries read-only until promoted</dd>
+          <dt>RDS replica</dt><dd>Cross-Region read replica; promote manually</dd>
+          <dt>DynamoDB</dt><dd>Global tables: every Region writable, last writer wins (2025: optional multi-Region strong consistency)</dd>
+          <dt>S3</dt><dd>CRR needs versioning on both buckets; new objects only (Batch Replication for existing); RTC: 15 min commitment</dd>
+          <dt>EBS / AMI</dt><dd>Copy snapshots and AMIs to another Region</dd>
+        </dl>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="backup">AWS Backup</h2>
+        <ul>
+          <li>Backup plans: schedule, retention, lifecycle to cold storage.</li>
+          <li>Many services in one policy: EC2, EBS, RDS, Aurora, DynamoDB, EFS, FSx, S3 and more.</li>
+          <li>Cross-Region and cross-account copy; org-wide backup policies through AWS Organizations.</li>
+          <li><strong>Vault Lock</strong>: compliance mode cannot be removed after its grace period, even by root.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="pitr">Point-in-time recovery</h2>
+        <dl class="cs-kv cs-num">
+          <dt>35 days</dt><dd>Max retention for RDS automated backups and DynamoDB PITR</dd>
+          <dt>New</dt><dd>Restore always creates a new instance or table; repoint the app</dd>
+        </dl>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="failover">Moving traffic</h2>
+        <dl class="cs-kv">
+          <dt>Route 53</dt><dd>Failover routing plus health checks; clients move after the TTL</dd>
+          <dt>Global Accelerator</dt><dd>Static anycast IPs, failover in seconds, TCP/UDP</dd>
+          <dt>ELB</dt><dd>Across AZs in one Region</dd>
+          <dt>RDS Multi-AZ</dt><dd>Automatic, same DNS endpoint, typically 1-2 min</dd>
+          <dt>Aurora</dt><dd>Promotes a replica; cluster endpoint follows the writer</dd>
+        </dl>
+        <ul>
+          <li><strong>Active-active</strong>: every site serves (weighted, latency, geolocation… with health checks); a failure just removes one.</li>
+          <li><strong>Active-passive</strong>: failover routing; the standby takes traffic only when the primary fails health checks.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="drs">Server-level DR</h2>
+        <ul>
+          <li><strong>Elastic Disaster Recovery</strong>: continuous block replication to a cheap staging area; launches full instances on failover; RPO seconds, RTO minutes; supports failback.</li>
+          <li><strong>MGN</strong>: same idea for a one-time migration.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="iac">Recovery as code</h2>
+        <ul>
+          <li>CloudFormation or CDK rebuilds the stack the same way every time.</li>
+          <li>StackSets deploy one template to many accounts and Regions.</li>
+          <li>Golden AMIs and launch templates make instances replaceable.</li>
+          <li>Raise service quotas in the DR Region in advance.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="legacy">No-code-change hardening</h2>
+        <dl class="cs-kv">
+          <dt>RDS Proxy</dt><dd>Connection pooling, faster failover</dd>
+          <dt>ElastiCache</dt><dd>Absorbs repeated reads; needs cache code</dd>
+          <dt>SQS</dt><dd>Buffers spikes, survives consumer outage; producer must be changed to send to the queue</dd>
+          <dt>Auto Scaling</dt><dd>Replaces and adds instances</dd>
+        </dl>
+      </article>
+
+      <article class="cs-card">
+        <h2 id="observe">Observability</h2>
+        <dl class="cs-kv">
+          <dt>Metrics/alarms</dt><dd>Act on health: scale, fail over, notify</dd>
+          <dt>Composite alarm</dt><dd>AND/OR of other alarms; less noise</dd>
+          <dt>Logs</dt><dd>Metric filters, Logs Insights</dd>
+          <dt>X-Ray</dt><dd>One request across services</dd>
+          <dt>CloudTrail</dt><dd>Who called which API</dd>
+        </dl>
+      </article>
+
+      <article class="cs-card cs-trap">
+        <h2 id="traps">Traps</h2>
+        <ul>
+          <li>Multi-AZ never survives a Region failure.</li>
+          <li>RDS read replicas do not fail over automatically.</li>
+          <li>Replicas copy deletions; backups undo them.</li>
+          <li>"Cost-effective" means the lowest strategy that meets both targets.</li>
+          <li>Failover records need health checks and short TTLs.</li>
+        </ul>
+      </article>
+
+      <article class="cs-card cs-new">
+        <h2 id="newer">Newer, recognition only</h2>
+        <dl class="cs-kv">
+          <dt>ARC zonal shift</dt><dd>Move load balancer traffic away from one AZ</dd>
+          <dt>Resilience Hub</dt><dd>Score an app against RPO/RTO targets</dd>
+          <dt>FIS</dt><dd>Managed fault-injection experiments</dd>
+          <dt>Vault Lock</dt><dd>Immutable backup vault</dd>
+        </dl>
+      </article>
+
+    </div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  "use strict";
+  /* Print in the light theme whatever the screen theme is, then restore it.
+     Covers both the button and the browser's own Print command. */
+  var root = document.documentElement;
+  var saved = null;
+  var switched = false;
+
+  function toLight() {
+    if (switched) return;
+    saved = root.getAttribute("data-theme");
+    root.setAttribute("data-theme", "light");
+    switched = true;
+  }
+  function restore() {
+    if (!switched) return;
+    if (saved === null) root.removeAttribute("data-theme");
+    else root.setAttribute("data-theme", saved);
+    switched = false;
+  }
+
+  window.addEventListener("beforeprint", toLight);
+  window.addEventListener("afterprint", restore);
+
+  var btn = document.getElementById("cs-print");
+  if (btn) {
+    btn.addEventListener("click", function () {
+      window.print();
+    });
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mental model: EC2, load balancing and Auto Scaling · Module 3 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+/* Page-local styles. Everything is prefixed ec- (EC2). */
+figure.diagram.ec-fig { overflow-x: auto; }
+figure.diagram.ec-fig svg { min-width: 600px; }
+
+.ec-play { margin: 24px 0; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.ec-hint { margin: 0 0 12px; font-size: 14.5px; color: var(--muted); }
+.ec-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 24px; }
+.ec-choices { min-width: 0; margin: 0; padding: 0; border: 0; }
+.ec-choices legend { padding: 0; margin: 14px 0 8px; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ec-choices label { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 6px; font-size: 14.5px; line-height: 1.4; cursor: pointer; }
+.ec-choices input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
+.ec-result { margin-top: 18px; padding: 14px 16px; background: var(--surface-2); border: 1.5px solid var(--border-strong); border-radius: 8px; }
+.ec-result.ec-is-ready { border-color: var(--accent); background: var(--accent-soft); }
+.ec-result h3 { margin: 0 0 6px; font-size: 17px; }
+.ec-result p { margin: 0 0 8px; font-size: 14.5px; }
+.ec-result p:last-child { margin-bottom: 0; }
+.ec-actions { margin-top: 12px; }
+@media (max-width: 480px) { .ec-play { padding: 14px; } }
+</style>
+</head>
+<body data-root="../../" data-module="m03" data-page="concepts">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 3 · Mental model</p>
+    <h1>EC2, load balancing and Auto Scaling</h1>
+    <p class="lede">After this page you can read an instance type, pick a purchase option and a disk for a workload, choose the load balancer from the layer the traffic lives at, and predict what an Auto Scaling group will do when an instance fails or load climbs.</p>
+    <ul class="chips"><li class="chip">About 60 min</li><li class="chip accent">Exam tasks 2.1, 2.2, 3.2, 4.2</li><li class="chip">Feeds the lab</li></ul>
+  </div>
+
+  <section>
+    <p>Amazon Elastic Compute Cloud (EC2) is the oldest compute service on AWS and the one most other services quietly run on. The exam rarely asks how to click through the console. It asks you to match a workload to the right shape of machine, the right way of paying for it, the right disk, the right front door and the right scaling rule. Each of those is a separate decision with its own driver, and this page takes them in the order you would make them.</p>
+    <p>One idea runs through the whole module: <strong>instances are cattle, not pets</strong>. If any single instance can die without anyone noticing, you can buy cheap interruptible capacity, scale out and in freely, and replace instead of repair. Most of the "right answers" in this topic follow from that one design choice.</p>
+  </section>
+
+  <section>
+    <h2 id="instances">Instances, families and type names</h2>
+    <p>An instance is a virtual machine on a physical host in one Availability Zone (AZ). That last part matters more than it looks: an instance lives and dies with its AZ, so resilience never comes from one instance, only from several instances in several AZs.</p>
+
+    <h3>Reading a type name</h3>
+    <p>Every instance type name packs the same four facts. Once you can read it, you can tell from a question's answer options which one is "the memory one" or "the Arm one" without memorising a catalogue.</p>
+
+    <figure class="diagram ec-fig">
+      <svg viewBox="0 0 720 256" role="img" aria-labelledby="fig-ec-name-title">
+        <title id="fig-ec-name-title">Anatomy of the instance type name m7g.2xlarge: family letter m, generation 7, attribute g, size 2xlarge</title>
+        <rect class="d-box-accent" x="140" y="20" width="60" height="50" rx="8"/>
+        <text class="d-title d-mono" x="170" y="51" text-anchor="middle">m</text>
+        <rect class="d-box-info" x="210" y="20" width="60" height="50" rx="8"/>
+        <text class="d-title d-mono" x="240" y="51" text-anchor="middle">7</text>
+        <rect class="d-box-new" x="280" y="20" width="60" height="50" rx="8"/>
+        <text class="d-title d-mono" x="310" y="51" text-anchor="middle">g</text>
+        <text class="d-title d-mono" x="356" y="51" text-anchor="middle">.</text>
+        <rect class="d-box-allow" x="372" y="20" width="160" height="50" rx="8"/>
+        <text class="d-title d-mono" x="452" y="51" text-anchor="middle">2xlarge</text>
+        <path class="d-line" d="M170 70V212M240 70V172M310 70V132M452 70V92"/>
+        <text class="d-allow" x="460" y="100">Size: vCPUs and memory double</text>
+        <text class="d-muted" x="460" y="118">each step (large, xlarge, 2xlarge)</text>
+        <text x="318" y="140">Attributes: g Graviton (Arm), a AMD, i Intel,</text>
+        <text class="d-muted" x="318" y="158">d local NVMe disk, n extra network</text>
+        <text x="248" y="180">Generation: higher is newer, usually cheaper per unit of work</text>
+        <text class="d-accent" x="178" y="220">Family: m = general purpose</text>
+        <text class="d-muted" x="178" y="238">c compute, r/x memory, i/d storage, p/g/inf accelerators, t burstable</text>
+      </svg>
+      <figcaption>Family tells you the ratio of CPU to memory to storage; size scales all of it together. Changing size within a family is vertical scaling.</figcaption>
+    </figure>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Family</th><th>Shaped for</th><th>Exam signal</th></tr></thead>
+      <tbody>
+        <tr><th>General purpose (m, t)</th><td>Balanced CPU and memory. The t types earn CPU credits while idle and spend them in bursts.</td><td>"Web server", "small app with occasional spikes". A t instance that runs hot all day either throttles or, in unlimited mode, bills extra credits.</td></tr>
+        <tr><th>Compute optimised (c)</th><td>More CPU per GiB of memory.</td><td>Batch processing, video encoding, high-performance computing (HPC), game servers.</td></tr>
+        <tr><th>Memory optimised (r, x, z)</th><td>More memory per vCPU.</td><td>In-memory caches, large relational databases, real-time analytics on big datasets.</td></tr>
+        <tr><th>Storage optimised (i, d, h)</th><td>Large, fast local instance store disks.</td><td>Very high random I/O on local disk: NoSQL databases, data warehousing, distributed file systems that replicate themselves.</td></tr>
+        <tr><th>Accelerated computing (p, g, trn, inf)</th><td>GPUs or custom machine learning chips.</td><td>Model training, inference, graphics rendering.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout new"><span class="label">Newer feature</span><p>AWS Graviton (Arm-based processors, the <code>g</code> in <code>m7g</code>) gives better price-performance for most Linux workloads that can be recompiled or already run on interpreted runtimes like Python and Java. Keep it at recognition level: if a question asks for lower cost at similar performance and nothing ties the workload to x86, Graviton is a reasonable answer.</p></div>
+
+    <h3>AMIs: the template a disk starts from</h3>
+    <p>An Amazon Machine Image (AMI) is a snapshot of a root volume plus launch metadata (architecture, block device mapping, permissions). AMIs are <strong>regional</strong>, because they are backed by EBS snapshots that live in one Region. To launch the same image in another Region you copy the AMI, which copies the snapshots. You can share an AMI with other accounts; if its snapshots are encrypted with a customer managed key, you must also share that key, because the other account has to decrypt the snapshot to create its volume.</p>
+    <p>There is a tradeoff between a <strong>golden AMI</strong> (bake everything in, boot fast) and a <strong>thin AMI plus user data</strong> (install at boot, always current, boots slowly). Auto Scaling cares about this: the longer an instance takes to become useful, the earlier you must scale and the more you lean on warm-up and warm pools later on this page.</p>
+
+    <h3>User data and instance metadata</h3>
+    <p><strong>User data</strong> is a script (or cloud-init config) passed at launch. By default it runs once, as root, on the first boot. It is not a secret store: anyone who can describe the instance attribute can read it, so put secrets in Secrets Manager or Parameter Store and fetch them with the instance role.</p>
+    <p>The <strong>instance metadata service (IMDS)</strong> is a link-local endpoint at <code>169.254.169.254</code> that tells the instance about itself: its ID, AZ, network, and the temporary credentials of its instance profile role. That last item is why it matters for security. A server-side request forgery (SSRF) bug in a web app could trick the server into fetching the credentials URL and returning it to an attacker.</p>
+    <p><strong>IMDSv2</strong> closes that hole by requiring a session: the caller first sends a <code>PUT</code> to get a token, then sends the token in a header on every read. A typical SSRF bug can only make simple <code>GET</code> requests, so it cannot get a token. The token response also has an IP hop limit (one by default in the API; Amazon Linux 2023 AMIs set two so containers can reach it), so a packet that is forwarded through a proxy or an extra container network hop dies before it gets back.</p>
+    <pre data-lang="bash"><code><span class="c"># IMDSv2: get a session token, then use it</span>
+TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" \
+  -H "X-aws-ec2-metadata-token-ttl-seconds: 300")
+curl -s -H "X-aws-ec2-metadata-token: $TOKEN" \
+  http://169.254.169.254/latest/meta-data/placement/availability-zone</code></pre>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Require IMDSv2 (set the metadata option to "required") on every launch template, because it removes the cheapest path from a web bug to your role credentials.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Your in-memory leaderboard cache is running out of RAM on a c-family instance but CPU sits at 15%. What changes?</summary>
+        <div class="reveal-body"><p>Move to a memory-optimised family (r). Going up a size within c would add memory but also pay for CPU you do not use, because size scales both together; changing family changes the ratio.</p></div></details>
+      <details class="reveal"><summary>Why can't you launch an instance in Frankfurt directly from an AMI you built in Oregon?</summary>
+        <div class="reveal-body"><p>AMIs are regional because the snapshots behind them are stored in one Region. Copy the AMI to the other Region first, which copies the snapshots.</p></div></details>
+      <details class="reveal"><summary>How does IMDSv2 defeat a basic SSRF attack?</summary>
+        <div class="reveal-body"><p>It requires a token obtained with a PUT request and sent in a header. A typical SSRF bug can only make the server issue a GET to a URL, so it never obtains the token and the metadata service refuses the read.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="purchasing">Purchasing options</h2>
+    <p>The same instance can cost very different amounts depending on what you promise AWS. Every discount is a trade: you give AWS something it values (a long-term commitment, or the right to take the capacity back), and it lowers the price. Reading purchase questions is about spotting which of those two things the workload can give.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Option</th><th>What you give</th><th>What you get</th><th>Fits</th></tr></thead>
+      <tbody>
+        <tr><th>On-Demand</th><td>Nothing. Pay per second (Linux) with no commitment.</td><td>Full flexibility, highest unit price.</td><td>Short, unpredictable, or new workloads you cannot yet size; the peak above a committed baseline.</td></tr>
+        <tr><th>Savings Plans</th><td>A dollar-per-hour spend commitment for one or three years.</td><td>A discount applied automatically to matching usage. <em>Compute</em> Savings Plans cover any family, size, Region, OS, and also Fargate and Lambda. <em>EC2 Instance</em> Savings Plans are locked to one family in one Region for a deeper discount.</td><td>Steady baseline spend where the shape of the fleet may change.</td></tr>
+        <tr><th>Reserved Instances, standard</th><td>A one- or three-year commitment to specific instance attributes.</td><td>A deep discount. A <em>zonal</em> RI also reserves capacity in that AZ.</td><td>Steady workloads that will not change type; can be sold on the RI Marketplace.</td></tr>
+        <tr><th>Reserved Instances, convertible</th><td>The same commitment, with the right to exchange for other attributes.</td><td>A smaller discount than standard, in exchange for flexibility.</td><td>Steady workloads whose instance family may change during the term.</td></tr>
+        <tr><th>Spot</th><td>The right for AWS to take the instance back with a two-minute warning.</td><td>The largest discount on spare capacity.</td><td>Fault-tolerant, stateless, or checkpointed work: batch, CI, rendering, the scale-out part of a web tier.</td></tr>
+        <tr><th>Dedicated Instances</th><td>A premium for hardware that runs only your account's instances.</td><td>Physical isolation from other customers. You do not see or control the host.</td><td>Compliance that says "single tenant hardware" and nothing more.</td></tr>
+        <tr><th>Dedicated Hosts</th><td>Paying for a whole physical server.</td><td>Visibility of sockets and cores, and control of placement on that host.</td><td>Bring-your-own-licence software licensed per socket or per core (some Windows Server, SQL Server, Oracle licences).</td></tr>
+        <tr><th>On-Demand Capacity Reservations</th><td>On-Demand price for the reserved capacity, whether you use it or not.</td><td>Guaranteed capacity in one AZ, with no term commitment.</td><td>A known event or a disaster-recovery plan that must be able to launch; combine with Savings Plans for a discount.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout why"><span class="label">Why</span><p>Savings Plans and Reserved Instances are <strong>billing constructs</strong>, not machines. Nothing about the running instance changes; the bill simply applies a discounted rate to matching usage. That is why a regional RI or a Savings Plan does not guarantee you can launch anything: only a zonal RI or a Capacity Reservation holds physical capacity.</p></div>
+
+    <h3>Spot interruption</h3>
+    <p>Spot prices move slowly with supply and demand. You no longer bid; you pay the current Spot price, and you can set a maximum you are willing to pay. When AWS needs the capacity back, the instance gets a <strong>two-minute interruption notice</strong> through instance metadata and an Amazon EventBridge event. AWS may also send an earlier <strong>rebalance recommendation</strong> when the risk of interruption rises, which gives you time to move work before the notice. The interruption behaviour can be terminate (default), stop, or hibernate.</p>
+    <p>A <strong>Spot Fleet</strong> or an Auto Scaling group with a mixed instances policy spreads requests over many instance types and AZs. That diversity is the real defence against interruption: the more capacity pools you can use, the less likely all of them reclaim at once.</p>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"The job must finish and cannot be restarted" rules out Spot, however cheap. "The job can be restarted" or "processes messages from a queue" invites it. Look for the word that tells you whether interruption is survivable, not for the word "cost".</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>Dedicated Instance and Dedicated Host both give single-tenant hardware. Only the question about <em>licensing by socket or core</em>, or about controlling placement on a known host, needs a Dedicated Host. Choosing a host for plain compliance pays for more than you need.</p></div>
+
+    <h3>Try it: purchase-option picker</h3>
+    <div class="ec-play" id="ec-picker">
+      <p class="ec-hint">Answer three questions about a Courtside workload. The picker names the option and the reason, the same way you should reason through an exam stem.</p>
+      <div class="ec-controls">
+        <fieldset class="ec-choices">
+          <legend>1. Load pattern</legend>
+          <label><input type="radio" name="ec-shape" value="steady"> Steady, runs around the clock</label>
+          <label><input type="radio" name="ec-shape" value="spiky"> Spiky or seasonal (game nights, playoffs)</label>
+          <label><input type="radio" name="ec-shape" value="short"> Short-lived or unknown (a trial, a one-off)</label>
+        </fieldset>
+        <fieldset class="ec-choices">
+          <legend>2. Can it be interrupted?</legend>
+          <label><input type="radio" name="ec-int" value="yes"> Yes, it can stop and resume or retry</label>
+          <label><input type="radio" name="ec-int" value="no"> No, interruption breaks it</label>
+        </fieldset>
+        <fieldset class="ec-choices">
+          <legend>3. Commitment</legend>
+          <label><input type="radio" name="ec-commit" value="none"> No commitment</label>
+          <label><input type="radio" name="ec-commit" value="flex"> 1 or 3 years, fleet may change</label>
+          <label><input type="radio" name="ec-commit" value="fixed"> 1 or 3 years, same type throughout</label>
+        </fieldset>
+      </div>
+      <div class="ec-result" id="ec-result" aria-live="polite">
+        <h3 id="ec-result-title">Pick an answer to each question</h3>
+        <p id="ec-result-body">The recommendation appears once all three are set.</p>
+      </div>
+      <div class="ec-actions"><button type="button" class="btn small" id="ec-reset">Reset</button></div>
+    </div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>The league runs EC2 now, plans to move half the fleet to Fargate next year, and wants a three-year discount. Which commitment?</summary>
+        <div class="reveal-body"><p>A Compute Savings Plan, because it applies across EC2 families and Regions and also to Fargate and Lambda. An EC2 Instance Savings Plan or a standard RI would stop applying once the workload leaves that instance family.</p></div></details>
+      <details class="reveal"><summary>You have a Compute Savings Plan. Does it guarantee you can launch 50 instances in one AZ during the finals?</summary>
+        <div class="reveal-body"><p>No. Savings Plans only change the price. For guaranteed capacity you need an On-Demand Capacity Reservation (or a zonal RI) in that AZ; the Savings Plan discount still applies to the reserved usage.</p></div></details>
+      <details class="reveal"><summary>What two signals warn a Spot instance before it is reclaimed?</summary>
+        <div class="reveal-body"><p>The rebalance recommendation (an early, best-effort signal that risk is rising) and the two-minute interruption notice. Both appear in instance metadata and as EventBridge events, so an app or an Auto Scaling group can react.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="placement">Placement groups</h2>
+    <p>By default EC2 places your instances wherever capacity is available, which is usually what you want. A placement group lets you say something about the physical relationship between instances: put them close for speed, or apart for safety. Each strategy optimises for one of those and pays for it in the other.</p>
+
+    <figure class="diagram ec-fig">
+      <svg viewBox="0 0 740 270" role="img" aria-labelledby="fig-ec-pg-title">
+        <title id="fig-ec-pg-title">Three placement strategies: cluster packs instances on nearby hardware in one AZ, spread puts each instance on its own rack, partition groups instances into partitions that share no racks</title>
+        <text class="d-title" x="120" y="24" text-anchor="middle">Cluster</text>
+        <rect class="d-zone" x="20" y="38" width="200" height="170" rx="10"/>
+        <text class="d-muted" x="34" y="58">One AZ, low latency</text>
+        <rect class="d-box" x="40" y="74" width="160" height="114" rx="8"/>
+        <text class="d-muted" x="120" y="92" text-anchor="middle">Nearby racks</text>
+        <rect class="d-box-accent" x="54" y="104" width="40" height="28" rx="4"/>
+        <rect class="d-box-accent" x="100" y="104" width="40" height="28" rx="4"/>
+        <rect class="d-box-accent" x="146" y="104" width="40" height="28" rx="4"/>
+        <rect class="d-box-accent" x="54" y="140" width="40" height="28" rx="4"/>
+        <rect class="d-box-accent" x="100" y="140" width="40" height="28" rx="4"/>
+        <rect class="d-box-accent" x="146" y="140" width="40" height="28" rx="4"/>
+        <text class="d-allow" x="120" y="232" text-anchor="middle">Fastest network between nodes</text>
+        <text class="d-deny" x="120" y="250" text-anchor="middle">One failure can hit many</text>
+
+        <text class="d-title" x="370" y="24" text-anchor="middle">Spread</text>
+        <rect class="d-zone" x="260" y="38" width="220" height="170" rx="10"/>
+        <text class="d-muted" x="274" y="58">One or more AZs</text>
+        <rect class="d-box" x="276" y="74" width="56" height="114" rx="6"/>
+        <rect class="d-box" x="342" y="74" width="56" height="114" rx="6"/>
+        <rect class="d-box" x="408" y="74" width="56" height="114" rx="6"/>
+        <rect class="d-box-allow" x="284" y="120" width="40" height="28" rx="4"/>
+        <rect class="d-box-allow" x="350" y="120" width="40" height="28" rx="4"/>
+        <rect class="d-box-allow" x="416" y="120" width="40" height="28" rx="4"/>
+        <text class="d-muted" x="304" y="176" text-anchor="middle">rack</text>
+        <text class="d-muted" x="370" y="176" text-anchor="middle">rack</text>
+        <text class="d-muted" x="436" y="176" text-anchor="middle">rack</text>
+        <text class="d-allow" x="370" y="232" text-anchor="middle">Each instance on its own rack</text>
+        <text class="d-deny" x="370" y="250" text-anchor="middle">Small: few instances per AZ</text>
+
+        <text class="d-title" x="620" y="24" text-anchor="middle">Partition</text>
+        <rect class="d-zone" x="510" y="38" width="220" height="170" rx="10"/>
+        <text class="d-muted" x="524" y="58">Partitions share no racks</text>
+        <rect class="d-box-info" x="526" y="74" width="56" height="114" rx="6"/>
+        <rect class="d-box-info" x="592" y="74" width="56" height="114" rx="6"/>
+        <rect class="d-box-info" x="658" y="74" width="56" height="114" rx="6"/>
+        <text class="d-mono" x="554" y="94" text-anchor="middle">P1</text>
+        <text class="d-mono" x="620" y="94" text-anchor="middle">P2</text>
+        <text class="d-mono" x="686" y="94" text-anchor="middle">P3</text>
+        <rect class="d-box" x="536" y="104" width="36" height="20" rx="3"/>
+        <rect class="d-box" x="536" y="130" width="36" height="20" rx="3"/>
+        <rect class="d-box" x="536" y="156" width="36" height="20" rx="3"/>
+        <rect class="d-box" x="602" y="104" width="36" height="20" rx="3"/>
+        <rect class="d-box" x="602" y="130" width="36" height="20" rx="3"/>
+        <rect class="d-box" x="602" y="156" width="36" height="20" rx="3"/>
+        <rect class="d-box" x="668" y="104" width="36" height="20" rx="3"/>
+        <rect class="d-box" x="668" y="130" width="36" height="20" rx="3"/>
+        <rect class="d-box" x="668" y="156" width="36" height="20" rx="3"/>
+        <text class="d-allow" x="620" y="232" text-anchor="middle">Large fleets, failure-aware</text>
+        <text class="d-muted" x="620" y="250" text-anchor="middle">HDFS, Cassandra, Kafka</text>
+      </svg>
+      <figcaption>Cluster trades fault isolation for network speed; spread trades scale for isolation; partition gives isolation at the level of groups, which is what replicating data stores want.</figcaption>
+    </figure>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Cluster</th><th>Spread</th><th>Partition</th></tr></thead>
+      <tbody>
+        <tr><th>Goal</th><td>Lowest latency, highest throughput between instances.</td><td>No two instances share a rack (own network and power).</td><td>Groups of instances share no racks with other groups.</td></tr>
+        <tr><th>Scope</th><td>One AZ.</td><td>Can span AZs in a Region.</td><td>Can span AZs in a Region.</td></tr>
+        <tr><th>Size</th><td>Large, but launch all at once with one type to avoid capacity errors.</td><td>A hard limit of seven running instances per AZ per group.</td><td>Up to seven partitions per AZ, many instances in each.</td></tr>
+        <tr><th>Use</th><td>Tightly coupled HPC, MPI jobs.</td><td>A handful of critical instances, for example primary and standby nodes.</td><td>Distributed systems that know their topology and replicate across partitions.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout why"><span class="label">Why</span><p>Partition placement exposes the partition number through instance metadata. That is the point: a data store like Cassandra can be told "put replicas in different partitions", and a rack failure then takes out at most one replica of any piece of data.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A simulation needs 10 Gbps-plus between nodes and fails if any node is lost anyway. Which placement group?</summary>
+        <div class="reveal-body"><p>Cluster. The job is already all-or-nothing, so the extra blast radius costs nothing, and the job gains the network performance it needs.</p></div></details>
+      <details class="reveal"><summary>Why can't you put a 40-node web fleet in a spread placement group in one AZ?</summary>
+        <div class="reveal-body"><p>Spread is limited to seven running instances per AZ per group, because each instance must sit on distinct hardware. For large fleets that need rack awareness, use partition.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="storage">Instance storage: EBS and instance store</h2>
+    <p>An instance has two very different kinds of disk. Mixing them up is the most common way to lose data on EC2, so start with where each one physically lives.</p>
+    <ul>
+      <li><strong>Amazon Elastic Block Store (EBS)</strong> volumes are network-attached disks in one AZ, replicated within that AZ. They survive stop, start and (if you choose) termination, and can be detached and attached to another instance in the <em>same AZ</em>.</li>
+      <li><strong>Instance store</strong> is disk physically inside the host. It is very fast and included in the price, but its data is lost when the instance stops, hibernates, terminates, or the underlying disk fails. A reboot keeps it.</li>
+    </ul>
+
+    <h3>EBS volume types</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Type</th><th>Medium</th><th>Performance model</th><th>Fits</th></tr></thead>
+      <tbody>
+        <tr><th>gp3</th><td>SSD</td><td>A baseline of 3,000 IOPS and 125 MiB/s at any size; you buy more IOPS and throughput separately from capacity.</td><td>The default for boot volumes and most workloads.</td></tr>
+        <tr><th>gp2</th><td>SSD</td><td>IOPS grow with size (3 IOPS per GiB); small volumes rely on burst credits.</td><td>Older default. Migrating to gp3 is usually cheaper and removes the burst-credit cliff.</td></tr>
+        <tr><th>io2 Block Express</th><td>SSD</td><td>Provisioned IOPS with sub-millisecond latency and the highest durability of the EBS family.</td><td>Large, latency-sensitive databases that need sustained IOPS beyond what gp3 offers.</td></tr>
+        <tr><th>st1</th><td>HDD</td><td>Throughput optimised: fast sequential reads, slow random I/O.</td><td>Big data, log processing, data warehouse scans. Cannot be a boot volume.</td></tr>
+        <tr><th>sc1</th><td>HDD</td><td>Cold: the lowest cost per GiB, lowest throughput.</td><td>Infrequently read data that must stay on a block device. Cannot be a boot volume.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout why"><span class="label">Why</span><p>The gp2 to gp3 change is the key idea: gp2 tied performance to size, so people bought terabytes they did not need just to get IOPS. gp3 decouples them. If a question describes a small volume that needs more IOPS, gp3 with provisioned IOPS is usually cheaper than a bigger gp2 or a jump to io2.</p></div>
+    <div class="callout new"><span class="label">Newer feature</span><p>gp3 is now the default volume type in many launch paths, and io2 Block Express is the current io2 implementation. EBS snapshot lock (a write-once-read-many lock on snapshots for compliance and ransomware protection) arrived in 2023. Recognise these names; the core exam logic still revolves around gp vs io vs HDD.</p></div>
+
+    <h3>Snapshots, encryption and Multi-Attach</h3>
+    <p><strong>Snapshots</strong> are point-in-time, incremental backups of a volume stored in S3 that AWS manages for you. Incremental means each one stores only changed blocks, yet any single snapshot can restore a full volume because AWS tracks which blocks belong to it. Snapshots are regional: to move a volume to another AZ, create a new volume from the snapshot in that AZ; to move it to another Region, <em>copy the snapshot</em> there first and restore the copy. Amazon Data Lifecycle Manager or AWS Backup schedules them; the Recycle Bin can keep deleted snapshots for a retention period.</p>
+    <p><strong>Encryption</strong> uses AWS Key Management Service (KMS) keys and covers data at rest, data in transit between the instance and the volume, and all snapshots and volumes created from it. You cannot encrypt an existing unencrypted volume in place. The path is: snapshot it, copy the snapshot with encryption on, and create a new volume from the copy. Turning on <em>EBS encryption by default</em> per Region prevents the problem from starting.</p>
+    <p><strong>Multi-Attach</strong> lets one Provisioned IOPS volume (io1 or io2) attach to several Nitro-based instances in the same AZ. The volume does not coordinate writes; the application or a cluster-aware file system must, or the data corrupts.</p>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Several instances in different AZs need to share the same files" is not Multi-Attach. Multi-Attach is one AZ, one volume, cluster-aware software. Shared files across AZs point to Amazon EFS (Module 6).</p></div>
+
+    <h3>Hibernation</h3>
+    <p>Hibernation writes the contents of memory to the encrypted EBS root volume and stops the instance. On start, memory is restored and processes resume where they were, so a slow-to-warm application skips its warm-up. It requires an encrypted EBS root volume large enough to hold RAM, and it must be enabled at launch. Instance store data is still lost, because hibernation is a kind of stop.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A stats job writes scratch files to instance store and the team stops the instance overnight to save money. What happens to the files?</summary>
+        <div class="reveal-body"><p>They are gone. Instance store is tied to the physical host; stopping the instance releases the host. Only a reboot keeps instance store data.</p></div></details>
+      <details class="reveal"><summary>How do you get an encrypted copy of an unencrypted production volume?</summary>
+        <div class="reveal-body"><p>Snapshot the volume, copy the snapshot with encryption enabled and a KMS key, then create a volume from the encrypted copy and swap it in. There is no in-place encryption.</p></div></details>
+      <details class="reveal"><summary>A 200 GiB gp2 volume needs 6,000 IOPS. Cheapest fix?</summary>
+        <div class="reveal-body"><p>Change it to gp3 and provision 6,000 IOPS. The alternatives are a much larger gp2 volume (paying for capacity to get IOPS) or io2 (paying for durability and latency you did not ask for).</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="networking">Network interfaces and Elastic IPs</h2>
+    <p>An <strong>elastic network interface (ENI)</strong> is a virtual network card in one subnet, so in one AZ. It carries the private IP addresses, the security groups, and the MAC address. Every instance has a primary ENI that cannot be detached; you can attach more. Because the ENI holds the identity on the network, moving a secondary ENI from a failed instance to a standby in the same AZ moves its IP address, security groups and MAC with it. That is a classic low-tech failover, and a MAC-bound software licence follows the ENI.</p>
+    <p>An <strong>Elastic IP address</strong> is a static public IPv4 address owned by your account until you release it. You map it to an instance or ENI and can remap it in seconds. Use it only when something truly needs a fixed public IP; for web traffic, a load balancer or DNS name is the better front door, because it does not tie your address to one instance.</p>
+    <div class="callout new"><span class="label">Newer feature</span><p>Since February 2024 AWS charges for every public IPv4 address, attached or not, including Elastic IPs and auto-assigned public IPs. Before that only idle Elastic IPs cost money. The exam may still describe the older rule: an unattached Elastic IP costs money, so release it.</p></div>
+    <p>For performance, <strong>enhanced networking</strong> (the Elastic Network Adapter, ENA) is on by default for current instance types. The <strong>Elastic Fabric Adapter (EFA)</strong> adds operating-system bypass for tightly coupled HPC and machine learning traffic, and pairs naturally with a cluster placement group.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A licensing server checks the MAC address. How do you fail over to a standby instance without a new licence?</summary>
+        <div class="reveal-body"><p>Put the licence on a secondary ENI and move that ENI to the standby instance in the same AZ. The MAC address belongs to the ENI, not to the instance.</p></div></details>
+      <details class="reveal"><summary>Why prefer a load balancer to an Elastic IP for a public web tier?</summary>
+        <div class="reveal-body"><p>An Elastic IP points at one instance at a time, so the tier cannot scale or survive that instance's loss without manual remapping. A load balancer spreads traffic across many instances in several AZs and drops unhealthy ones automatically.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="elb">Elastic Load Balancing</h2>
+    <p>A load balancer is the stable front door that lets instances be replaceable. Clients talk to one DNS name; behind it, targets come and go. Elastic Load Balancing (ELB) offers three current types, and the cleanest way to pick is to ask <strong>at which network layer does the decision need to happen?</strong></p>
+
+    <figure class="diagram ec-fig">
+      <svg viewBox="0 0 760 300" role="img" aria-labelledby="fig-ec-elb-title">
+        <title id="fig-ec-elb-title">Three load balancer types by layer: ALB reads HTTP and routes by host and path, NLB forwards TCP and UDP with static IPs, GWLB sends packets through security appliances and back</title>
+        <defs>
+          <marker id="ec-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ec-arr-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <text class="d-title" x="20" y="28">ALB, layer 7</text>
+        <text class="d-muted" x="20" y="46">reads the HTTP request</text>
+        <rect class="d-box-accent" x="190" y="18" width="150" height="46" rx="8"/>
+        <text class="d-title" x="265" y="46" text-anchor="middle">ALB listener rules</text>
+        <path class="d-line-accent" d="M340 27H470" marker-end="url(#ec-arr-acc)"/>
+        <path class="d-line-accent" d="M340 61H470" marker-end="url(#ec-arr-acc)"/>
+        <text class="d-mono" x="356" y="24">/scores/*</text>
+        <text class="d-mono" x="356" y="76">Host: tide.*</text>
+        <rect class="d-box" x="476" y="12" width="120" height="30" rx="6"/>
+        <text x="536" y="32" text-anchor="middle">Instances</text>
+        <rect class="d-box" x="476" y="46" width="120" height="30" rx="6"/>
+        <text x="536" y="66" text-anchor="middle">Lambda / IPs</text>
+        <text class="d-muted" x="612" y="34">host, path, header,</text>
+        <text class="d-muted" x="612" y="52">query, method</text>
+
+        <text class="d-title" x="20" y="128">NLB, layer 4</text>
+        <text class="d-muted" x="20" y="146">reads IP and port only</text>
+        <rect class="d-box-info" x="190" y="118" width="150" height="46" rx="8"/>
+        <text class="d-title" x="265" y="140" text-anchor="middle">NLB</text>
+        <text class="d-muted" x="265" y="157" text-anchor="middle">static IP per AZ</text>
+        <path class="d-line" d="M340 141H470" marker-end="url(#ec-arr)"/>
+        <text class="d-mono" x="356" y="134">TCP / UDP / TLS</text>
+        <rect class="d-box" x="476" y="124" width="120" height="34" rx="6"/>
+        <text x="536" y="146" text-anchor="middle">EC2, IPs, ALB</text>
+        <text class="d-muted" x="612" y="136">millions of req/s,</text>
+        <text class="d-muted" x="612" y="154">very low latency</text>
+
+        <text class="d-title" x="20" y="228">GWLB, layer 3</text>
+        <text class="d-muted" x="20" y="246">whole IP packets</text>
+        <rect class="d-box-new" x="190" y="218" width="150" height="46" rx="8"/>
+        <text class="d-title" x="265" y="240" text-anchor="middle">GWLB</text>
+        <text class="d-muted" x="265" y="257" text-anchor="middle">GENEVE</text>
+        <path class="d-line" d="M340 232H470" marker-end="url(#ec-arr)"/>
+        <path class="d-line" d="M470 252H340" marker-end="url(#ec-arr)"/>
+        <rect class="d-box" x="476" y="222" width="120" height="40" rx="6"/>
+        <text x="536" y="247" text-anchor="middle">Firewall appliances</text>
+        <text class="d-muted" x="612" y="236">inspect, then return</text>
+        <text class="d-muted" x="612" y="254">to the original path</text>
+      </svg>
+      <figcaption>The higher the layer, the more the load balancer can see and decide; the lower the layer, the less it touches and the faster and more transparent it is.</figcaption>
+    </figure>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Application Load Balancer (ALB)</th><th>Network Load Balancer (NLB)</th><th>Gateway Load Balancer (GWLB)</th></tr></thead>
+      <tbody>
+        <tr><th>Layer</th><td>7: HTTP, HTTPS, gRPC, WebSocket.</td><td>4: TCP, UDP, TLS.</td><td>3: IP packets, encapsulated with GENEVE.</td></tr>
+        <tr><th>Routes by</th><td>Host, path, headers, query string, method, source IP. Can redirect and return fixed responses.</td><td>Protocol and port. Preserves the client source IP for instance targets.</td><td>Flow hashing to keep a flow on one appliance.</td></tr>
+        <tr><th>Targets</th><td>Instances, IP addresses, Lambda functions.</td><td>Instances, IP addresses, an ALB.</td><td>Appliance instances or IPs.</td></tr>
+        <tr><th>Addressing</th><td>DNS name only; its IPs change.</td><td>One static IP per AZ; you can attach Elastic IPs.</td><td>Reached through Gateway Load Balancer endpoints in route tables.</td></tr>
+        <tr><th>TLS</th><td>Terminates TLS (certificates from ACM, SNI for many hosts).</td><td>Terminates TLS, or passes it through untouched to targets.</td><td>Not applicable; it never reads payloads.</td></tr>
+        <tr><th>Typical use</th><td>Web apps, microservices, containers sharing one entry point.</td><td>Extreme throughput, non-HTTP protocols, fixed IPs for allow-lists, PrivateLink services.</td><td>Third-party firewalls, intrusion detection, deep packet inspection.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Need to look inside the HTTP request: ALB. Need a static IP, raw TCP/UDP, TLS passthrough or extreme performance: NLB. Need traffic to flow through appliances transparently: GWLB.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Clients must allow-list a fixed IP address" and "route by URL path" in the same question. An ALB alone has no static IP, so the pattern is an NLB in front of an ALB (the NLB accepts an ALB as a target), or AWS Global Accelerator in front of the ALB (Module 8).</p></div>
+    <div class="callout new"><span class="label">Newer feature</span><p>ALB mutual TLS (2023) authenticates clients by certificate at the load balancer, either verifying against a trust store or passing the certificate to targets. NLBs can now also have security groups. Recognise both; neither changes the basic layer-based choice.</p></div>
+
+    <h3>The settings that come up in questions</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Setting</th><th>What it does</th><th>Why you care</th></tr></thead>
+      <tbody>
+        <tr><th>Cross-zone load balancing</th><td>Each load balancer node spreads traffic across targets in all enabled AZs, not just its own.</td><td>Without it, an AZ with two targets gets the same share as an AZ with eight, so the two are overloaded. On by default for ALB (no inter-AZ charge); off by default for NLB and GWLB, and turning it on there incurs inter-AZ data charges.</td></tr>
+        <tr><th>Health checks</th><td>The target group probes each target (protocol, path, interval, thresholds) and stops sending traffic to failing ones.</td><td>Point the check at a path that proves the app works, not just that the port is open, or broken targets keep receiving traffic.</td></tr>
+        <tr><th>Sticky sessions</th><td>A cookie pins a client to one target for a duration.</td><td>A workaround for apps that keep session state in memory. It unbalances load and loses sessions when the target dies; prefer moving state out (ElastiCache, DynamoDB).</td></tr>
+        <tr><th>Deregistration delay (connection draining)</th><td>When a target is removed, the load balancer stops new requests but lets in-flight ones finish, up to a timeout.</td><td>Avoids cutting off users during scale-in or deployments. Shorten it for short requests so scale-in is faster.</td></tr>
+        <tr><th>Security groups</th><td>Instances allow traffic from the load balancer's security group, not from 0.0.0.0/0.</td><td>Forces all traffic through the load balancer, where TLS, WAF and health checks apply.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>The Comets want <code>/video/*</code> served by one fleet and everything else by another, on one domain. Which load balancer and feature?</summary>
+        <div class="reveal-body"><p>An ALB with path-based listener rules sending each path to its own target group. Only a layer 7 load balancer can see the path.</p></div></details>
+      <details class="reveal"><summary>A partner's firewall only allows two fixed IPs, and the service is plain TCP at very high volume. Which load balancer?</summary>
+        <div class="reveal-body"><p>An NLB with an Elastic IP in each of two AZs. It gives static addresses, handles non-HTTP TCP, and scales to very high throughput with low latency.</p></div></details>
+      <details class="reveal"><summary>Why do users get logged out when a target is terminated, and what fixes it properly?</summary>
+        <div class="reveal-body"><p>Sticky sessions pin users to that target, which held their session in memory. The real fix is stateless targets with session state in an external store, so any target can serve any user.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="asg">Auto Scaling groups</h2>
+    <p>An Auto Scaling group (ASG) keeps a number of instances running and changes that number in response to rules. It does two separate jobs, and questions usually test one of them: <strong>self-healing</strong> (replace instances that fail) and <strong>elastic capacity</strong> (add and remove instances as load changes). Self-healing alone, with min = max = desired = 1, is how you make a single instance recover automatically.</p>
+
+    <figure class="diagram ec-fig">
+      <svg viewBox="0 0 760 290" role="img" aria-labelledby="fig-ec-asg-title">
+        <title id="fig-ec-asg-title">An Auto Scaling group spans two AZs behind an ALB. Desired capacity sits between min and max; a scaling policy driven by a CloudWatch alarm changes desired, and failed health checks replace instances</title>
+        <defs>
+          <marker id="ec-arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ec-arr2-deny" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-deny" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ec-arr2-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-box-accent" x="300" y="14" width="160" height="40" rx="8"/>
+        <text class="d-title" x="380" y="39" text-anchor="middle">ALB</text>
+        <path class="d-line" d="M340 54V96" marker-end="url(#ec-arr2)"/>
+        <path class="d-line" d="M420 54V96" marker-end="url(#ec-arr2)"/>
+
+        <rect class="d-zone" x="180" y="96" width="400" height="120" rx="10"/>
+        <text class="d-muted" x="194" y="116">Auto Scaling group: min 2, desired 4, max 8</text>
+        <rect class="d-zone" x="194" y="126" width="180" height="78" rx="8"/>
+        <text class="d-muted" x="206" y="144">AZ a</text>
+        <rect class="d-box-allow" x="206" y="154" width="70" height="36" rx="5"/>
+        <text x="241" y="177" text-anchor="middle">i-1</text>
+        <rect class="d-box-allow" x="290" y="154" width="70" height="36" rx="5"/>
+        <text x="325" y="177" text-anchor="middle">i-2</text>
+        <rect class="d-zone" x="386" y="126" width="180" height="78" rx="8"/>
+        <text class="d-muted" x="398" y="144">AZ b</text>
+        <rect class="d-box-deny" x="398" y="154" width="70" height="36" rx="5"/>
+        <text x="433" y="177" text-anchor="middle">i-3</text>
+        <rect class="d-box-allow" x="482" y="154" width="70" height="36" rx="5"/>
+        <text x="517" y="177" text-anchor="middle">i-4</text>
+
+        <rect class="d-box-info" x="16" y="120" width="140" height="56" rx="8"/>
+        <text class="d-title" x="86" y="144" text-anchor="middle">CloudWatch</text>
+        <text class="d-muted" x="86" y="162" text-anchor="middle">CPU, requests/target</text>
+        <path class="d-line-accent" d="M156 148H180" marker-end="url(#ec-arr2-acc)"/>
+        <text class="d-accent" x="20" y="200">Policy changes desired</text>
+
+        <rect class="d-box" x="604" y="120" width="140" height="56" rx="8"/>
+        <text class="d-title" x="674" y="144" text-anchor="middle">Launch template</text>
+        <text class="d-muted" x="674" y="162" text-anchor="middle">AMI, type, SG, role</text>
+        <path class="d-line" d="M604 148H580" marker-end="url(#ec-arr2)"/>
+
+        <path class="d-line-deny" d="M433 216V250H310" marker-end="url(#ec-arr2-deny)"/>
+        <text class="d-deny" x="444" y="240">i-3 fails health check</text>
+        <text class="d-muted" x="300" y="254" text-anchor="end">terminate and launch a replacement</text>
+        <text class="d-muted" x="300" y="272" text-anchor="end">to get back to desired = 4</text>
+      </svg>
+      <figcaption>The group continuously compares running healthy instances with desired capacity. Policies move desired between min and max; health checks decide what counts as running.</figcaption>
+    </figure>
+
+    <h3>Launch templates and capacity</h3>
+    <p>A <strong>launch template</strong> describes what to launch: AMI, instance type (or a list), key pair, security groups, IAM instance profile, user data, metadata options. Templates are versioned, and they replaced launch configurations, which cannot be modified and do not support newer features such as mixed instances. <strong>Min</strong> and <strong>max</strong> are fences; <strong>desired</strong> is the target the group drives toward. Scaling policies only ever change desired, and never outside the fences.</p>
+    <p>An ASG spreads instances across the subnets (AZs) you give it and rebalances when one AZ gets more than its share. That is how one group delivers Multi-AZ resilience without you writing anything.</p>
+
+    <h3>Health checks: EC2 vs ELB</h3>
+    <p>By default an ASG uses <strong>EC2 status checks</strong>: is the virtual machine and its host reachable? A web server that has crashed while the VM keeps running passes that check forever. Turning on <strong>ELB health checks</strong> makes the group also treat an instance as unhealthy when the load balancer's target group marks it unhealthy, so a broken app is replaced, not just ignored. A <strong>health check grace period</strong> stops the group from killing instances that are still booting.</p>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"The load balancer stops sending traffic to the failed instance, but the ASG never replaces it." The answer is to switch the ASG health check type to ELB. The load balancer and the ASG each keep their own opinion of health until you connect them.</p></div>
+
+    <h3>Scaling policies</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Policy</th><th>How it decides</th><th>Use when</th></tr></thead>
+      <tbody>
+        <tr><th>Target tracking</th><td>You name a metric and a target (average CPU 50%, ALB requests per target 1,000). The group creates and manages the alarms and adjusts capacity like a thermostat.</td><td>The default choice: a metric that rises and falls in proportion to the number of instances.</td></tr>
+        <tr><th>Step scaling</th><td>You create CloudWatch alarms and define steps: add 1 at 60–70%, add 3 above 80%. Responds in proportion to how far the alarm is breached, and keeps reacting during warm-up.</td><td>You need different-sized responses to different breach sizes, or the metric is not proportional to capacity.</td></tr>
+        <tr><th>Simple scaling</th><td>One alarm, one adjustment, then wait for a cooldown before acting again.</td><td>Legacy. Mostly appears as the wrong answer because it is slow to respond to rising load.</td></tr>
+        <tr><th>Scheduled</th><td>Set min, max or desired at a time or on a cron schedule.</td><td>Load you can predict from the calendar: tip-off at 19:00, or scale to zero at night in development.</td></tr>
+        <tr><th>Predictive</th><td>Machine learning forecasts load from at least a day of history (more is better) and schedules capacity ahead of it.</td><td>Recurring daily or weekly patterns where instances take a while to become ready. Use alongside target tracking for the unexpected.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout why"><span class="label">Why</span><p>Scaling always lags load: an alarm has to see the rise, then the instance has to boot and pass health checks. Every tool in this section either shortens that lag (warm pools, golden AMIs) or acts before the rise (scheduled, predictive). Read questions about "slow to scale" with that in mind.</p></div>
+
+    <h3>Cooldown and warm-up</h3>
+    <p>A <strong>cooldown</strong> (simple scaling, default 300 seconds) pauses further simple-scaling actions after one completes, so the group does not launch a second wave before the first can affect the metric. <strong>Instance warm-up</strong> (target tracking and step scaling) tells the group not to count a new instance's metrics toward the aggregate until it has warmed up, which prevents a booting instance with zero CPU from dragging the average down and triggering a premature scale-in.</p>
+
+    <h3>Lifecycle hooks, instance refresh and warm pools</h3>
+    <ul>
+      <li><strong>Lifecycle hooks</strong> pause an instance in <code>Pending:Wait</code> or <code>Terminating:Wait</code> so you can run setup (pull config, register with something) or teardown (ship logs, drain a queue worker) before it goes in service or away. A hook times out and then continues or abandons according to its default result.</li>
+      <li><strong>Instance refresh</strong> replaces instances in rolling batches after you change the launch template, keeping a minimum healthy percentage in service. It is the built-in way to roll out a new AMI.</li>
+      <li><strong>Warm pools</strong> keep pre-initialised instances stopped (or running, or hibernated) beside the group. Scale-out pulls from the pool and skips the slow first boot, while a stopped instance costs only its EBS storage.</li>
+    </ul>
+
+    <h3>Mixed instances and Spot</h3>
+    <p>A <strong>mixed instances policy</strong> lets one group launch several instance types and combine On-Demand and Spot: for example a base of two On-Demand instances, then 25% On-Demand and 75% Spot above that. Use the <em>price-capacity-optimized</em> Spot allocation strategy so the group picks the pools least likely to be interrupted at a low price. Turn on <strong>Capacity Rebalancing</strong> so the group launches a replacement when it receives a rebalance recommendation, before the interruption arrives.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Cover the always-on baseline with On-Demand capacity discounted by a Savings Plan, and the elastic top with Spot across many instance types. The ASG mixed instances policy is how that sentence becomes configuration.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Load doubles every game night at 19:00 and instances take eight minutes to be ready. Target tracking is always late. What do you add?</summary>
+        <div class="reveal-body"><p>A scheduled action (or predictive scaling) to raise capacity before 19:00, plus a warm pool or a golden AMI to shorten the eight-minute boot. Keep target tracking for unexpected load.</p></div></details>
+      <details class="reveal"><summary>Why does a target tracking policy on ALB requests per target often beat one on CPU for a web tier?</summary>
+        <div class="reveal-body"><p>Requests per target measures the actual demand per instance and moves in direct proportion to instance count. CPU can stay flat while latency rises (the app is waiting on I/O), so scaling on it may never trigger.</p></div></details>
+      <details class="reveal"><summary>Queue workers lose half-processed jobs on scale-in. Which feature fixes this?</summary>
+        <div class="reveal-body"><p>A termination lifecycle hook, which holds the instance in Terminating:Wait while it finishes or hands back its current job, then completes the lifecycle action. Scale-in protection on busy instances is a complementary option.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="scaling-design">Vertical vs horizontal scaling and stateless design</h2>
+    <p><strong>Vertical scaling</strong> means a bigger instance. It needs no code change, but it has a ceiling (the largest size), usually needs a stop and start, and leaves you with one point of failure. <strong>Horizontal scaling</strong> means more instances. It has no practical ceiling, survives the loss of any one instance, and lets you pay for exactly the capacity load needs, but only if any instance can handle any request.</p>
+    <p>That condition is <strong>statelessness</strong>: an instance keeps nothing that the next request needs. Session data goes to ElastiCache or DynamoDB, uploaded files go to S3, shared files go to EFS, and the database runs as its own managed service. Once the web tier is stateless, every other decision on this page gets easier: Spot is safe, scale-in loses nothing, sticky sessions are unnecessary, and instance refresh can replace everything.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Vertical</th><th>Horizontal</th></tr></thead>
+      <tbody>
+        <tr><th>How</th><td>Change instance type (stop, modify, start).</td><td>Add instances behind a load balancer, usually with an ASG.</td></tr>
+        <tr><th>Limit</th><td>The largest instance size.</td><td>Quotas and downstream bottlenecks (often the database).</td></tr>
+        <tr><th>Availability</th><td>Still one instance; downtime during resize.</td><td>Multi-AZ, no single point of failure.</td></tr>
+        <tr><th>Exam signal</th><td>Legacy app that cannot be distributed; database primary needing more memory.</td><td>"Elastic", "highly available", "unpredictable traffic", "pay only for what is used".</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Increase the instance size" is rarely the answer to a high-availability question, because one bigger instance is still one instance in one AZ. It can be the right answer for a performance problem in a component that cannot be scaled out.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>The scouting app stores uploaded clips on the instance's EBS volume. What breaks when you put it in an ASG of four?</summary>
+        <div class="reveal-body"><p>Each instance has its own volume, so a clip uploaded through one instance is invisible on the others, and it vanishes on scale-in if the volume is deleted. Move uploads to S3 (or shared files to EFS) to make the tier stateless.</p></div></details>
+      <details class="reveal"><summary>Name two things a stateless web tier makes safe that a stateful one does not.</summary>
+        <div class="reveal-body"><p>Any two of: Spot capacity, aggressive scale-in, dropping sticky sessions, rolling instance refresh, replacing unhealthy instances without data loss. All of them depend on no instance holding something unique.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="in-the-lab">In the lab</h2>
+    <p>The module lab puts the stats API (Python) on an Auto Scaling group behind an ALB in the arena VPC from Module 2. Each part exercises an idea from this page:</p>
+    <ul>
+      <li><strong>Launch template with IMDSv2 required</strong> and an instance profile: the app reads its AZ from metadata and gets credentials from the role, never from a file.</li>
+      <li><strong>ALB with an ELB-type health check on the ASG</strong>: you break the health endpoint and watch the load balancer drop the target and the group replace it, which shows why the two health opinions must be connected.</li>
+      <li><strong>Target tracking on average CPU</strong>: a load test pushes CPU up, desired capacity climbs, and you see warm-up delay the next step.</li>
+      <li><strong>Kill an instance</strong>: self-healing brings the group back to desired in the same or another AZ.</li>
+      <li><strong>Mixed instances with Spot</strong>: an On-Demand base with Spot above it, several instance types, and Capacity Rebalancing turned on.</li>
+    </ul>
+    <div class="callout cost"><span class="label">Cost</span><p>The ALB bills per hour plus capacity units even with no traffic, and every instance and public IPv4 address bills while it exists. Set the ASG to min 0, desired 0 between sessions, and tear the stack down when the lab is over.</p></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  var root = document.getElementById("ec-picker");
+  if (!root) return;
+  var box = document.getElementById("ec-result");
+  var title = document.getElementById("ec-result-title");
+  var body = document.getElementById("ec-result-body");
+  var reset = document.getElementById("ec-reset");
+
+  function val(name) {
+    var inputs = root.querySelectorAll('input[name="' + name + '"]');
+    for (var i = 0; i < inputs.length; i++) { if (inputs[i].checked) return inputs[i].value; }
+    return null;
+  }
+
+  function recommend(shape, intr, commit) {
+    if (intr === "yes") {
+      if (commit === "none" || shape !== "steady") {
+        return ["Spot Instances", "The workload can survive a two-minute warning, so you can give AWS the right to reclaim capacity and take the deepest discount. Spread across many instance types and AZs, and checkpoint or retry work so an interruption costs little."];
+      }
+      return ["Spot, with a Savings Plan only if a floor must never stop", "Interruptible work is cheapest on Spot even when it runs all year. Commit with a Savings Plan only for the part that must keep running if Spot capacity disappears; a commitment on top of work Spot could carry pays twice."];
+    }
+    if (shape === "short") {
+      if (commit === "none") {
+        return ["On-Demand", "Short or unknown usage cannot justify a one- or three-year commitment, and interruption is not acceptable, so pay per second with no promise. Add an On-Demand Capacity Reservation only if launching at a specific time must be guaranteed."];
+      }
+      return ["On-Demand (reconsider the commitment)", "A commitment pays off only for usage that lasts the whole term. Run On-Demand until the workload has a known, lasting baseline, then commit to that baseline."];
+    }
+    if (shape === "spiky") {
+      if (commit === "none") {
+        return ["On-Demand, scaled by an Auto Scaling group", "The load rises and falls and you do not want a commitment, so pay only for the instances running at each moment. Scale out for peaks and in afterwards. Spot is out because interruption breaks this workload."];
+      }
+      return ["Savings Plan for the baseline, On-Demand for peaks", "Commit only to the capacity that is always running, because a commitment is paid whether used or not. Let the Auto Scaling group add On-Demand instances above that floor for game nights and playoffs."];
+    }
+    if (commit === "none") {
+      return ["On-Demand (commit later if you can)","Steady, uninterruptible usage is the best candidate for a discount, and On-Demand leaves money on the table. If a commitment is truly off the table, stay On-Demand; otherwise a Savings Plan is the natural next step."];
+    }
+    if (commit === "flex") {
+      return ["Compute Savings Plan (or convertible RI)", "Steady usage earns a commitment discount, and a Compute Savings Plan keeps applying when you change family, size, Region, or move to Fargate or Lambda. A convertible Reserved Instance is the older way to buy the same flexibility."];
+    }
+    return ["EC2 Instance Savings Plan or standard Reserved Instance", "Steady usage on one instance family for the whole term earns the deepest commitment discount. Choose a zonal standard RI, or a Capacity Reservation alongside the plan, if the capacity itself must be guaranteed in one AZ."];
+  }
+
+  function update() {
+    var s = val("ec-shape"), i = val("ec-int"), c = val("ec-commit");
+    if (!s || !i || !c) {
+      box.className = "ec-result";
+      title.textContent = "Pick an answer to each question";
+      body.textContent = "The recommendation appears once all three are set.";
+      return;
+    }
+    var r = recommend(s, i, c);
+    box.className = "ec-result ec-is-ready";
+    title.textContent = r[0];
+    body.textContent = r[1];
+    if (window.SAA && SAA.store) { SAA.store.set("m03:picker", { s: s, i: i, c: c }); }
+  }
+
+  root.addEventListener("change", update);
+  reset.addEventListener("click", function () {
+    var inputs = root.querySelectorAll("input[type=radio]");
+    for (var k = 0; k < inputs.length; k++) { inputs[k].checked = false; }
+    if (window.SAA && SAA.store) { SAA.store.set("m03:picker", null); }
+    update();
+  });
+
+  if (window.SAA && SAA.store) {
+    var saved = SAA.store.get("m03:picker", null);
+    if (saved) {
+      var map = { "ec-shape": saved.s, "ec-int": saved.i, "ec-commit": saved.c };
+      for (var n in map) {
+        if (!map.hasOwnProperty(n) || !map[n]) continue;
+        var el = root.querySelector('input[name="' + n + '"][value="' + map[n] + '"]');
+        if (el) el.checked = true;
+      }
+    }
+  }
+  update();
+})();
+</script>
+</body>
+</html>

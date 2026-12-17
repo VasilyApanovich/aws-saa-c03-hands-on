@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision guides · Module 13 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the cross-module decision guides. Prefix: x13- */
+  .x13-q { margin: 18px 0; padding: 18px 20px 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .x13-q-label { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  mark.x13-m { color: var(--text); background: var(--warn-soft); box-shadow: inset 0 -2px 0 var(--warn); padding: 1px 4px; border-radius: 4px; }
+  .x13-options details.reveal > summary { font-weight: 500; align-items: flex-start; }
+  .x13-options .x13-letter { flex: none; font-weight: 700; margin-right: 6px; }
+  .x13-verdict { font-weight: 700; }
+  .x13-ok { color: var(--allow); }
+  .x13-no { color: var(--deny); }
+  table.x13-map td:first-child { font-weight: 600; width: 30%; }
+  table.x13-map td:nth-child(2) { width: 27%; }
+  table.x13-map { min-width: 640px; }
+  table.x13-map tr.x13-dom td { background: var(--surface-2); font-weight: 700; color: var(--accent-text); font-size: 13px; letter-spacing: .05em; text-transform: uppercase; }
+  table.compare { min-width: 560px; }
+  table.compare.x13-cols4 { min-width: 680px; }
+  table.compare.x13-cols5 { min-width: 760px; }
+  .x13-guide { margin-top: 44px; }
+  main table tbody tr:last-child > th { border-bottom: 0; }
+  @media print { table.x13-map, table.compare, table.compare.x13-cols4, table.compare.x13-cols5 { min-width: 0; } }
+</style>
+</head>
+<body data-root="../../" data-module="m13" data-page="decisions">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 13 · Decision guides</p>
+    <h1>The greatest hits: decisions that recur across the whole exam</h1>
+    <p class="lede">Twelve modules of decision guides, boiled down to the ones that come back in every domain. Nothing here is new. Use it in the last week to check that each decision fires fast and for the right reason.</p>
+    <ul class="chips"><li class="chip">About 45 min</li><li class="chip accent">All domains</li><li class="chip">20 confusable pairs</li><li class="chip">12 traps</li></ul>
+  </div>
+
+  <section>
+    <h2 id="how-to-read">How to read any question in the last week</h2>
+    <p>By now you know the services. What costs points at this stage is reading: picking the answer that is true in general instead of the one that fits this scenario's constraint. Every SAA-C03 question has the same anatomy, so run the same four moves every time.</p>
+    <ol>
+      <li><strong>What is being asked for?</strong> Name the thing in five words before you read the options: "cheapest archive for audit logs", "failover for the database tier". This stops the options from redefining the problem for you.</li>
+      <li><strong>Which qualifier?</strong> "Least operational overhead" prefers a managed service. "Most cost-effective" prefers the cheapest option that still meets every stated constraint. "Highly available" prefers Multi-AZ; "fault tolerant" prefers no loss of capacity during a failure. "Most secure" prefers temporary credentials, least privilege and guardrails that sit outside the account.</li>
+      <li><strong>Which phrase rules options out?</strong> Usually one constraint ("without code changes", "within milliseconds", "must keep for seven years", "existing Kafka clients") eliminates two options outright.</li>
+      <li><strong>Eliminate, then compare.</strong> Compare only the survivors, and only on the qualifier.</li>
+    </ol>
+    <div class="callout why"><span class="label">Why</span><p>The distractors on this exam are real features applied to the wrong problem. Read the options first and every one sounds plausible, because every one solves <em>some</em> problem. Reading the question first gives you the yardstick to measure them against.</p></div>
+
+    <h3>One question, worked through</h3>
+    <div class="x13-q">
+      <p class="x13-q-label">Practice scenario, written for this course</p>
+      <p>Courtside's box-score API runs on EC2 instances in an Auto Scaling group behind an Application Load Balancer. During playoff games, read traffic to the RDS for PostgreSQL database rises tenfold and queries slow down. Most reads fetch the same few hundred box scores, which the API returns as identical HTTP responses for every fan; scores that are a few seconds old are acceptable. The team wants to fix this <mark class="x13-m">with the least operational overhead</mark> and <mark class="x13-m">without changing how the application writes data</mark>.</p>
+      <p><strong>Which solution meets these requirements?</strong></p>
+    </div>
+    <div class="x13-options">
+      <details class="reveal"><summary><span class="x13-letter">A.</span><span>Move the database to a larger instance class and turn on storage auto scaling.</span></summary>
+        <div class="reveal-body"><p><span class="x13-verdict x13-no">Works, but misses the pattern.</span> Vertical scaling buys headroom until the next playoff spike, and storage was never the bottleneck. The phrase "the same few hundred box scores" points at caching, which this ignores.</p></div></details>
+      <details class="reveal"><summary><span class="x13-letter">B.</span><span>Add an ElastiCache cluster and change the read path to check the cache first (lazy loading).</span></summary>
+        <div class="reveal-body"><p><span class="x13-verdict x13-no">Close, but not the least overhead here.</span> A cache is the right shape for repeated reads, but it adds a cluster to run and code to change on the read path. Valid on another question; here a simpler option meets every constraint.</p></div></details>
+      <details class="reveal"><summary><span class="x13-letter">C.</span><span>Create RDS read replicas and point the application's read queries at the reader endpoint of the replicas.</span></summary>
+        <div class="reveal-body"><p><span class="x13-verdict x13-no">Fails on the wording.</span> RDS for PostgreSQL (not Aurora) has no single reader endpoint across replicas; each replica has its own endpoint, so you would need routing logic. Read replicas also do nothing for a hot set of identical reads that a cache serves better.</p></div></details>
+      <details class="reveal"><summary><span class="x13-letter">D.</span><span>Put a CloudFront distribution in front of the ALB with a cache behaviour for the box-score paths and a short TTL.</span></summary>
+        <div class="reveal-body"><p><span class="x13-verdict x13-ok">Correct.</span> The hot data is a small set of identical HTTP responses, so caching them at the edge removes most reads before they reach EC2 or the database. It is a managed service, needs no change to the write path, and adds no servers. Short TTLs keep scores fresh enough.</p></div></details>
+    </div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>"The same items are read again and again" means cache. Then let the qualifier choose where: at the edge for HTTP responses, in ElastiCache or DAX for database lookups.</p></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="keyword-map">Master keyword map</h2>
+    <p>Thirty phrases that, on their own, nearly decide a question. Read each row as "if I see this, I expect that, because…".</p>
+    <div class="table-wrap"><table class="x13-map">
+      <thead><tr><th>Phrase in the question</th><th>Points to</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr class="x13-dom"><td colspan="3">Secure (domain 1)</td></tr>
+        <tr><td>"Application on EC2 or Lambda needs to call S3"</td><td>An IAM role (instance profile or execution role)</td><td>Roles deliver temporary credentials automatically; access keys on a server are long-term secrets that leak.</td></tr>
+        <tr><td>"Third party's account" plus "confused deputy"</td><td>Cross-account role with an external ID condition</td><td>Only a role trust policy can require <code>sts:ExternalId</code>, which ties each assume call to one customer.</td></tr>
+        <tr><td>"Even administrators of member accounts must not…"</td><td>Service control policy</td><td>An SCP sits outside the account, so nobody inside it, including the root user, can remove it.</td></tr>
+        <tr><td>"Workforce sign-in to many accounts", "existing corporate directory"</td><td>IAM Identity Center with an external IdP</td><td>One sign-in, permission sets per account, no IAM users to manage.</td></tr>
+        <tr><td>"Customers of the mobile app sign in"</td><td>Cognito user pool (plus identity pool for AWS credentials)</td><td>Identity Center is for your workforce; Cognito is for your application's users.</td></tr>
+        <tr><td>"Rotate database credentials automatically"</td><td>Secrets Manager</td><td>Built-in rotation with Lambda; Parameter Store has no native rotation.</td></tr>
+        <tr><td>"Control and audit who uses the encryption key"</td><td>KMS customer managed key</td><td>You own its key policy and every use appears in CloudTrail; AWS managed keys give you neither the policy nor cross-account use.</td></tr>
+        <tr><td>"Single-tenant HSM", "FIPS 140 Level 3 under our control"</td><td>CloudHSM</td><td>You alone hold the keys in dedicated hardware; KMS is multi-tenant and managed by AWS. On the 2022 exam "FIPS 140-2 Level 3" alone pointed here; KMS HSMs are now FIPS 140-3 Level 3 too, so today single-tenant control is the deciding phrase.</td></tr>
+        <tr><td>"SQL injection", "rate-limit requests per IP"</td><td>AWS WAF on CloudFront, ALB or API Gateway</td><td>WAF inspects layer-7 requests; security groups and NACLs only see ports and addresses.</td></tr>
+        <tr><td>"Find sensitive data (PII) in S3"</td><td>Macie</td><td>Macie classifies object contents; GuardDuty watches behaviour, Inspector scans for vulnerabilities.</td></tr>
+        <tr class="x13-dom"><td colspan="3">Resilient (domain 2)</td></tr>
+        <tr><td>"Decouple", "absorb bursts", "the consumer is slower"</td><td>SQS queue between tiers</td><td>A queue buffers work so each side scales and fails on its own.</td></tr>
+        <tr><td>"One event, several independent consumers"</td><td>SNS fan-out to SQS queues, or EventBridge</td><td>Each consumer gets its own copy and its own queue to fail into.</td></tr>
+        <tr><td>"Exactly-once processing", "strict order"</td><td>SQS FIFO</td><td>Standard queues are at-least-once and best-effort ordered.</td></tr>
+        <tr><td>"Survive the loss of an Availability Zone" for a relational database</td><td>RDS Multi-AZ or Aurora</td><td>Synchronous standby with automatic failover; read replicas are asynchronous and not a failover mechanism by default.</td></tr>
+        <tr><td>"RPO of seconds, RTO under a minute, across Regions"</td><td>Aurora Global Database or DynamoDB global tables</td><td>Storage-level replication across Regions with fast promotion. AWS markets Aurora Global Database at an RPO of about 1 second and an RTO under a minute; the Aurora User Guide more cautiously says RTO "in the order of minutes", so a question may say either.</td></tr>
+        <tr><td>"Lowest cost DR, hours of downtime acceptable"</td><td>Backup and restore (AWS Backup, cross-Region copies)</td><td>Nothing runs in the second Region until you need it.</td></tr>
+        <tr><td>"Core database always running in the DR Region, servers off"</td><td>Pilot light</td><td>Data is live; compute is provisioned at failover.</td></tr>
+        <tr><td>"Route users away from an unhealthy Region"</td><td>Route 53 failover routing with health checks</td><td>DNS answers change when the health check fails.</td></tr>
+        <tr class="x13-dom"><td colspan="3">High-performing (domain 3)</td></tr>
+        <tr><td>"Microsecond reads from DynamoDB"</td><td>DAX</td><td>An in-memory cache that speaks the DynamoDB API, so code barely changes.</td></tr>
+        <tr><td>"Too many database connections from Lambda"</td><td>RDS Proxy</td><td>Pools and reuses connections across many short-lived function instances.</td></tr>
+        <tr><td>"Static IP addresses", "TCP or UDP", "fast regional failover"</td><td>Global Accelerator</td><td>Anycast static IPs on the AWS backbone; CloudFront caches HTTP, it does not give you fixed IPs.</td></tr>
+        <tr><td>"Real-time stream, replay, multiple consumers in order"</td><td>Kinesis Data Streams</td><td>Records are retained and ordered per shard; SQS deletes a message once processed.</td></tr>
+        <tr><td>"Load streaming data into S3 or Redshift with no code"</td><td>Amazon Data Firehose</td><td>Managed delivery with buffering and optional transformation.</td></tr>
+        <tr><td>"Ad hoc SQL on files in S3", "serverless"</td><td>Athena</td><td>Pay per data scanned, nothing to provision; Parquet and partitions cut the scan.</td></tr>
+        <tr><td>"Shared file system for Linux instances across AZs"</td><td>EFS</td><td>NFS, Regional, elastic; EBS attaches to one instance in one AZ.</td></tr>
+        <tr><td>"High-performance computing", "Lustre"</td><td>FSx for Lustre</td><td>Parallel file system, can link to an S3 bucket.</td></tr>
+        <tr class="x13-dom"><td colspan="3">Cost-optimized (domain 4)</td></tr>
+        <tr><td>"Steady usage for one or three years", "any instance family or Fargate or Lambda"</td><td>Compute Savings Plan</td><td>A spend commitment that follows the workload across families, Regions and compute services.</td></tr>
+        <tr><td>"Interruptible", "fault-tolerant batch"</td><td>Spot Instances</td><td>The deepest discount, in exchange for two-minute interruption notices.</td></tr>
+        <tr><td>"Unknown or changing access pattern" on S3</td><td>S3 Intelligent-Tiering</td><td>Moves objects between tiers automatically with no retrieval fees.</td></tr>
+        <tr><td>"Private subnets reach S3 or DynamoDB, cut NAT charges"</td><td>Gateway VPC endpoint</td><td>Free, a route-table entry; NAT gateways charge per GB processed.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="decision-guides">Six cross-domain decision guides</h2>
+
+    <div class="x13-guide">
+      <h3>1. Decoupling and messaging</h3>
+      <div class="table-wrap"><table class="compare x13-cols5">
+        <thead><tr><th></th><th>SQS</th><th>SNS</th><th>EventBridge</th><th>Kinesis Data Streams</th></tr></thead>
+        <tbody>
+          <tr><th>Shape</th><td>Queue, one consumer group pulls</td><td>Topic, pushes to many subscribers</td><td>Event bus with content-based rules</td><td>Ordered, retained stream of records</td></tr>
+          <tr><th>Message after it is read</th><td>Deleted by the consumer</td><td>Not stored</td><td>Not stored (archive optional)</td><td>Kept until retention ends; replayable</td></tr>
+          <tr><th>Ordering</th><td>FIFO queues only</td><td>FIFO topics only</td><td>Not guaranteed</td><td>Per shard</td></tr>
+          <tr><th>Pick it when</th><td>Buffer work between tiers</td><td>Fan out one message to many</td><td>Route events from AWS services or SaaS by pattern</td><td>Real-time analytics, several readers, replay</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>Buffer means SQS, fan-out means SNS (usually into SQS), routing by content or from AWS services means EventBridge, replay and ordering at volume means Kinesis.</p></div>
+    </div>
+
+    <div class="x13-guide">
+      <h3>2. Choosing compute</h3>
+      <div class="table-wrap"><table class="compare x13-cols4">
+        <thead><tr><th></th><th>EC2</th><th>ECS or EKS on Fargate</th><th>Lambda</th></tr></thead>
+        <tbody>
+          <tr><th>You manage</th><td>OS, patching, scaling</td><td>Container image and task size</td><td>Function code only</td></tr>
+          <tr><th>Run time limit</th><td>None</td><td>None</td><td>15 minutes per invocation</td></tr>
+          <tr><th>Traffic shape it suits</th><td>Steady, predictable</td><td>Steady or spiky, long-running services</td><td>Spiky, event-driven, idle often</td></tr>
+          <tr><th>Pick it when</th><td>OS control, licences, special hardware</td><td>Containers without servers to manage</td><td>Short event handlers, least overhead</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>Run longer than 15 minutes rules out Lambda; "Kubernetes" points at EKS; "no servers to manage" with containers points at Fargate; OS access points at EC2.</p></div>
+    </div>
+
+    <div class="x13-guide">
+      <h3>3. Choosing a database</h3>
+      <div class="table-wrap"><table class="compare x13-cols5">
+        <thead><tr><th></th><th>RDS</th><th>Aurora</th><th>DynamoDB</th><th>Redshift</th></tr></thead>
+        <tbody>
+          <tr><th>Data model</th><td>Relational</td><td>Relational (MySQL, PostgreSQL compatible)</td><td>Key-value and document</td><td>Columnar warehouse</td></tr>
+          <tr><th>Built for</th><td>Familiar engines, lift and shift</td><td>Higher throughput, fast failover, Global Database</td><td>Any scale with single-digit millisecond lookups</td><td>Analytics across large data sets</td></tr>
+          <tr><th>High availability</th><td>Multi-AZ standby</td><td>Six copies across three AZs, replicas as failover targets</td><td>Built in across AZs; global tables across Regions</td><td>Automated snapshots, cross-Region snapshot copy</td></tr>
+          <tr><th>Pick it when</th><td>Oracle or SQL Server, or a plain managed engine</td><td>Relational with the best resilience and read scaling</td><td>Known access patterns, serverless, huge scale</td><td>Reporting and BI, complex aggregations</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>Joins and transactions across tables point to relational; known key lookups at scale point to DynamoDB; "analyse years of data" points to Redshift or Athena, never to the transactional database.</p></div>
+    </div>
+
+    <div class="x13-guide">
+      <h3>4. Storage type</h3>
+      <div class="table-wrap"><table class="compare x13-cols5">
+        <thead><tr><th></th><th>S3</th><th>EBS</th><th>EFS</th><th>FSx</th></tr></thead>
+        <tbody>
+          <tr><th>Kind</th><td>Object</td><td>Block</td><td>File (NFS)</td><td>File (SMB, Lustre, ONTAP, OpenZFS)</td></tr>
+          <tr><th>Attached to</th><td>Nothing; reached over HTTPS</td><td>One instance, one AZ (Multi-Attach for io volumes only)</td><td>Many Linux clients across AZs</td><td>Many clients; depends on the flavour</td></tr>
+          <tr><th>Pick it when</th><td>Unlimited objects, static content, data lake, archive</td><td>Boot volumes and databases on EC2</td><td>Shared Linux files, elastic size</td><td>Windows shares, HPC, or NetApp features</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>Windows and SMB or Active Directory means FSx for Windows File Server; shared Linux means EFS; one instance means EBS; everything else at scale is S3.</p></div>
+    </div>
+
+    <div class="x13-guide">
+      <h3>5. Disaster recovery strategies</h3>
+      <div class="table-wrap"><table class="compare x13-cols5">
+        <thead><tr><th></th><th>Backup and restore</th><th>Pilot light</th><th>Warm standby</th><th>Multi-site active-active</th></tr></thead>
+        <tbody>
+          <tr><th>In the DR Region</th><td>Backups only</td><td>Data live, compute off</td><td>Scaled-down full stack, serving</td><td>Full stack, serving traffic</td></tr>
+          <tr><th>RTO and RPO</th><td>Hours</td><td>Tens of minutes</td><td>Minutes</td><td>Near zero</td></tr>
+          <tr><th>Running cost</th><td>Lowest</td><td>Low</td><td>Medium</td><td>Highest</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>Pick the cheapest strategy whose RTO and RPO meet the stated targets. The deciding words are "servers off" (pilot light) versus "running at reduced capacity" (warm standby).</p></div>
+    </div>
+
+    <div class="x13-guide">
+      <h3>6. Getting traffic to users fast</h3>
+      <div class="table-wrap"><table class="compare x13-cols4">
+        <thead><tr><th></th><th>CloudFront</th><th>Global Accelerator</th><th>Route 53 latency routing</th></tr></thead>
+        <tbody>
+          <tr><th>What it does</th><td>Caches HTTP(S) content at edge locations</td><td>Anycast static IPs; traffic rides the AWS backbone</td><td>Answers DNS with the lowest-latency Region</td></tr>
+          <tr><th>Protocols</th><td>HTTP and HTTPS (WebSocket too)</td><td>TCP and UDP</td><td>Anything, it is only DNS</td></tr>
+          <tr><th>Failover speed</th><td>Origin groups on errors</td><td>Seconds, no DNS caching</td><td>Bound by TTLs and client caching</td></tr>
+          <tr><th>Pick it when</th><td>Static or cacheable content, lower origin load</td><td>Gaming, VoIP, fixed IPs for allow-lists</td><td>Cheap multi-Region routing</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>Cacheable means CloudFront; non-HTTP or "static IP" means Global Accelerator; DNS-level choice of Region with no new endpoint means Route 53.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="pairs">Twenty confusable pairs</h2>
+    <p>One or two from every module. Say the distinguishing rule out loud before you open each one.</p>
+    <div class="pairs">
+      <article class="pair" id="pair-m13-scp-vs-iam-policy">
+        <h3>SCP <span class="vs">vs</span> IAM policy</h3>
+        <div class="pair-body"><p>An SCP never grants; it caps what IAM can grant in member accounts, and nobody inside the account can remove it. An IAM policy grants. "Prevent even administrators" means SCP.</p></div>
+      </article>
+      <article class="pair" id="pair-m13-identity-center-vs-cognito">
+        <h3>IAM Identity Center <span class="vs">vs</span> Cognito</h3>
+        <div class="pair-body"><p>Identity Center signs in your workforce to AWS accounts and business apps. Cognito signs in the customers of your application. The word "employees" or "accounts" points at the first; "users of the app" at the second.</p></div>
+      </article>
+      <article class="pair" id="pair-m13-sg-vs-nacl">
+        <h3>Security group <span class="vs">vs</span> network ACL</h3>
+        <div class="pair-body"><p>Security groups are stateful, allow only, on the ENI. NACLs are stateless, ordered, allow and deny, on the subnet. "Block one IP address" needs a NACL deny, because security groups cannot deny.</p></div>
+      </article>
+      <article class="pair" id="pair-m13-gateway-vs-interface-endpoint">
+        <h3>Gateway endpoint <span class="vs">vs</span> interface endpoint</h3>
+        <div class="pair-body"><p>Gateway endpoints exist only for S3 and DynamoDB, are free, and work through a route table. Interface endpoints (PrivateLink) are ENIs, cost per hour and per GB, and serve most other services and access from on premises.</p></div>
+      </article>
+      <article class="pair" id="pair-m13-peering-vs-tgw">
+        <h3>VPC peering <span class="vs">vs</span> Transit Gateway</h3>
+        <div class="pair-body"><p>Peering is one-to-one and non-transitive, with no hourly charge. Transit Gateway is a hub for many VPCs and on-premises links, with per-attachment cost. "Dozens of VPCs" or "transitive routing" means Transit Gateway.</p></div>
+      </article>
+      <article class="pair" id="pair-m13-alb-vs-nlb">
+        <h3>ALB <span class="vs">vs</span> NLB</h3>
+        <div class="pair-body"><p>ALB is layer 7: host and path routing, Lambda targets, WAF. NLB is layer 4: static IPs, extreme throughput, TCP and UDP, TLS passthrough. "Static IP for the load balancer" means NLB.</p></div>
+      </article>
+      <article class="pair" id="pair-m13-ri-vs-sp">
+        <h3>Reserved Instances <span class="vs">vs</span> Savings Plans</h3>
+        <div class="pair-body"><p>Both trade a one- or three-year commitment for a discount. Compute Savings Plans follow you across families, Regions, Fargate and Lambda. Reserved Instances are tied to instance attributes and can reserve capacity in a zone. "Flexibility" means Savings Plans.</p></div>
+      </article>
+      <article class="pair" id="pair-m13-reserved-vs-provisioned-concurrency">
+        <h3>Reserved <span class="vs">vs</span> provisioned concurrency</h3>
+        <div class="pair-body"><p>Reserved concurrency caps and guarantees a share of the account's concurrency, and is free. Provisioned concurrency keeps environments initialised to remove cold starts, and costs money. "Cold start latency" means provisioned.</p></div>
+      </article>
+      <article class="pair" id="pair-m13-sqs-vs-sns">
+        <h3>SQS <span class="vs">vs</span> SNS</h3>
+        <div class="pair-body"><p>SQS stores messages until a consumer pulls and deletes them. SNS pushes each message to every subscriber and keeps nothing. Use both together for durable fan-out.</p></div>
+      </article>
+      <article class="pair" id="pair-m13-visibility-vs-delay">
+        <h3>Visibility timeout <span class="vs">vs</span> delay queue</h3>
+        <div class="pair-body"><p>Visibility timeout hides a message after a consumer receives it, so others do not process it at the same time. A delay hides a new message before anyone can receive it. Duplicate processing points at visibility timeout set shorter than the work.</p></div>
+      </article>
+      <article class="pair" id="pair-m13-standard-ia-vs-onezone-ia">
+        <h3>S3 Standard-IA <span class="vs">vs</span> One Zone-IA</h3>
+        <div class="pair-body"><p>Both are for infrequent access with retrieval fees. One Zone-IA keeps data in one AZ and costs less; choose it only for data you can recreate, such as thumbnails or secondary copies.</p></div>
+      </article>
+      <article class="pair" id="pair-m13-efs-vs-fsx-windows">
+        <h3>EFS <span class="vs">vs</span> FSx for Windows File Server</h3>
+        <div class="pair-body"><p>EFS is NFS for Linux. FSx for Windows is SMB with Active Directory integration and Windows ACLs. The operating system in the question decides it.</p></div>
+      </article>
+      <article class="pair" id="pair-m13-multiaz-vs-read-replica">
+        <h3>Multi-AZ <span class="vs">vs</span> read replica</h3>
+        <div class="pair-body"><p>Multi-AZ is for availability: a synchronous standby that takes over on failure. Read replicas are for read scaling: asynchronous copies you query. "Failover" means Multi-AZ; "offload reporting queries" means replicas.</p></div>
+      </article>
+      <article class="pair" id="pair-m13-dax-vs-elasticache">
+        <h3>DAX <span class="vs">vs</span> ElastiCache</h3>
+        <div class="pair-body"><p>DAX caches DynamoDB only, with almost no code change. ElastiCache caches anything, including relational query results and sessions, but you write the caching logic.</p></div>
+      </article>
+      <article class="pair" id="pair-m13-cloudfront-vs-ga">
+        <h3>CloudFront <span class="vs">vs</span> Global Accelerator</h3>
+        <div class="pair-body"><p>CloudFront caches HTTP content near users. Global Accelerator caches nothing; it gives two static anycast IPs and carries TCP or UDP over the AWS network. Gaming or "fixed IPs" points at Global Accelerator.</p></div>
+      </article>
+      <article class="pair" id="pair-m13-alias-vs-cname">
+        <h3>Route 53 alias <span class="vs">vs</span> CNAME</h3>
+        <div class="pair-body"><p>An alias can sit at the zone apex and points to AWS resources at no query charge. A CNAME cannot sit at the apex. "example.com must point to the load balancer" means alias.</p></div>
+      </article>
+      <article class="pair" id="pair-m13-kms-vs-cloudhsm">
+        <h3>KMS <span class="vs">vs</span> CloudHSM</h3>
+        <div class="pair-body"><p>KMS is managed, multi-tenant and integrated with most services. CloudHSM is a dedicated HSM you control, for single-tenant or specific compliance requirements. Default to KMS unless the question demands dedicated hardware.</p></div>
+      </article>
+      <article class="pair" id="pair-m13-guardduty-vs-inspector">
+        <h3>GuardDuty <span class="vs">vs</span> Inspector</h3>
+        <div class="pair-body"><p>GuardDuty detects threats from activity: logs, DNS, flow data. Inspector finds vulnerabilities in EC2, container images and Lambda code. "Compromised instance talking to a known bad IP" is GuardDuty; "unpatched CVE" is Inspector.</p></div>
+      </article>
+      <article class="pair" id="pair-m13-pilot-vs-warm">
+        <h3>Pilot light <span class="vs">vs</span> warm standby</h3>
+        <div class="pair-body"><p>In pilot light, data replicates but application servers are off. In warm standby, a smaller copy of the whole stack is running and can take traffic at once. Lower RTO costs more.</p></div>
+      </article>
+      <article class="pair" id="pair-m13-kds-vs-firehose">
+        <h3>Kinesis Data Streams <span class="vs">vs</span> Amazon Data Firehose</h3>
+        <div class="pair-body"><p>Data Streams is a stream you consume with your own code, in real time, with replay. Firehose delivers to S3, Redshift, OpenSearch and others with buffering, no consumers to write, and no replay. "Load into S3 with no code" means Firehose.</p></div>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="traps">Twelve traps that cross every domain</h2>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Read replicas for high availability.</strong> RDS read replicas are asynchronous and need promotion. When the question says "automatic failover", it wants Multi-AZ.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Access keys on an instance.</strong> Any option that stores access keys on EC2, in code or in environment variables loses to a role, because roles give temporary credentials that rotate themselves.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>A security group that "denies".</strong> Security groups only allow. To block a specific address, use a NACL deny rule or WAF.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Lambda for long jobs.</strong> A job that runs longer than 15 minutes cannot be one Lambda invocation. Look for Fargate, Batch, or Step Functions splitting the work.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Cheapest storage class without reading retrieval time.</strong> Glacier Deep Archive is cheapest, but retrieval takes hours. "Retrieve within milliseconds" rules it out; Glacier Instant Retrieval fits.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Spot for work that cannot be interrupted.</strong> Spot is the cheapest compute only when the workload tolerates interruption. A stateful database on Spot is a distractor.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Building what a managed service already does.</strong> A cron script on EC2 that copies snapshots loses to AWS Backup or Data Lifecycle Manager when the qualifier is operational overhead.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Multi-AZ answers to a multi-Region question.</strong> Multi-AZ survives a data-centre failure, not a Regional outage. "Another Region" needs cross-Region replication.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>SQS standard where order matters.</strong> Standard queues may deliver out of order and more than once. "Exactly once" or "in order" needs FIFO.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>A NAT gateway for S3 traffic.</strong> Private instances reaching S3 or DynamoDB through NAT pay per GB. A gateway endpoint is free and keeps traffic private.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>CloudTrail versus Config.</strong> CloudTrail records who called which API. Config records what a resource's configuration was and whether it complies. "Who deleted it" is CloudTrail; "was it encrypted last Tuesday" is Config.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Over-engineering for "most cost-effective".</strong> An option that meets every constraint with fewer moving parts beats a more resilient one that the question never asked for. Cost questions punish gold-plating.</p></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+{
+ "$comment": "Lab 11 shot chart. Swap the value to no-snapshot.json to preview the state before publish.",
+ "/api/shots/zones": "zones.json"
+}

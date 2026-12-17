@@ -1,0 +1,807 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mental model: DNS and edge · Module 8 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+/* Page-local styles. Everything is prefixed ed- (edge). */
+figure.diagram.ed-fig { overflow-x: auto; }
+figure.diagram.ed-fig svg { min-width: 600px; }
+figure.diagram.ed-fig svg text { font-size: 13px; }
+figure.diagram.ed-fig svg text.d-title { font-size: 14px; }
+figure.diagram.ed-fig svg text.d-muted, figure.diagram.ed-fig svg text.d-mono { font-size: 12px; }
+
+.ed-play { margin: 24px 0; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.ed-hint { margin: 0 0 12px; font-size: 14.5px; color: var(--muted); }
+.ed-setup { margin: 0 0 14px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; font-size: 14px; }
+.ed-setup p { margin: 0 0 4px; }
+.ed-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 4px 24px; }
+.ed-choices { min-width: 0; margin: 0; padding: 0; border: 0; }
+.ed-choices legend { padding: 0; margin: 14px 0 8px; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ed-choices label { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 6px; font-size: 14.5px; line-height: 1.4; cursor: pointer; }
+.ed-choices input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
+.ed-result { margin-top: 18px; padding: 14px 16px; background: var(--surface-2); border: 1.5px solid var(--border-strong); border-radius: 8px; }
+.ed-result.ed-ok { border-color: var(--allow); background: var(--allow-soft); }
+.ed-result.ed-bad { border-color: var(--deny); background: var(--deny-soft); }
+.ed-answer { margin: 0 0 8px; font: 600 14px var(--mono); overflow-wrap: anywhere; }
+.ed-why { margin: 0; font-size: 14.5px; }
+.ed-terms dt { font-weight: 650; margin-top: 10px; }
+.ed-terms dd { margin: 2px 0 0; }
+@media (max-width: 480px) { .ed-play { padding: 14px; } }
+</style>
+</head>
+<body data-root="../../" data-module="m08" data-page="concepts">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 8 · Mental model</p>
+    <h1>DNS and the edge: Route 53, CloudFront and Global Accelerator</h1>
+    <p class="lede">After this page you can predict which IP address Route 53 hands a user under each routing policy, what CloudFront caches and why, and when a question wants CloudFront, Global Accelerator or plain DNS routing.</p>
+    <ul class="chips"><li class="chip">About 75 min</li><li class="chip accent">Exam task 2.2</li><li class="chip accent">Exam task 3.4</li><li class="chip accent">Exam task 4.4</li><li class="chip">Feeds the lab</li></ul>
+  </div>
+
+  <section>
+    <p>Every service on this page sits <em>in front of</em> your application. None of them runs your code's main logic; they decide which copy of your application a user reaches, how fast, and how much of the work is done before the request ever arrives. That gives you one question to ask of each: <strong>at which moment does it act?</strong></p>
+    <ul>
+      <li><strong>Route 53</strong> acts once, when the client resolves a name. After that it is out of the path, and the client talks directly to whatever IP address it was given.</li>
+      <li><strong>CloudFront</strong> sits in the path of every HTTP request, at an <strong>edge location</strong> near the user (one of hundreds of AWS sites in cities around the world), and can answer from a cached copy without touching your <strong>origin</strong>, the server where your content really lives.</li>
+      <li><strong>Global Accelerator</strong> sits in the path of every packet (TCP or UDP), carrying it from a nearby edge across the AWS network, but it caches nothing.</li>
+    </ul>
+    <p>Most exam questions in this area become easy once you place the requirement on that timeline.</p>
+  </section>
+
+  <section class="wide">
+    <h2 id="dns-basics">DNS in five minutes</h2>
+    <p>If you have only ever used DNS by typing a name into a browser, this section is the background the rest of the page assumes. Nothing in it is specific to AWS.</p>
+
+    <h3>One phone book, split by owner</h3>
+    <p>DNS turns names into IP addresses, but no single server holds every name. The namespace is a tree, read from the right of a name: the <strong>root</strong>, then top-level domains (TLDs) such as <code>.com</code> and <code>.example</code>, then domains such as <code>courtside.example</code>, then names under them such as <code>www.courtside.example</code>. Each level hands the part below it to someone else. The root servers know who runs <code>.example</code>; the <code>.example</code> registry knows who runs <code>courtside.example</code>; the owner of <code>courtside.example</code> answers for everything under it. That hand-off is called <strong>delegation</strong>, and it is written down as NS (name server) records: the <code>.example</code> servers hold NS records for <code>courtside.example</code> that say "ask these name servers".</p>
+    <p>The organisation that runs a top-level domain is its <strong>registry</strong> (Verisign runs <code>.com</code>, for example). You never deal with a registry directly. You buy a domain from a <strong>registrar</strong>, a shop such as Namecheap, GoDaddy or Route 53 itself, and pay it every year. The registrar records you as the owner with the registry and tells the registry which name servers answer for your domain; those become the NS records the registry publishes. The registrar and the company that runs your name servers can be different: buy the name at one, host its DNS at another.</p>
+
+    <figure class="diagram ed-fig">
+      <svg viewBox="0 0 760 300" role="img" aria-labelledby="fig-ed-tree-title">
+        <title id="fig-ed-tree-title">The DNS tree: the root delegates to top-level domains, the .example servers delegate courtside.example to its owner's name servers, and the owner's zone holds the records for every name under courtside.example</title>
+        <defs>
+          <marker id="ed-arr-tree" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ed-arr-tree-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-box" x="300" y="12" width="160" height="46" rx="8"/>
+        <text class="d-title" x="380" y="33" text-anchor="middle">. (the root)</text>
+        <text class="d-muted" x="380" y="50" text-anchor="middle">root servers</text>
+
+        <rect class="d-box" x="90" y="100" width="130" height="46" rx="8"/>
+        <text class="d-title" x="155" y="121" text-anchor="middle">.com</text>
+        <text class="d-muted" x="155" y="138" text-anchor="middle">a registry</text>
+        <rect class="d-box" x="315" y="100" width="130" height="46" rx="8"/>
+        <text class="d-title" x="380" y="121" text-anchor="middle">.org</text>
+        <text class="d-muted" x="380" y="138" text-anchor="middle">a registry</text>
+        <rect class="d-box" x="540" y="100" width="130" height="46" rx="8"/>
+        <text class="d-title" x="605" y="121" text-anchor="middle">.example</text>
+        <text class="d-muted" x="605" y="138" text-anchor="middle">a registry</text>
+
+        <path class="d-line" d="M340 58L170 96" marker-end="url(#ed-arr-tree)"/>
+        <path class="d-line" d="M380 58V96" marker-end="url(#ed-arr-tree)"/>
+        <path class="d-line" d="M420 58L590 96" marker-end="url(#ed-arr-tree)"/>
+
+        <rect class="d-box" x="40" y="196" width="230" height="56" rx="8"/>
+        <text x="155" y="220" text-anchor="middle">other owners' zones</text>
+        <text class="d-muted" x="155" y="238" text-anchor="middle">amazon.com, github.com, …</text>
+        <path class="d-line" d="M155 146V190" marker-end="url(#ed-arr-tree)"/>
+
+        <rect class="d-box-accent" x="370" y="186" width="380" height="104" rx="8"/>
+        <text class="d-title" x="384" y="207">Your zone: courtside.example</text>
+        <text class="d-mono" x="384" y="230">courtside.example</text>
+        <text class="d-mono" x="550" y="230">NS</text>
+        <text class="d-mono" x="605" y="230">ns-1.awsdns-01.com</text>
+        <text class="d-mono" x="384" y="250">courtside.example</text>
+        <text class="d-mono" x="550" y="250">A</text>
+        <text class="d-mono" x="605" y="250">52.10.1.7</text>
+        <text class="d-mono" x="384" y="270">www.courtside.example</text>
+        <text class="d-mono" x="550" y="270">CNAME</text>
+        <text class="d-mono" x="605" y="270">d1.cloudfront.net</text>
+        <path class="d-line-accent" d="M605 146V180" marker-end="url(#ed-arr-tree-a)"/>
+        <text class="d-accent" x="596" y="172" text-anchor="end">delegation (NS records)</text>
+      </svg>
+      <figcaption>Each owner answers only for its own part of the tree. Buying a domain gets you one zone; the parent's NS records point resolvers at your name servers.</figcaption>
+    </figure>
+
+    <p>A <strong>zone</strong> is one owner's part of the tree: the records for one domain and the names under it, answered by that owner's name servers. Those servers are <strong>authoritative</strong>: they have the final word for the zone, where every other server only caches or passes on. You could run them yourself on a VM. A <strong>hosted zone</strong> is a zone whose authoritative name servers Route 53 runs for you: you edit the records, Route 53 answers the questions, for $0.50 a month per zone.</p>
+    <p>A zone always has several authoritative name servers, because if every one of them is unreachable the whole domain disappears from the internet. The DNS standard asks for at least two, and a resolver that gets no answer from one simply tries the next. Route 53 gives every hosted zone four, each under a different top-level domain (names such as <code>ns-123.awsdns-15.com</code>, <code>…awsdns-63.net</code>, <code>…awsdns-20.co.uk</code>, <code>…awsdns-11.org</code>), so trouble at one top-level domain still leaves three reachable. These four are the names you copy to the registrar.</p>
+
+    <h3>What a record looks like</h3>
+    <p>A record has four parts: a <strong>name</strong>, a <strong>type</strong> (what kind of answer it holds), a <strong>TTL</strong> (time to live: how many seconds a resolver may keep the answer in its cache before asking again) and a <strong>value</strong>. One name can carry several records of different types; <code>courtside.example</code> above has both an NS and an A record. The bare domain, <code>courtside.example</code> with nothing in front, is the zone's <strong>apex</strong> (also called the root or naked domain); <code>www.courtside.example</code> is a name under it.</p>
+
+    <h3>The record types in plain words</h3>
+    <dl class="ed-terms">
+      <dt>A and AAAA: a name to an address</dt>
+      <dd>"<code>courtside.example</code> is at <code>52.10.1.7</code>." A holds an IPv4 address, AAAA an IPv6 one. These are the records that end a lookup.</dd>
+      <dt>CNAME: a name to another name</dt>
+      <dd>"Canonical name": this name is really that other name, so look that one up instead. It works like a symlink. It is how you point at something whose IP addresses are not yours to know: <code>www</code> points at <code>d1.cloudfront.net</code>, and CloudFront's own DNS supplies whatever addresses are current. It costs the resolver one extra lookup.</dd>
+      <dt>NS: who answers for a zone</dt>
+      <dd>The name servers that are authoritative for the zone. In the parent zone they delegate; in your own zone they list your own servers. When you buy a domain, these are the names you give the registrar.</dd>
+      <dt>SOA: the zone's header</dt>
+      <dd>"Start of authority": the primary name server, an admin contact, a serial number and some timers. Exactly one per zone, at the apex, created for you.</dd>
+      <dt>MX and TXT</dt>
+      <dd>MX names the servers that receive mail for the domain. TXT holds free text, usually a token that proves you own the domain or a mail policy. Recognise them; the exam does not go deeper.</dd>
+    </dl>
+
+    <h3>Why the apex cannot be a CNAME</h3>
+    <p>The DNS standard says a name that has a CNAME may have <em>no other records</em>: a CNAME says "this name is that other name", so the name cannot also have answers of its own. The apex always holds the zone's SOA and NS records, so the apex can never be a CNAME.</p>
+    <pre><code>www.courtside.example  CNAME  d1.cloudfront.net    allowed: www has no other records
+courtside.example      SOA    …                    always there
+courtside.example      NS     …                    always there
+courtside.example      CNAME  d1.cloudfront.net    not allowed: would sit beside SOA and NS</code></pre>
+    <p>That is a real problem, because CloudFront and load balancers give you a name, not fixed addresses, and everybody wants the bare domain to reach them. Route 53's <a href="#zones">alias record</a> exists to fill exactly this gap.</p>
+
+    <h3>Public and private: who gets to ask</h3>
+    <p>A public zone hangs in the tree: the registry delegates to it, so any resolver on the internet can find it. A private zone is not in the tree at all, so it can use a made-up name such as <code>courtside.internal</code>. Route 53 answers it only when the question arrives through the resolver built into a VPC you attached to the zone. Every VPC has one, at the VPC's base address plus two (<code>10.0.0.2</code> in a <code>10.0.0.0/16</code> VPC), and every instance and function in the VPC sends its DNS questions there. That resolver knows which VPC asked, so it can check the attachment. From your laptop the name does not exist. This is why Lab 8 asks its private zone from a function running inside the arena VPC.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>You register <code>courtside.example</code> with an outside registrar and create a public hosted zone for it in Route 53, but no resolver on the internet finds your records. What step is missing?</summary>
+        <div class="reveal-body"><p>Delegation. At the registrar, set the domain's name servers to the four Route 53 name servers listed in the zone's NS record. Until then the <code>.example</code> servers send resolvers to the old name servers, and Route 53 is never asked.</p></div></details>
+      <details class="reveal"><summary><code>www.courtside.example</code> is a CNAME for <code>d1.cloudfront.net</code>. Why can the bare <code>courtside.example</code> not be the same CNAME?</summary>
+        <div class="reveal-body"><p>A name with a CNAME may have no other records, and the apex always has the zone's SOA and NS records. On Route 53 the answer is an alias A record at the apex.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="dns">How DNS resolution works</h2>
+    <p>When a fan's phone opens <code>scores.courtside.example</code>, it does not ask Route 53 directly. The phone's own DNS code is only a <strong>stub resolver</strong>: it can ask one question and wait. It asks a <strong>recursive resolver</strong>, usually run by the ISP or the network it is on (inside a VPC, that is the Route 53 Resolver at the VPC base address plus two). The resolver does the legwork: it asks a root server which servers handle <code>.example</code>, asks those which servers are authoritative for <code>courtside.example</code>, and finally asks one of those authoritative name servers for the record itself. Route 53 is that last, authoritative step. The resolver caches every answer for as long as its TTL (time to live) allows, so most lookups never leave the resolver.</p>
+    <p>Two consequences follow, and both shape the exam. First, Route 53 sees the <em>resolver</em>, not the user, so "where the user is" means "where the resolver is" (some resolvers narrow the gap by passing along the first part of the user's IP address, an extension called EDNS client subnet). Second, once an answer is cached, Route 53 cannot take it back. A change, or a failover, reaches users only as their cached copies expire. That is the whole reason Global Accelerator exists as a separate product.</p>
+
+    <figure class="diagram ed-fig">
+      <svg viewBox="0 0 760 270" role="img" aria-labelledby="fig-ed-dns-title">
+        <title id="fig-ed-dns-title">A client asks a recursive resolver, which walks from the root servers to the top-level domain servers to the Route 53 authoritative name servers, then caches the answer</title>
+        <defs>
+          <marker id="ed-arr-dns" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ed-arr-dns-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-box" x="20" y="105" width="120" height="56" rx="8"/>
+        <text class="d-title" x="80" y="130" text-anchor="middle">Fan's phone</text>
+        <text class="d-muted" x="80" y="148" text-anchor="middle">stub resolver</text>
+
+        <rect class="d-box-info" x="210" y="95" width="150" height="76" rx="8"/>
+        <text class="d-title" x="285" y="122" text-anchor="middle">Recursive</text>
+        <text class="d-title" x="285" y="140" text-anchor="middle">resolver</text>
+        <text class="d-muted" x="285" y="158" text-anchor="middle">caches for the TTL</text>
+
+        <rect class="d-box" x="520" y="20" width="220" height="46" rx="8"/>
+        <text x="630" y="48" text-anchor="middle">1. Root servers: ask .example</text>
+        <rect class="d-box" x="520" y="110" width="220" height="46" rx="8"/>
+        <text x="630" y="138" text-anchor="middle">2. TLD servers: ask the NS set</text>
+        <rect class="d-box-accent" x="520" y="200" width="220" height="56" rx="8"/>
+        <text class="d-title" x="630" y="224" text-anchor="middle">3. Route 53 name servers</text>
+        <text class="d-muted" x="630" y="242" text-anchor="middle">authoritative: the real answer</text>
+
+        <path class="d-line" d="M140 125H204" marker-end="url(#ed-arr-dns)"/>
+        <path class="d-line-accent" d="M204 145H146" marker-end="url(#ed-arr-dns-a)"/>
+        <path class="d-line" d="M360 110L514 48" marker-end="url(#ed-arr-dns)"/>
+        <path class="d-line" d="M360 133H514" marker-end="url(#ed-arr-dns)"/>
+        <path class="d-line-accent" d="M360 158L514 222" marker-end="url(#ed-arr-dns-a)"/>
+        <text class="d-muted" x="172" y="112" text-anchor="middle">query</text>
+        <text class="d-accent" x="172" y="168" text-anchor="middle">answer</text>
+      </svg>
+      <figcaption>Route 53 answers only the last hop. Everything the resolver caches is outside Route 53's control until the TTL runs out.</figcaption>
+    </figure>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>You lower a record's TTL from 86400 to 60 seconds and immediately fail over. Why do some users still reach the old address?</summary>
+        <div class="reveal-body"><p>Resolvers that cached the record before the change keep the old answer for up to the old TTL, a full day. Lower the TTL well ahead of a planned change, at least one old-TTL period before.</p></div></details>
+      <details class="reveal"><summary>Whose location does Route 53 use for latency or geolocation decisions?</summary>
+        <div class="reveal-body"><p>The recursive resolver's IP address, refined by the client-subnet hint when the resolver sends one. A user on a corporate VPN whose resolver is on another continent gets answers for that continent.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="zones">Hosted zones, records and alias</h2>
+    <p>A <strong>hosted zone</strong> is the container of records for one domain, answered by Route 53. There are two kinds, and the difference is who may ask.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Public hosted zone</th><th>Private hosted zone</th></tr></thead>
+      <tbody>
+        <tr><th>Who gets answers</th><td>Anyone on the internet</td><td>Only resolvers inside the VPCs you associate with the zone</td></tr>
+        <tr><th>Typical name</th><td><code>courtside.example</code></td><td><code>internal.courtside.example</code>, <code>db.league.internal</code></td></tr>
+        <tr><th>Needs</th><td>The registrar's NS records pointing at the zone's four Route 53 name servers</td><td>VPC attributes <code>enableDnsSupport</code> and <code>enableDnsHostnames</code> turned on; VPC association (cross-account association is possible)</td></tr>
+        <tr><th>Why</th><td>Public names for public endpoints</td><td>Friendly names for private resources without exposing them, and the same name can resolve differently inside and outside (split-horizon)</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout why"><span class="label">Why</span><p>A private zone works only through the Route 53 Resolver in the VPC, because that resolver is the thing that knows which VPC the query came from. That is also why on-premises servers cannot see a private zone without the Resolver endpoints described later.</p></div>
+
+    <h3>Record types you need</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Type</th><th>Holds</th><th>Exam relevance</th></tr></thead>
+      <tbody>
+        <tr><th>A / AAAA</th><td>IPv4 / IPv6 address</td><td>The usual answer; also the type you choose for an alias</td></tr>
+        <tr><th>CNAME</th><td>Another name</td><td>Not allowed at the zone apex, because the apex already holds SOA and NS records and a CNAME may not coexist with any other record</td></tr>
+        <tr><th>NS / SOA</th><td>Delegation and zone metadata</td><td>Created for you; NS records are what you copy to the registrar</td></tr>
+        <tr><th>MX, TXT, CAA, SRV, PTR</th><td>Mail, verification text, certificate authority allowlist, services, reverse lookup</td><td>Recognition only</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Alias records</h3>
+    <p>An <strong>alias</strong> is a Route 53 extension, not a DNS standard. You create an A or AAAA record whose value is "whatever this AWS resource currently resolves to". Route 53 follows the target itself and returns the final IP addresses, so the client sees an ordinary A record.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Alias (A/AAAA)</th><th>CNAME</th></tr></thead>
+      <tbody>
+        <tr><th>At the zone apex (<code>courtside.example</code>)</th><td>Yes</td><td>No</td></tr>
+        <tr><th>Targets</th><td>AWS resources: CloudFront distributions, Elastic Load Balancing load balancers, API Gateway, S3 website endpoints, Global Accelerator, VPC interface endpoints, Elastic Beanstalk, another record in the same zone</td><td>Any DNS name anywhere</td></tr>
+        <tr><th>Query charge</th><td>No charge for queries to alias A/AAAA records that point at supported AWS resources (ELB, CloudFront, S3 website, API Gateway, Global Accelerator and others)</td><td>Charged per query</td></tr>
+        <tr><th>TTL</th><td>Taken from the target; you do not set it</td><td>You set it</td></tr>
+        <tr><th>Tracks target IP changes</th><td>Yes, automatically</td><td>The client resolves the target name itself, so also yes, with an extra lookup</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Point the apex domain at the load balancer" is never solved with a CNAME. It is an alias A record. And an alias cannot point at an EC2 instance's public DNS name; for one instance you use an A record with its Elastic IP address.</p></div>
+
+    <h3>TTL, a trade-off you choose</h3>
+    <p>A long TTL means fewer queries (lower cost, faster lookups from cache) but slow propagation of changes. A short TTL means fast reaction and more queries. Failover records usually carry a short TTL, such as 60 seconds, because a failover that users see a day later is not a failover.</p>
+
+    <h3>Domain registration</h3>
+    <p>Route 53 is also a registrar. Registering a domain there creates a public hosted zone and wires the name servers for you. Registrar and DNS host are separable: you can register elsewhere and host DNS in Route 53 by changing the NS records at the registrar, or the reverse. Migrating DNS to Route 53 is the same move: create the zone, copy records, lower the old TTLs, then switch the NS records.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>The league wants <code>courtside.example</code> (no www) to serve the CloudFront site. Which record?</summary>
+        <div class="reveal-body"><p>An alias A record (and AAAA if IPv6 is enabled) at the apex targeting the distribution. A CNAME is illegal at the apex because the apex already has SOA and NS records.</p></div></details>
+      <details class="reveal"><summary>An EC2 instance in a VPC cannot resolve names in a private hosted zone that is associated with its VPC. What do you check first?</summary>
+        <div class="reveal-body"><p>The VPC's DNS attributes, <code>enableDnsSupport</code> and <code>enableDnsHostnames</code>. Without them the VPC's Resolver does not answer for private zones.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="routing">Routing policies</h2>
+    <p>A routing policy is a rule for <em>which</em> of several records with the same name Route 53 returns for a given query. Every policy except simple uses several records with one name, each carrying a <strong>set identifier</strong> so Route 53 can tell them apart. Only one policy type is allowed per name and type (you cannot mix weighted and latency records for <code>api.courtside.example</code> A); to combine policies you nest them, for example latency records whose targets are weighted records, or use Traffic Flow's visual policy editor.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Policy</th><th>Decides by</th><th>Use it when</th><th>Health checks</th></tr></thead>
+      <tbody>
+        <tr><th>Simple</th><td>Nothing. One record, possibly with several values, all returned; the client picks</td><td>One resource, no intelligence needed</td><td>Not supported</td></tr>
+        <tr><th>Weighted</th><td>Relative weights (0 to 255) across records</td><td>Canary releases (a small share of users tries the new version first), blue/green shifts (move traffic from the old stack to a new copy), A/B tests</td><td>Optional; unhealthy records are skipped</td></tr>
+        <tr><th>Latency</th><td>Lowest measured network latency from the resolver to each record's AWS Region</td><td>Multi-Region app; "best performance for global users"</td><td>Optional; next-best healthy Region is used</td></tr>
+        <tr><th>Failover</th><td>Primary while healthy, otherwise secondary</td><td>Active-passive disaster recovery: a standby copy takes over only when the main one fails</td><td>Required on the primary</td></tr>
+        <tr><th>Geolocation</th><td>Continent, country or US state of the resolver</td><td>Content rights, language, data residency, compliance</td><td>Optional; falls back to a larger area, then default</td></tr>
+        <tr><th>Geoproximity</th><td>Geographic distance, shifted by a bias you set per record</td><td>Moving traffic between Regions by "growing" or "shrinking" a Region's catchment</td><td>Optional</td></tr>
+        <tr><th>Multivalue answer</th><td>Returns up to eight healthy records, chosen randomly</td><td>Simple client-side spreading with health awareness</td><td>Optional, and the reason to use it</td></tr>
+        <tr><th>IP-based</th><td>The resolver's source IP matched against CIDR blocks you list</td><td>You know your users' network ranges (an ISP, a partner), and want to steer them</td><td>Optional</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Performance points to latency. Law, language or licensing points to geolocation. "Shift a share of traffic" points to weighted. "Shift a region's reach" points to geoproximity bias.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>Geolocation is not the closest Region. A user in Mexico with a "North America" record goes there even if another Region is faster, and a user whose location matches no record and no default record gets no answer. Always add a default record unless refusing those users is the point.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>Multivalue answer is not a load balancer. It returns several healthy IPs and lets clients choose; there is no connection draining, no Layer 7 routing and no session stickiness. When a question needs any of those, the answer is an Elastic Load Balancing load balancer behind one alias record.</p></div>
+    <div class="callout new"><span class="label">Newer feature</span><p>IP-based routing (with CIDR collections) arrived in mid-2022, close to when the exam was written. Know what it does; questions rarely hinge on it.</p></div>
+
+    <h3>Try it: routing policy explorer</h3>
+    <div class="ed-play" id="ed-play">
+      <p class="ed-hint">Pick a policy, where the user's resolver is, and whether the Virginia endpoint is healthy. The answer shows which record Route 53 returns and why.</p>
+      <div class="ed-setup">
+        <p><strong>Setup:</strong> <code>api.courtside.example</code> has two endpoints: <strong>Virginia</strong> (us-east-1, 198.51.100.10) and <strong>Ireland</strong> (eu-west-1, 203.0.113.20). Health checks are attached wherever the policy allows them.</p>
+        <p class="ed-hint" id="ed-config" style="margin:0"></p>
+      </div>
+      <div class="ed-controls">
+        <fieldset class="ed-choices" id="ed-policy">
+          <legend>Policy</legend>
+          <label><input type="radio" name="ed-policy" value="simple" checked> Simple</label>
+          <label><input type="radio" name="ed-policy" value="weighted"> Weighted</label>
+          <label><input type="radio" name="ed-policy" value="latency"> Latency</label>
+          <label><input type="radio" name="ed-policy" value="failover"> Failover</label>
+          <label><input type="radio" name="ed-policy" value="geolocation"> Geolocation</label>
+          <label><input type="radio" name="ed-policy" value="geoproximity"> Geoproximity</label>
+          <label><input type="radio" name="ed-policy" value="multivalue"> Multivalue answer</label>
+          <label><input type="radio" name="ed-policy" value="ip"> IP-based</label>
+        </fieldset>
+        <fieldset class="ed-choices" id="ed-where">
+          <legend>User's resolver is in</legend>
+          <label><input type="radio" name="ed-where" value="na" checked> North America</label>
+          <label><input type="radio" name="ed-where" value="eu"> Europe</label>
+          <label><input type="radio" name="ed-where" value="sa"> South America</label>
+          <label><input type="radio" name="ed-where" value="af"> Africa</label>
+        </fieldset>
+        <fieldset class="ed-choices" id="ed-health">
+          <legend>Virginia endpoint</legend>
+          <label><input type="radio" name="ed-health" value="up" checked> Healthy</label>
+          <label><input type="radio" name="ed-health" value="down"> Failing its health check</label>
+        </fieldset>
+      </div>
+      <div class="ed-result" id="ed-result" aria-live="polite">
+        <p class="ed-answer" id="ed-answer"></p>
+        <p class="ed-why" id="ed-why"></p>
+      </div>
+    </div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>You want to send 5% of traffic to a new API version and roll back instantly if it misbehaves. Which policy, and how do you roll back?</summary>
+        <div class="reveal-body"><p>Weighted records with weights 95 and 5. Roll back by setting the new record's weight to 0. Users with a cached answer keep it until the TTL expires, so keep the TTL short during the experiment.</p></div></details>
+      <details class="reveal"><summary>A streaming licence allows matches to be shown only in Europe. Latency or geolocation?</summary>
+        <div class="reveal-body"><p>Geolocation, with a Europe record and either no default record or a default pointing at a "not available here" page. Latency would happily send a European user to whatever Region is fastest and ignore the licence.</p></div></details>
+      <details class="reveal"><summary>What does the bias on a geoproximity record change?</summary>
+        <div class="reveal-body"><p>The size of the area that routes to that resource. A positive bias pulls in users from farther away; a negative bias shrinks the area. It is the lever for shifting load between Regions by geography instead of by percentage.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="health">Health checks and failover</h2>
+    <p>A Route 53 health check is a separate object that gives a healthy or unhealthy verdict. Records refer to it; Route 53 skips records whose check is unhealthy. There are three kinds.</p>
+    <dl class="ed-terms">
+      <dt>Endpoint check</dt>
+      <dd>Health checkers in several AWS locations call an IP or domain over HTTP, HTTPS or TCP, optionally looking for a string in the response body. The endpoint is healthy when enough checkers agree. Because the checkers are on the internet, the endpoint must be reachable from them, and your security groups or firewalls must allow their address ranges.</dd>
+      <dt>Calculated check</dt>
+      <dd>Combines other checks with a threshold: "healthy if at least two of these three child checks are healthy". Useful when a site is up only if several components are.</dd>
+      <dt>CloudWatch alarm check</dt>
+      <dd>Follows the state of an Amazon CloudWatch alarm. This is how you health-check something private: the checkers cannot reach a private IP, but a CloudWatch metric about it can drive an alarm.</dd>
+    </dl>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Route 53 health check on an instance in a private subnet" does not work as an endpoint check, because the checkers come from the internet. The fix is a CloudWatch alarm-based check.</p></div>
+    <p>For alias records that point at AWS resources such as load balancers, you can set <strong>Evaluate target health</strong> instead of attaching a check. Route 53 then uses the load balancer's own view: if it has no healthy targets, the alias counts as unhealthy.</p>
+
+    <h3>Active-active and active-passive</h3>
+    <figure class="diagram ed-fig">
+      <svg viewBox="0 0 760 250" role="img" aria-labelledby="fig-ed-fo-title">
+        <title id="fig-ed-fo-title">Active-active uses latency, weighted or multivalue records that all serve traffic; active-passive uses a failover primary and a standby secondary</title>
+        <rect class="d-zone" x="10" y="10" width="360" height="230" rx="10"/>
+        <text class="d-title" x="190" y="36" text-anchor="middle">Active-active</text>
+        <text class="d-muted" x="190" y="54" text-anchor="middle">latency, weighted or multivalue records</text>
+        <rect class="d-box-accent" x="120" y="70" width="140" height="40" rx="8"/>
+        <text x="190" y="95" text-anchor="middle">Route 53 name</text>
+        <path class="d-line" d="M150 110L95 150M230 110L285 150"/>
+        <rect class="d-box-allow" x="30" y="150" width="130" height="56" rx="8"/>
+        <text class="d-title" x="95" y="174" text-anchor="middle">Virginia</text>
+        <text class="d-muted" x="95" y="192" text-anchor="middle">serving traffic</text>
+        <rect class="d-box-allow" x="220" y="150" width="130" height="56" rx="8"/>
+        <text class="d-title" x="285" y="174" text-anchor="middle">Ireland</text>
+        <text class="d-muted" x="285" y="192" text-anchor="middle">serving traffic</text>
+        <text class="d-muted" x="190" y="228" text-anchor="middle">one fails: the other keeps answering</text>
+
+        <rect class="d-zone" x="390" y="10" width="360" height="230" rx="10"/>
+        <text class="d-title" x="570" y="36" text-anchor="middle">Active-passive</text>
+        <text class="d-muted" x="570" y="54" text-anchor="middle">failover records, health check on primary</text>
+        <rect class="d-box-accent" x="500" y="70" width="140" height="40" rx="8"/>
+        <text x="570" y="95" text-anchor="middle">Route 53 name</text>
+        <path class="d-line-allow" d="M530 110L475 150"/>
+        <path class="d-line" stroke-dasharray="5 4" d="M610 110L665 150"/>
+        <rect class="d-box-allow" x="410" y="150" width="130" height="56" rx="8"/>
+        <text class="d-title" x="475" y="174" text-anchor="middle">Primary</text>
+        <text class="d-muted" x="475" y="192" text-anchor="middle">all traffic</text>
+        <rect class="d-box" x="600" y="150" width="130" height="56" rx="8"/>
+        <text class="d-title" x="665" y="174" text-anchor="middle">Secondary</text>
+        <text class="d-muted" x="665" y="192" text-anchor="middle">idle until needed</text>
+        <text class="d-muted" x="570" y="228" text-anchor="middle">primary unhealthy: answers switch</text>
+      </svg>
+      <figcaption>Active-active spends money on capacity that always works; active-passive saves money and accepts a switch-over that waits on health checks and TTLs.</figcaption>
+    </figure>
+    <p>Active-passive pairs well with the disaster recovery strategies in Module 10: the secondary can be a pilot light, a warm standby or even a static S3 "we will be right back" site. Failover time is roughly the health check's detection time plus the record TTL plus any client-side caching, which is why it is measured in a minute or more, not seconds.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>The site is "up" only when both the web tier and the payment service are healthy. How do you express that to Route 53?</summary>
+        <div class="reveal-body"><p>A calculated health check with both as child checks and a threshold of two. Attach the calculated check to the record.</p></div></details>
+      <details class="reveal"><summary>Why can Route 53 failover never be instant for every user?</summary>
+        <div class="reveal-body"><p>Route 53 only changes the answer to new queries. Resolvers and clients keep cached answers until the TTL expires, and some clients cache longer than they should.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="hybrid">Hybrid DNS with Resolver endpoints</h2>
+    <p>The league office still runs an on-premises data centre with its own DNS servers for <code>office.courtside.local</code>. The VPCs use a private hosted zone, <code>aws.courtside.internal</code>. Each side's DNS knows only its own names. Route 53 Resolver endpoints are elastic network interfaces in your VPC that carry DNS queries across the VPN or Direct Connect link, one direction each.</p>
+    <p>The on-premises side uses a <strong>conditional forwarder</strong>: a rule in a DNS server that says "for names ending in this domain, do not look them up yourself; pass the question to that server". Route 53 Resolver's <strong>forwarding rule</strong> is the same idea on the AWS side.</p>
+    <figure class="diagram ed-fig">
+      <svg viewBox="0 0 760 260" role="img" aria-labelledby="fig-ed-res-title">
+        <title id="fig-ed-res-title">Inbound endpoint receives queries from on-premises DNS into the VPC; outbound endpoint with a forwarding rule sends VPC queries to on-premises DNS</title>
+        <defs>
+          <marker id="ed-arr-res" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead-accent" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ed-arr-res2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-zone" x="10" y="10" width="230" height="240" rx="10"/>
+        <text class="d-title" x="125" y="36" text-anchor="middle">On-premises</text>
+        <rect class="d-box" x="40" y="60" width="170" height="56" rx="8"/>
+        <text class="d-title" x="125" y="84" text-anchor="middle">Office DNS servers</text>
+        <text class="d-mono" x="125" y="102" text-anchor="middle">office.courtside.local</text>
+        <rect class="d-box" x="40" y="170" width="170" height="46" rx="8"/>
+        <text x="125" y="198" text-anchor="middle">Office laptops</text>
+        <path class="d-line" d="M125 170V122" marker-end="url(#ed-arr-res2)"/>
+
+        <rect class="d-box-info" x="290" y="105" width="110" height="46" rx="8"/>
+        <text x="345" y="125" text-anchor="middle">VPN or</text>
+        <text x="345" y="141" text-anchor="middle">Direct Connect</text>
+
+        <rect class="d-zone" x="450" y="10" width="300" height="240" rx="10"/>
+        <text class="d-title" x="600" y="36" text-anchor="middle">VPC</text>
+        <rect class="d-box-accent" x="470" y="55" width="130" height="50" rx="8"/>
+        <text class="d-title" x="535" y="78" text-anchor="middle">Inbound</text>
+        <text class="d-muted" x="535" y="95" text-anchor="middle">endpoint (ENIs)</text>
+        <rect class="d-box-accent" x="470" y="160" width="130" height="50" rx="8"/>
+        <text class="d-title" x="535" y="183" text-anchor="middle">Outbound</text>
+        <text class="d-muted" x="535" y="200" text-anchor="middle">endpoint + rule</text>
+        <rect class="d-box" x="622" y="100" width="122" height="66" rx="8"/>
+        <text class="d-title" x="683" y="124" text-anchor="middle">Resolver</text>
+        <text class="d-muted" x="683" y="142" text-anchor="middle">private zone</text>
+        <text class="d-mono" x="683" y="158" text-anchor="middle">aws.…internal</text>
+
+        <path class="d-line-accent" d="M210 78H464" marker-end="url(#ed-arr-res)"/>
+        <text class="d-accent" x="340" y="70" text-anchor="middle">forward aws.courtside.internal</text>
+        <path class="d-line" d="M600 80L632 106" marker-end="url(#ed-arr-res2)"/>
+        <path class="d-line" d="M640 156L606 176" marker-end="url(#ed-arr-res2)"/>
+        <path class="d-line-accent" fill="none" d="M470 196H252V102H216" marker-end="url(#ed-arr-res)"/>
+        <text class="d-accent" x="340" y="226" text-anchor="middle">rule: office.courtside.local</text>
+      </svg>
+      <figcaption>Name the direction from the VPC's point of view: inbound answers questions coming in, outbound asks questions going out.</figcaption>
+    </figure>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Inbound endpoint</th><th>Outbound endpoint</th></tr></thead>
+      <tbody>
+        <tr><th>Query direction</th><td>On-premises to AWS</td><td>AWS to on-premises (or another DNS server)</td></tr>
+        <tr><th>Configured on</th><td>The on-premises DNS: a conditional forwarder to the endpoint's IPs</td><td>Route 53 Resolver: a forwarding rule for the domain, associated with VPCs</td></tr>
+        <tr><th>Question wording</th><td>"On-premises servers must resolve private hosted zone records"</td><td>"EC2 instances must resolve names hosted in the corporate DNS"</td></tr>
+      </tbody>
+    </table></div>
+    <p>Forwarding rules can be shared across accounts with AWS Resource Access Manager (RAM), so one networking account can own the endpoints for the whole organization. Each endpoint should have interfaces in at least two Availability Zones, because DNS that fails with one AZ takes everything with it.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>On-premises applications must resolve <code>db.aws.courtside.internal</code>, which lives in a private hosted zone. What do you build?</summary>
+        <div class="reveal-body"><p>An inbound Resolver endpoint in the VPC, and a conditional forwarder on the on-premises DNS servers pointing that domain at the endpoint's IP addresses.</p></div></details>
+      <details class="reveal"><summary>Why can't the on-premises DNS just query the VPC's base-plus-two resolver address?</summary>
+        <div class="reveal-body"><p>That address answers only queries that originate inside the VPC. The inbound endpoint gives the Resolver real interfaces with IPs reachable over the private link.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="cloudfront">CloudFront: distributions, origins and behaviours</h2>
+    <p>The general idea first. If your server is in Oregon, a fan in Tokyo waits for every request to cross the Pacific and back, and a million fans loading the same page make your server send it a million times. A <strong>content delivery network</strong> (CDN) keeps cache servers in hundreds of cities. The fan in Tokyo talks to the one in Tokyo; if it already holds a copy of the page it answers at once, and if not it fetches the page from Oregon once, keeps it, and serves the next fans from that copy. If you have used nginx or Varnish as a caching reverse proxy, a CDN is the same idea, run for you in hundreds of places at once.</p>
+    <p>CloudFront's names for the parts:</p>
+    <dl class="ed-terms">
+      <dt>Viewer</dt><dd>Whoever makes the request: a browser, <code>curl</code>, a phone app.</dd>
+      <dt>Origin</dt><dd>Your real server, where the content lives: an S3 bucket, a load balancer, API Gateway, any HTTP server.</dd>
+      <dt>Edge location</dt><dd>One of CloudFront's cache sites in a city. Each viewer is sent to a nearby one.</dd>
+      <dt>Regional edge cache</dt><dd>A bigger cache between the edge locations and the origin, shared by many edge locations, that keeps objects longer. A second chance before the origin is asked.</dd>
+      <dt>Distribution</dt><dd>Your configuration of CloudFront, with its own address: which origins, which rules, which domain names. Creating one gives you a name such as <code>d111abcdef8.cloudfront.net</code> that works at every edge location. One distribution per site or application is typical; the name comes from its job of distributing your content to the edges.</dd>
+      <dt>Cache behaviour</dt><dd>A rule inside a distribution: requests whose path matches a pattern (<code>/api/*</code>) go to this origin with these caching settings.</dd>
+      <dt>Hit, miss and hit ratio</dt><dd>A hit is a request the edge answered from its copy; a miss had to go to the origin. The hit ratio is the share of hits: higher means faster answers and less load on the origin.</dd>
+      <dt>TTL</dt><dd>As in DNS, how long a copy may be kept before the edge asks the origin again.</dd>
+    </dl>
+    <p>In nginx terms, a distribution is one <code>server { }</code> block, its cache behaviours are the <code>location</code> rules and its origins the <code>proxy_pass</code> targets, copied to every edge location.</p>
+    <p>Amazon CloudFront is AWS's CDN. A <strong>distribution</strong> gets a domain such as <code>d111abcdef8.cloudfront.net</code> (you add your own name with an alias record and a certificate). Users are routed to a nearby edge location. If the edge has the object cached, it answers at once; if not, it asks a <strong>regional edge cache</strong>, a larger, longer-lived cache shared by many edges, and only then the <strong>origin</strong>.</p>
+    <figure class="diagram ed-fig">
+      <svg viewBox="0 0 760 280" role="img" aria-labelledby="fig-ed-cf-title">
+        <title id="fig-ed-cf-title">Viewers reach an edge location; on a miss the request goes to a regional edge cache and then to the origin chosen by the cache behaviour: an S3 bucket through origin access control, or an Application Load Balancer</title>
+        <defs>
+          <marker id="ed-arr-cf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ed-arr-cf-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead-allow" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-box" x="10" y="110" width="110" height="56" rx="8"/>
+        <text class="d-title" x="65" y="134" text-anchor="middle">Viewer</text>
+        <text class="d-muted" x="65" y="152" text-anchor="middle">fan's browser</text>
+
+        <rect class="d-box-accent" x="170" y="96" width="150" height="84" rx="8"/>
+        <text class="d-title" x="245" y="122" text-anchor="middle">Edge location</text>
+        <text class="d-muted" x="245" y="140" text-anchor="middle">TLS ends here</text>
+        <text class="d-muted" x="245" y="156" text-anchor="middle">cache hit: answer now</text>
+        <text class="d-muted" x="245" y="172" text-anchor="middle">CF Functions run here</text>
+
+        <rect class="d-box-info" x="370" y="106" width="130" height="64" rx="8"/>
+        <text class="d-title" x="435" y="126" text-anchor="middle">Regional</text>
+        <text class="d-title" x="435" y="144" text-anchor="middle">edge cache</text>
+        <text class="d-muted" x="435" y="162" text-anchor="middle">Lambda@Edge here</text>
+
+        <rect class="d-zone" x="540" y="10" width="210" height="260" rx="10"/>
+        <text class="d-muted" x="645" y="30" text-anchor="middle">origins, picked by behaviour</text>
+        <rect class="d-box" x="560" y="44" width="170" height="60" rx="8"/>
+        <text class="d-mono" x="645" y="66" text-anchor="middle">/static/*  /scores/*</text>
+        <text class="d-title" x="645" y="88" text-anchor="middle">S3 bucket (private)</text>
+        <rect class="d-box" x="560" y="128" width="170" height="60" rx="8"/>
+        <text class="d-mono" x="645" y="150" text-anchor="middle">/api/*</text>
+        <text class="d-title" x="645" y="172" text-anchor="middle">ALB (custom)</text>
+        <rect class="d-box" x="560" y="200" width="170" height="56" rx="8"/>
+        <text class="d-mono" x="645" y="222" text-anchor="middle">default (*)</text>
+        <text class="d-title" x="645" y="242" text-anchor="middle">any HTTP server</text>
+
+        <path class="d-line" d="M120 138H164" marker-end="url(#ed-arr-cf)"/>
+        <path class="d-line" d="M320 138H364" marker-end="url(#ed-arr-cf)"/>
+        <path class="d-line-allow" d="M500 124L554 80" marker-end="url(#ed-arr-cf-a)"/>
+        <text class="d-allow" x="500" y="94" text-anchor="end">OAC signs</text>
+        <path class="d-line" d="M500 140L554 156" marker-end="url(#ed-arr-cf)"/>
+        <path class="d-line" d="M500 156L554 222" marker-end="url(#ed-arr-cf)"/>
+      </svg>
+      <figcaption>The behaviour (path pattern) picks the origin; the cache sits in front of all of them, so one distribution can serve the static site and the API under one name.</figcaption>
+    </figure>
+
+    <h3>Origins</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Origin</th><th>How it is protected</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><th>S3 bucket (REST endpoint)</th><td>Origin access control (OAC): CloudFront signs requests with SigV4, and the bucket policy allows only the <code>cloudfront.amazonaws.com</code> service principal with a condition on your distribution's ARN</td><td>Bucket stays fully private with Block Public Access on. OAC also works with SSE-KMS encrypted objects (you allow CloudFront in the key policy)</td></tr>
+        <tr><th>S3 website endpoint</th><td>Treated as a <strong>custom origin</strong> (CloudFront's name for any origin that is not an S3 bucket's REST endpoint); the bucket must be public, so OAC does not apply</td><td>Needed only for website features like redirects; usually avoidable</td></tr>
+        <tr><th>ALB, EC2, API Gateway, any HTTP server</th><td>Custom origin. The origin must be reachable by CloudFront: restrict with the CloudFront managed prefix list (an AWS-maintained list of CloudFront's IP ranges that a security group rule can reference) in the security group, and a secret custom header that the ALB checks</td><td>Origin protocol policy controls HTTP vs HTTPS between edge and origin</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout new"><span class="label">Newer feature</span><p>Origin access control (2022) replaced origin access identity (OAI), which is now legacy. Old questions may say OAI; the idea is the same: only CloudFront may read the bucket. CloudFront VPC origins (2024) let CloudFront reach an ALB or EC2 instance in a private subnet with no public exposure at all. Recognise both; do not expect deep questions.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Make the bucket public so CloudFront can read it" is the wrong answer whenever the requirement says users must not bypass CloudFront. A public bucket can be read directly by anyone who guesses the S3 URL. Private bucket plus OAC forces every read through the distribution, where caching, signed URLs and WAF apply.</p></div>
+
+    <h3>Cache behaviours</h3>
+    <p>A behaviour is a path pattern plus settings: which origin, allowed HTTP methods, viewer protocol policy (allow HTTP, redirect to HTTPS, or HTTPS only), cache policy, origin request policy, function associations, and whether signed URLs are required. Behaviours are evaluated in order, first match wins, and the default <code>*</code> behaviour catches the rest. That is how one distribution serves <code>/api/*</code> with no caching from an ALB and <code>/static/*</code> with long caching from S3.</p>
+
+    <h3>Origin groups for failover</h3>
+    <p>An origin group names a primary and a secondary origin. When the primary returns a status code you choose (for example 500, 502, 503, 504, 404 or 403) or times out, CloudFront retries that request against the secondary. It works per request, so there is no DNS TTL to wait for. Origin failover applies to GET, HEAD and OPTIONS requests only, because retrying a POST could do the write twice. A common pair is an S3 bucket and its cross-Region replica.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Users are downloading box-score files straight from <code>courtside-scores.s3.amazonaws.com</code>, skipping CloudFront. Fix it without breaking the site.</summary>
+        <div class="reveal-body"><p>Turn on Block Public Access, attach an OAC to the S3 origin, and write a bucket policy that allows <code>s3:GetObject</code> only to the CloudFront service principal for that distribution's ARN.</p></div></details>
+      <details class="reveal"><summary>Why does origin failover not cover POST requests?</summary>
+        <div class="reveal-body"><p>A POST may have partly succeeded on the primary. Replaying it on the secondary risks a duplicate write, so CloudFront retries only safe, idempotent methods.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="caching">Caching: keys, TTLs and invalidation</h2>
+    <p>The <strong>cache key</strong> is the identity of a cached object. By default it is the host and the URL path. Anything else you add to it (query strings, headers, cookies) splits the cache: two requests that differ in an included value become two separate objects, each fetched from the origin. That is the central trade-off: a richer key gives more correct personalised answers, and a lower hit ratio.</p>
+    <dl class="ed-terms">
+      <dt>Cache policy</dt>
+      <dd>Decides the cache key (which headers, cookies and query strings) and the TTLs. Managed policies cover common cases, such as "CachingOptimized" and "CachingDisabled".</dd>
+      <dt>Origin request policy</dt>
+      <dd>Decides which extra values are <em>forwarded to the origin</em> without being part of the key. Separating the two lets the origin see, say, a <code>User-Agent</code> header without fragmenting the cache by every browser string.</dd>
+      <dt>Response headers policy</dt>
+      <dd>Adds headers to responses, such as CORS (cross-origin resource sharing) and security headers, without code.</dd>
+    </dl>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Low cache hit ratio: remove values from the cache key that do not change the response. Origin needs a value but the response does not vary by it: forward it with an origin request policy instead.</p></div>
+
+    <h3>TTLs</h3>
+    <p>How long an object stays fresh comes from the origin's caching headers: <code>Cache-Control: max-age</code> (seconds any cache may keep it), <code>s-maxage</code> (the same, for shared caches such as CloudFront only) or <code>Expires</code> (a date), clamped by the policy's minimum and maximum TTL. When the origin sends no caching header, the policy's default TTL applies, which is 24 hours unless you change it. A stale object is not always refetched in full: CloudFront revalidates it with the origin and gets a cheap "not modified" reply if nothing changed.</p>
+
+    <h3>Invalidation vs versioned names</h3>
+    <p>An <strong>invalidation</strong> tells every edge to drop matching paths (<code>/scores/*</code>) before their TTL expires. It takes effect within minutes and is charged per path beyond a monthly free allowance; a wildcard counts as one path. The alternative is to change the name: <code>app.4f2c1.js</code> instead of <code>app.js</code>. A new name is a new cache key, so there is nothing to invalidate, old and new versions never mix, and you can cache for a year.</p>
+    <div class="callout why"><span class="label">Why</span><p>Versioned file names are the preferred fix for assets you deploy, because they are instant, free and atomic. Invalidation is the tool for content you cannot rename, like the live <code>/scores/today.json</code>, and for mistakes.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"Users see stale content after a deployment" has two good answers depending on wording: invalidate the paths (fastest for a one-off) or use versioned object names (best long-term). "Lower the TTL to zero" is usually wrong, because it throws away the cache for everyone, all the time.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>The scoreboard JSON must be at most 10 seconds old, but the team logos almost never change. How do you configure this?</summary>
+        <div class="reveal-body"><p>Two behaviours: <code>/scores/*</code> with a short max TTL (or <code>Cache-Control: max-age=10</code> from the origin), and <code>/logos/*</code> with a long TTL and versioned file names.</p></div></details>
+      <details class="reveal"><summary>Why does adding all cookies to the cache key often hurt badly?</summary>
+        <div class="reveal-body"><p>Session and analytics cookies are unique per user, so every user gets their own cache entry. The hit ratio falls toward zero and the origin carries the full load.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="cf-security">Securing a distribution</h2>
+    <h3>HTTPS and certificates</h3>
+    <p>There are two TLS legs: viewer to edge, and edge to origin. For the viewer leg with your own domain, the certificate in AWS Certificate Manager (ACM) <strong>must be in us-east-1</strong>, whatever Region your origin lives in. The reason is structural: CloudFront is a global service whose control plane (the part that stores and changes configuration, as opposed to the edges that serve traffic) reads certificates from that one Region. For the origin leg to an ALB, the ALB's certificate lives in the ALB's own Region. Modern clients use SNI (Server Name Indication), which is included; dedicated IP custom SSL for very old clients costs a large monthly fee.</p>
+    <div class="callout trap"><span class="label">Exam trap</span><p>"The certificate does not appear when configuring the distribution" means it was requested in the wrong Region. Request or import it in us-east-1. This is one of the most reliably tested facts on the page.</p></div>
+
+    <h3>Signed URLs vs signed cookies</h3>
+    <p>Both restrict content to people your application approved. Your app, after checking the user, signs a policy (expiry, optionally an IP range and start time) with a private key whose public key is in a <strong>trusted key group</strong> on the distribution (the list of public keys the distribution accepts signatures from). The behaviour is set to require signed requests.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Signed URL</th><th>Signed cookies</th></tr></thead>
+      <tbody>
+        <tr><th>Grants access to</th><td>One file (one URL)</td><td>Many files matching a pattern</td></tr>
+        <tr><th>URL changes?</th><td>Yes, signature in the query string</td><td>No, the browser sends cookies</td></tr>
+        <tr><th>Fits</th><td>A single download link, a client that does not handle cookies</td><td>A whole premium section, HLS video (streaming video cut into many small segment files)</td></tr>
+      </tbody>
+    </table></div>
+    <p>Do not confuse these with <strong>S3 presigned URLs</strong>, which grant time-limited access to an S3 object directly with the signer's IAM permissions and bypass CloudFront entirely.</p>
+
+    <h3>Geo restriction and AWS WAF</h3>
+    <p>Geo restriction is a simple allow list or block list of countries for the whole distribution; blocked viewers get HTTP 403. For anything richer you attach AWS WAF, a web application firewall that inspects each HTTP request against rules. Its rule set is called a <strong>web ACL</strong>, and you attach one to the distribution: managed rule groups for common exploits, rate-based rules to throttle floods from one IP, IP sets, and geographic match conditions that can be combined with other rules. A WAF web ACL for CloudFront is created in global scope (managed from us-east-1). AWS Shield Standard protects every distribution from common network-layer DDoS attacks (floods of traffic meant to knock a site offline) at no charge.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Whole-country block and nothing more: CloudFront geo restriction. Country plus other conditions, rate limiting or SQL injection filtering: AWS WAF on the distribution.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Season-ticket holders may watch any of 400 replay video segments under <code>/replays/</code>. Signed URLs or cookies?</summary>
+        <div class="reveal-body"><p>Signed cookies. One cookie authorises the whole path pattern, and the player's segment URLs stay unchanged.</p></div></details>
+      <details class="reveal"><summary>The origin ALB is in eu-west-1. In which Region is each certificate?</summary>
+        <div class="reveal-body"><p>The viewer-facing certificate for the distribution in us-east-1; the ALB's own certificate in eu-west-1.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="edge-compute">Code at the edge and price classes</h2>
+    <p>CloudFront can run code at four points: viewer request (after the edge receives the request), origin request (before a cache miss goes to the origin), origin response, and viewer response. Two products do this, and they differ by weight.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>CloudFront Functions</th><th>Lambda@Edge</th></tr></thead>
+      <tbody>
+        <tr><th>Runs at</th><td>Every edge location</td><td>Regional edge caches</td></tr>
+        <tr><th>Events</th><td>Viewer request and viewer response only</td><td>All four</td></tr>
+        <tr><th>Language</th><td>JavaScript (a restricted runtime)</td><td>Node.js and Python</td></tr>
+        <tr><th>Limits</th><td>Sub-millisecond execution, tiny memory, no network or file access, no request body</td><td>Seconds of execution, network calls allowed, can read the body</td></tr>
+        <tr><th>Cost and scale</th><td>Very cheap, millions of requests per second</td><td>More per request</td></tr>
+        <tr><th>Good for</th><td>Header rewrites, URL redirects, cache key normalisation, simple token checks</td><td>Calling other services, auth against a database, generating responses, image transforms on origin events</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout why"><span class="label">Why</span><p>The split exists because most edge logic is trivial and runs on every request. A lightweight sandbox makes that cheap and fast; heavier work that needs the network moves to the fewer, bigger regional caches and to the origin-side events that run only on a miss. Lambda@Edge functions are authored in us-east-1 and replicated out, for the same global-control-plane reason as certificates.</p></div>
+    <div class="callout new"><span class="label">Newer feature</span><p>CloudFront KeyValueStore (2023) gives CloudFront Functions a small, fast key-value lookup, for example a redirect table, without redeploying the function. Recognition level only.</p></div>
+
+    <h3>Price classes</h3>
+    <p>By default a distribution uses every edge location. A price class limits it to cheaper regions: Price Class 100 is the least expensive set (North America and Europe), Price Class 200 adds more regions, and All is everything. Users far from the included regions are still served, just from a more distant edge with higher latency. Choose a smaller class when your audience is concentrated and cost matters more than global latency.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>You need to redirect <code>/team/falcons</code> to <code>/teams/falcons</code> on every request at the lowest cost. Which product, which event?</summary>
+        <div class="reveal-body"><p>A CloudFront Function on viewer request. No network access needed, runs on every request, cheapest option.</p></div></details>
+      <details class="reveal"><summary>On a cache miss, you need to look up a user's subscription tier in DynamoDB before choosing an origin. Which product?</summary>
+        <div class="reveal-body"><p>Lambda@Edge on origin request. CloudFront Functions cannot make network calls and cannot run on origin events.</p></div></details>
+    </div>
+  </section>
+
+  <section class="wide">
+    <h2 id="accelerator">Global Accelerator</h2>
+    <p>AWS Global Accelerator gives you two static <strong>anycast</strong> IPv4 addresses. Anycast means the same IP is announced from many edge locations, and the internet's routing delivers each user's packets to the nearest one. From there the traffic rides the AWS global network to your endpoints instead of crossing the public internet hop by hop. It works at Layer 4, the transport layer: it moves TCP and UDP connections without reading the HTTP inside them, so it cannot cache.</p>
+    <dl class="ed-terms">
+      <dt>Listener</dt><dd>Ports and protocol (TCP or UDP) the accelerator accepts, with optional client affinity by source IP (the same client keeps reaching the same endpoint).</dd>
+      <dt>Endpoint group</dt><dd>One per AWS Region. A traffic dial (0 to 100%) controls how much of the traffic headed for that Region it takes, which makes Region-level blue/green and maintenance easy.</dd>
+      <dt>Endpoints</dt><dd>ALBs, NLBs, EC2 instances or Elastic IP addresses, each with a weight inside its group.</dd>
+    </dl>
+    <p>Global Accelerator health-checks the endpoints continuously. When a Region's endpoints fail, it reroutes new traffic to the next healthy group within seconds. The client notices nothing at the DNS level, because the IP addresses never change. That is the key difference from Route 53 failover.</p>
+    <figure class="diagram ed-fig">
+      <svg viewBox="0 0 760 250" role="img" aria-labelledby="fig-ed-ga-title">
+        <title id="fig-ed-ga-title">Route 53 failover changes the DNS answer and waits for caches; Global Accelerator keeps the same anycast IP and reroutes behind it</title>
+        <defs>
+          <marker id="ed-arr-ga" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead-allow" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ed-arr-ga-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead-deny" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ed-arr-ga-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <rect class="d-zone" x="10" y="10" width="360" height="230" rx="10"/>
+        <text class="d-title" x="190" y="34" text-anchor="middle">Route 53 failover</text>
+        <rect class="d-box" x="25" y="60" width="110" height="46" rx="8"/>
+        <text x="80" y="80" text-anchor="middle">Client with</text>
+        <text x="80" y="96" text-anchor="middle">cached IP</text>
+        <rect class="d-box-deny" x="230" y="52" width="125" height="46" rx="8"/>
+        <text x="292" y="80" text-anchor="middle">Virginia (down)</text>
+        <rect class="d-box-allow" x="230" y="150" width="125" height="46" rx="8"/>
+        <text x="292" y="178" text-anchor="middle">Ireland</text>
+        <path class="d-line-deny" d="M135 80H224" marker-end="url(#ed-arr-ga-d)"/>
+        <text class="d-deny" x="182" y="56" text-anchor="middle">until</text>
+        <text class="d-deny" x="182" y="72" text-anchor="middle">TTL ends</text>
+        <path class="d-line-allow" stroke-dasharray="5 4" d="M100 106L224 168" marker-end="url(#ed-arr-ga)"/>
+        <text class="d-muted" x="120" y="166" text-anchor="middle">after re-resolve</text>
+        <text class="d-muted" x="190" y="224" text-anchor="middle">IP changes; minutes for some clients</text>
+
+        <rect class="d-zone" x="390" y="10" width="360" height="230" rx="10"/>
+        <text class="d-title" x="570" y="34" text-anchor="middle">Global Accelerator</text>
+        <rect class="d-box" x="400" y="98" width="90" height="46" rx="8"/>
+        <text x="445" y="126" text-anchor="middle">Client</text>
+        <rect class="d-box-accent" x="510" y="90" width="100" height="62" rx="8"/>
+        <text class="d-title" x="560" y="114" text-anchor="middle">Anycast IP</text>
+        <text class="d-muted" x="560" y="132" text-anchor="middle">never changes</text>
+        <rect class="d-box-deny" x="630" y="52" width="110" height="46" rx="8"/>
+        <text x="685" y="80" text-anchor="middle">Virginia (down)</text>
+        <rect class="d-box-allow" x="630" y="150" width="110" height="46" rx="8"/>
+        <text x="685" y="178" text-anchor="middle">Ireland</text>
+        <path class="d-line" d="M490 121H506" marker-end="url(#ed-arr-ga-n)"/>
+        <path class="d-line-deny" stroke-dasharray="3 4" d="M610 108L626 90"/>
+        <path class="d-line-allow" d="M610 136L624 156" marker-end="url(#ed-arr-ga)"/>
+        <text class="d-muted" x="570" y="224" text-anchor="middle">same IP; reroute in seconds</text>
+      </svg>
+      <figcaption>DNS failover moves the address; Global Accelerator moves what is behind the address.</figcaption>
+    </figure>
+    <div class="callout why"><span class="label">Why</span><p>Static IPs matter beyond failover: partners who allowlist IP addresses in their firewalls, or devices with hard-coded addresses, need addresses that never change. Global Accelerator provides that for a multi-Region application, which neither an ALB (whose IPs change) nor DNS can.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A multiplayer game server uses UDP and needs fast regional failover. CloudFront or Global Accelerator?</summary>
+        <div class="reveal-body"><p>Global Accelerator. CloudFront handles HTTP and HTTPS (and WebSocket), not arbitrary UDP, and caching does not help a game protocol.</p></div></details>
+      <details class="reveal"><summary>How would you move 10% of a Region's traffic away during maintenance?</summary>
+        <div class="reveal-body"><p>Lower that endpoint group's traffic dial to 90%. The rest flows to the next-closest healthy group.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="choosing">Choosing between them</h2>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>CloudFront</th><th>Global Accelerator</th><th>Route 53 latency routing</th></tr></thead>
+      <tbody>
+        <tr><th>Acts on</th><td>Every HTTP request</td><td>Every TCP/UDP packet</td><td>Each DNS lookup</td></tr>
+        <tr><th>Caches content</th><td>Yes</td><td>No</td><td>No (resolvers cache the answer only)</td></tr>
+        <tr><th>Protocols</th><td>HTTP, HTTPS, WebSocket</td><td>Any TCP or UDP</td><td>Anything; it only hands out addresses</td></tr>
+        <tr><th>Client sees</th><td>A DNS name with changing edge IPs</td><td>Two static anycast IPs</td><td>Region-specific IPs</td></tr>
+        <tr><th>Failover speed</th><td>Per request (origin groups)</td><td>Seconds</td><td>Health check plus TTL</td></tr>
+        <tr><th>Typical cost</th><td>Pay per request and data out; often cheaper than serving from the origin</td><td>Hourly fee plus a data-transfer premium</td><td>Per query, cheapest</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Cacheable web content or "reduce load on the origin": CloudFront. Non-HTTP, static IPs, or near-instant regional failover: Global Accelerator. Multi-Region with the cheapest, simplest setup and tolerance for DNS caching: Route 53 latency records. They also combine: Route 53 alias to CloudFront is the normal front door.</p></div>
+    <p><strong>S3 Transfer Acceleration</strong>, in one line: uploads to a bucket enter at a nearby CloudFront edge and travel the AWS network to the bucket's Region, which speeds up long-distance uploads of large objects; you use a distinct accelerate endpoint and pay only when it actually helps.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Scouts in Asia upload 2 GB game videos to a bucket in us-east-1 and complain about speed. What is the smallest change?</summary>
+        <div class="reveal-body"><p>Enable S3 Transfer Acceleration on the bucket and use the accelerate endpoint, combined with multipart upload. CloudFront is for delivery, and Global Accelerator does not front S3.</p></div></details>
+      <details class="reveal"><summary>A partner's firewall allows only fixed IP addresses, and the API runs in two Regions behind ALBs. What gives them fixed IPs?</summary>
+        <div class="reveal-body"><p>Global Accelerator with an endpoint group per Region containing each ALB. Its two anycast IPs are what the partner allowlists.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="in-the-lab">In the lab</h2>
+    <p>The lab gives Courtside a CloudFront distribution that replaces the public version-0 site from Lab 0.</p>
+    <ul>
+      <li><strong>CloudFront with OAC in front of a private bucket:</strong> the bucket blocks all public access, and you write the bucket policy that lets only your distribution read it. You see AccessDenied before the policy and a direct S3 URL fail after it. That is the "OAC vs public bucket" pair made concrete.</li>
+      <li><strong>A second behaviour for the API:</strong> <code>/api/*</code> goes to the shared API with a 5-second cache policy, so one address serves both the site and the API. Cache behaviours, in practice.</li>
+      <li><strong>The stale-scores puzzle:</strong> a ten-minute TTL freezes a live score. You read the response headers (<code>x-cache: Hit from cloudfront</code>, <code>age</code>), then fix it twice: with an invalidation, and with the right TTL in the cache policy. This is the caching section's trade-off you can see.</li>
+      <li><strong>Route 53 weighted and failover records with a health check,</strong> in a private hosted zone, queried by a function inside the arena VPC. Health checkers cannot reach private IPs, so the failover check watches the public CloudFront address, and you make it fail on purpose by inverting it.</li>
+    </ul>
+    <div class="callout cost"><span class="label">Cost</span><p>CloudFront and Route 53 queries cost little at lab scale; a hosted zone carries a small monthly fee, and Global Accelerator charges by the hour, so the lab leaves it out. Delete the hosted zone at teardown.</p></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+/* Routing policy explorer. Plain ES5, no dependencies. */
+(function () {
+  "use strict";
+  var box = document.getElementById("ed-play");
+  if (!box) { return; }
+  var VA = "Virginia 198.51.100.10";
+  var IE = "Ireland 203.0.113.20";
+  var PLACE = { na: "North America", eu: "Europe", sa: "South America", af: "Africa" };
+  var NEAR = { na: "va", sa: "va", eu: "ie", af: "ie" };
+
+  var CONFIG = {
+    simple: "One record holding both IP addresses. No health checks possible.",
+    weighted: "Virginia weight 70, Ireland weight 30, each with a health check.",
+    latency: "Virginia record in us-east-1, Ireland record in eu-west-1, each with a health check.",
+    failover: "Virginia is PRIMARY with a health check; Ireland is SECONDARY.",
+    geolocation: "North America record to Virginia, Europe record to Ireland, Default record to Ireland.",
+    geoproximity: "Virginia and Ireland, both with bias 0.",
+    multivalue: "Two multivalue records, one per IP, each with a health check.",
+    ip: "CIDR collection: the European ISP's range maps to Ireland; the default (all other addresses) maps to Virginia."
+  };
+
+  function val(name) {
+    var els = box.querySelectorAll('input[name="' + name + '"]');
+    for (var i = 0; i < els.length; i++) { if (els[i].checked) { return els[i].value; } }
+    return "";
+  }
+
+  function decide(p, w, down) {
+    var where = PLACE[w];
+    switch (p) {
+      case "simple":
+        return { a: VA + " and " + IE + " (both)", ok: !down,
+          y: down ? "Simple routing cannot use health checks, so Route 53 still returns the dead Virginia address. Some clients will try it and fail. This is the reason to move past simple routing as soon as you have more than one endpoint."
+                  : "Simple routing returns every value in the record, in random order. The client picks one; location plays no part." };
+      case "weighted":
+        if (down) { return { a: IE + " (every time)", ok: true, y: "Virginia's health check fails, so its weight is ignored and Ireland takes 100% of answers. Location still plays no part." }; }
+        return { a: VA + " about 70% of the time, " + IE + " about 30%", ok: true, y: "Each query picks a record in proportion to its weight. A user in " + where + " is treated exactly like everyone else: weighted routing ignores location." };
+      case "latency":
+        if (down) { return { a: IE, ok: true, y: "Virginia is unhealthy, so Route 53 returns the next-lowest-latency healthy Region. With only two, that is Ireland, even for a user in " + where + "." }; }
+        return { a: NEAR[w] === "va" ? VA : IE, ok: true, y: "Route 53 returns the Region with the lowest measured latency from a resolver in " + where + ". That is usually, not always, the geographically closer one: latency is measured, not computed from a map." };
+      case "failover":
+        if (down) { return { a: IE, ok: true, y: "The primary's health check fails, so every user, including those in " + where + ", gets the secondary. Users holding a cached answer keep reaching Virginia until the TTL expires." }; }
+        return { a: VA, ok: true, y: "Failover ignores location. While the primary is healthy, everyone gets it; Ireland sits idle (active-passive)." };
+      case "geolocation":
+        if (w === "na") {
+          if (down) { return { a: IE + " (via the default record)", ok: true, y: "The North America record is unhealthy, so Route 53 falls back to the Default record, Ireland. Without a healthy default the user would get no usable answer." }; }
+          return { a: VA, ok: true, y: "The resolver is in North America, which matches the North America record exactly." };
+        }
+        if (w === "eu") { return { a: IE, ok: true, y: "The resolver is in Europe, which matches the Europe record. Virginia's health has no effect on this user." }; }
+        return { a: IE + " (via the default record)", ok: true, y: "No record matches " + where + ", so the Default record answers: Ireland. Note that for South America, Virginia would be faster. Geolocation follows your mapping, not the network. Remove the Default record and this user gets no answer at all." };
+      case "geoproximity":
+        if (down) { return { a: IE, ok: true, y: "Virginia is unhealthy, so Route 53 answers with the healthy resource, Ireland." }; }
+        return { a: NEAR[w] === "va" ? VA : IE, ok: true, y: "With equal bias, each user goes to the geographically nearest resource. A user in " + where + " is nearer " + (NEAR[w] === "va" ? "Virginia" : "Ireland") + ". Raise Ireland's bias and its area grows until it starts to capture users in the Americas." };
+      case "multivalue":
+        if (down) { return { a: IE + " only", ok: true, y: "Multivalue returns up to eight healthy records. Virginia fails its check, so only Ireland is returned. That health filtering is the only real difference from simple routing with two values." }; }
+        return { a: VA + " and " + IE, ok: true, y: "Both records are healthy, so both are returned. The client chooses; location plays no part." };
+      case "ip":
+        if (w === "eu") { return { a: IE, ok: true, y: "This resolver's address falls inside the European ISP's CIDR block in the collection, so Route 53 returns the Ireland record. The decision is by network address, not by geography." }; }
+        if (down) { return { a: VA + " (default record; do not count on a switch to Ireland)", ok: false, y: "The resolver's address matches no listed block, so the default record (Virginia) applies, and it is the only record for these users. Do not rely on Route 53 moving them to Ireland: design a fallback for the default explicitly, for example by pointing it at a failover record. IP-based routing is about steering known networks, not about failover." }; }
+        return { a: VA, ok: true, y: "The resolver's address in " + where + " matches no CIDR block in the collection, so the default record answers: Virginia." };
+    }
+    return { a: "", ok: true, y: "" };
+  }
+
+  function render() {
+    var p = val("ed-policy"), w = val("ed-where"), down = val("ed-health") === "down";
+    var r = decide(p, w, down);
+    document.getElementById("ed-config").textContent = "Records: " + CONFIG[p];
+    document.getElementById("ed-answer").textContent = "Answer: " + r.a;
+    document.getElementById("ed-why").textContent = r.y;
+    var res = document.getElementById("ed-result");
+    res.className = "ed-result " + (r.ok ? "ed-ok" : "ed-bad");
+  }
+
+  var inputs = box.querySelectorAll("input[type=radio]");
+  for (var i = 0; i < inputs.length; i++) { inputs[i].addEventListener("change", render); }
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "$comment": "Lab 5 play-by-play. The panel picks its game from /api/scores (the scoreboard fixture: g007 live at seq 231), so g007.json is the first 231 plays of g007, newest 20 first. g001 is the probe and a finished, approved game. Games with no plays answer empty.json. g024 previews the error state.",
+  "/api/plays/g001": "plays/g001.json",
+  "/api/plays/g007": "plays/g007.json",
+  "/api/plays/g024": {
+    "status": 500
+  },
+  "/api/plays/{game_id}": "empty.json"
+}

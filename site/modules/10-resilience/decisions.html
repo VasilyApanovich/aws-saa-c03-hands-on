@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision guides · Module 10 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the decision guides. Prefix: dec- */
+  .dec-q { margin: 18px 0; padding: 18px 20px 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .dec-q-label { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  mark.dec-m { color: var(--text); background: var(--surface-2); padding: 1px 4px; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  mark.dec-m1 { background: var(--info-soft); box-shadow: inset 0 -2px 0 var(--info); }
+  mark.dec-m2 { background: var(--allow-soft); box-shadow: inset 0 -2px 0 var(--allow); }
+  mark.dec-m3 { background: var(--warn-soft); box-shadow: inset 0 -2px 0 var(--warn); }
+  mark.dec-m4 { background: var(--deny-soft); box-shadow: inset 0 -2px 0 var(--deny); }
+  mark.dec-m sup { font-size: 10px; font-weight: 700; margin-left: 2px; }
+  .dec-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 14px; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+  .dec-legend li { margin: 0; }
+  .dec-legend mark { font-weight: 700; margin-right: 4px; }
+  .dec-options details.reveal > summary { font-weight: 500; align-items: flex-start; }
+  .dec-options details.reveal > summary::before { margin-top: 3px; }
+  main details.reveal > summary::before { flex: none; }
+  .dec-options .dec-letter { flex: none; font-weight: 700; }
+  .dec-verdict { font-weight: 700; }
+  .dec-verdict.dec-ok { color: var(--allow); }
+  .dec-verdict.dec-no { color: var(--deny); }
+  table.dec-map td:first-child { font-weight: 600; width: 30%; }
+  table.dec-map td:nth-child(2) { width: 27%; }
+  table.dec-moves td:first-child { font-weight: 700; color: var(--accent-text); white-space: nowrap; }
+  .dec-guide { margin-top: 44px; }
+  table.dec-moves { min-width: 540px; }
+  table.dec-map { min-width: 640px; }
+  table.compare { min-width: 560px; }
+  table.compare.dec-cols4 { min-width: 660px; }
+  table.compare.dec-cols5 { min-width: 740px; }
+  main table tbody tr:last-child > th { border-bottom: 0; }
+  @media print {
+    table.dec-moves, table.dec-map, table.compare, table.compare.dec-cols4, table.compare.dec-cols5 { min-width: 0; }
+  }
+</style>
+</head>
+<body data-root="../../" data-module="m10" data-page="decisions">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 10 · Decision guides</p>
+    <h1>Choosing a resilience and recovery design</h1>
+    <p class="lede">This page teaches nothing new. It trains you to read a resilience question, pull out the recovery targets and the failure it must survive, and pick the cheapest design that meets them.</p>
+    <ul class="chips"><li class="chip">About 35 min</li><li class="chip accent">Exam task 2.2</li><li class="chip">10 confusable pairs</li><li class="chip">8 traps</li></ul>
+  </div>
+
+  <section>
+    <h2 id="how-to-read">How to read a resilience question</h2>
+    <p>Resilience questions look open-ended, but nearly all of them reduce to three facts the stem gives you: what must survive, how much data you may lose, and how long you may be down. Find those three before you read the options, then let the qualifier choose among what is left.</p>
+
+    <div class="table-wrap"><table class="dec-moves">
+      <thead><tr><th>Move</th><th>Ask</th><th>What the answer settles</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><strong>What failure must it survive?</strong> One instance, one Availability Zone (AZ), a whole Region, or a human mistake such as a deleted table or ransomware.</td><td>The scope. An AZ failure is solved inside one Region (Multi-AZ, Auto Scaling across AZs). A Region failure needs a second Region. A mistake needs a point-in-time copy, because replication copies the mistake too.</td></tr>
+        <tr><td>2</td><td><strong>What is the RPO?</strong> The recovery point objective: how much data, measured in time, the business can lose.</td><td>The replication style. Hours: periodic backups. Minutes: frequent snapshots or log shipping. Seconds or "near zero": continuous asynchronous replication.</td></tr>
+        <tr><td>3</td><td><strong>What is the RTO?</strong> The recovery time objective: how long the service may be unavailable.</td><td>How much must already be running. Hours: rebuild from code and backups. Tens of minutes: data is live, compute is off or tiny. Minutes or less: a scaled-down copy is serving. Near zero: both sides serve traffic.</td></tr>
+        <tr><td>4</td><td><strong>What is the qualifier?</strong> "Most cost-effective", "least operational overhead", "without changing application code".</td><td>The winner among designs that meet 1 to 3. Cost-effective means the cheapest strategy that still meets both targets, never a better one.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout why"><span class="label">Why</span><p>Each step up the disaster recovery ladder (backup and restore, pilot light, warm standby, multi-site) buys a shorter RTO by paying to keep more of the stack running all the time. If you know the targets, you know the lowest rung that meets them, and the exam almost always wants that rung, not a higher one.</p></div>
+
+    <h3>One question, worked through</h3>
+    <p>Choose an option before you open any of them. The numbers on the highlights match the four moves.</p>
+
+    <ul class="dec-legend" aria-label="Highlight legend">
+      <li><mark class="dec-m dec-m1">1</mark>failure to survive</li>
+      <li><mark class="dec-m dec-m2">2</mark>RPO</li>
+      <li><mark class="dec-m dec-m3">3</mark>RTO</li>
+      <li><mark class="dec-m dec-m4">4</mark>qualifier</li>
+    </ul>
+
+    <div class="dec-q">
+      <p class="dec-q-label">Practice scenario, written for this course</p>
+      <p>Courtside runs its ticketing service in one AWS Region on EC2 instances behind an Application Load Balancer, with an Amazon Aurora MySQL cluster. The league office wants ticketing to keep working <mark class="dec-m dec-m1">if the whole Region becomes unavailable<sup>1</sup></mark>. It can accept losing <mark class="dec-m dec-m2">no more than a few seconds of ticket sales<sup>2</sup></mark> and being down for <mark class="dec-m dec-m3">up to 30 minutes<sup>3</sup></mark>.</p>
+      <p><strong>Which solution meets these requirements <mark class="dec-m dec-m4">most cost-effectively<sup>4</sup></mark>?</strong></p>
+    </div>
+
+    <div class="dec-options">
+      <details class="reveal"><summary><span class="dec-letter">A.</span><span>Use AWS Backup to copy hourly Aurora snapshots and AMIs to a second Region. In a disaster, restore the cluster and launch instances from a CloudFormation template.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails on phrase 2.</span> Hourly copies mean up to an hour of lost sales, and restoring an Aurora cluster from a snapshot can also eat the 30-minute window. Backup and restore is the right strategy only when the RPO is measured in hours.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">B.</span><span>Add an Aurora Global Database secondary Region. Keep a launch template and an Auto Scaling group with a desired capacity of zero there, and a Route 53 failover record pointing to a standby load balancer.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-ok">Correct.</span> This is pilot light. The data is replicated continuously, typically with about a second of lag, which meets the few-seconds RPO. Compute in the standby Region costs nothing until you raise the Auto Scaling group, and launching instances, promoting the secondary cluster and letting Route 53 switch fits inside 30 minutes.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">C.</span><span>Run a full-size copy of the stack in a second Region with an Aurora Global Database, and use Route 53 latency-based routing to send users to both Regions.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails on phrase 4.</span> It works, and it beats both targets, but it pays for a second full stack every hour to save minutes the business said it does not need. Also, Aurora Global Database secondaries are read-only, so ticket writes from the second Region would still have to go to the primary.</p></div></details>
+      <details class="reveal"><summary><span class="dec-letter">D.</span><span>Convert the Aurora cluster to a Multi-AZ deployment with replicas in three Availability Zones and spread the Auto Scaling group across those zones.</span></summary>
+        <div class="reveal-body"><p><span class="dec-verdict dec-no">Fails on phrase 1.</span> Every AZ in the plan is in the same Region. Multi-AZ survives the loss of a data center, not of the Region. This option is the most common distractor in disaster recovery questions.</p></div></details>
+    </div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Write the scope, RPO and RTO in the margin before you read the options. Cross out anything with the wrong scope, then anything that misses either target, then pick the cheapest survivor.</p></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="keyword-map">Keyword map</h2>
+    <p>Phrases that point straight at a design. The third column is the reason, which is what lets you handle a phrasing you have not seen.</p>
+    <div class="table-wrap"><table class="dec-map">
+      <thead><tr><th>Phrase in the question</th><th>Points to</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>"Survive the failure of an Availability Zone"</td><td>Multi-AZ database, Auto Scaling group and load balancer across two or more AZs</td><td>AZs are isolated data centers in one Region, so spreading across them removes the single point of failure without leaving the Region.</td></tr>
+        <tr><td>"Regional outage", "another Region", "geographic separation"</td><td>A multi-Region design: cross-Region replication plus a failover mechanism</td><td>Nothing confined to one Region can survive that Region going away.</td></tr>
+        <tr><td>"RPO of hours", "RTO of hours", "lowest cost"</td><td>Backup and restore</td><td>Nothing runs in the recovery Region except stored backups, so it is cheap, and slow to bring back.</td></tr>
+        <tr><td>"Core database replicated, servers started only during a disaster"</td><td>Pilot light</td><td>The data (the pilot flame) is always live; everything else is provisioned on demand.</td></tr>
+        <tr><td>"Scaled-down but fully functional copy", "RTO of minutes"</td><td>Warm standby</td><td>Everything is already running at small size, so recovery is a scale-up and a DNS change.</td></tr>
+        <tr><td>"Near-zero downtime", "active-active", "serve users from both Regions"</td><td>Multi-site active-active</td><td>Both Regions take traffic all the time, so losing one only removes capacity.</td></tr>
+        <tr><td>"Global relational database", "RPO of about one second", "read locally in other Regions"</td><td>Aurora Global Database</td><td>Storage-level replication to secondary Regions with low lag, and a secondary can be promoted.</td></tr>
+        <tr><td>"Multi-Region writes", "multi-active" key-value data</td><td>DynamoDB global tables</td><td>Every replica accepts writes and replicates them to the others.</td></tr>
+        <tr><td>"Replicate objects to another Region", "predictable replication time"</td><td>S3 Cross-Region Replication, with S3 Replication Time Control</td><td>CRR copies new objects asynchronously; Replication Time Control adds a time commitment and metrics.</td></tr>
+        <tr><td>"Centrally manage backups across services and accounts", "backup policy"</td><td>AWS Backup with backup plans, cross-Region and cross-account copy</td><td>One policy engine for EBS, RDS, DynamoDB, EFS and more, instead of per-service scripts.</td></tr>
+        <tr><td>"Backups that no one can delete, even an administrator", "ransomware"</td><td>AWS Backup Vault Lock (compliance mode), copies to a separate account</td><td>A locked vault refuses deletion and retention changes, and a separate account limits what a stolen credential can reach.</td></tr>
+        <tr><td>"Replicate on-premises or EC2 servers continuously, recover in minutes"</td><td>AWS Elastic Disaster Recovery</td><td>Block-level continuous replication to a low-cost staging area, launched as full instances on failover.</td></tr>
+        <tr><td>"Fail over DNS when the primary is unhealthy"</td><td>Route 53 failover routing with health checks</td><td>Route 53 answers with the secondary record when the primary's health check fails.</td></tr>
+        <tr><td>"Static IP addresses", "fail over in seconds, not subject to DNS caching"</td><td>AWS Global Accelerator</td><td>Clients keep the same anycast IPs; the accelerator shifts traffic between endpoints without waiting for DNS TTLs.</td></tr>
+        <tr><td>"Without changing application code", "database overwhelmed by connections"</td><td>RDS Proxy (endpoint change only), Auto Scaling; ElastiCache and an SQS queue in front need some code</td><td>Each one absorbs load or failure outside the database: pooling, adding capacity, caching or buffering. Only the first two are truly configuration-only.</td></tr>
+        <tr><td>"Alarm only when several conditions are true", "reduce alarm noise"</td><td>CloudWatch composite alarms</td><td>A composite alarm combines other alarms with AND/OR rules and fires once.</td></tr>
+        <tr><td>"Trace a request across services", "find which call is slow"</td><td>AWS X-Ray</td><td>Traces follow one request through every service it touches; metrics only show aggregates.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="decision-guides">Decision guides</h2>
+
+    <div class="dec-guide">
+      <h3>The four disaster recovery strategies</h3>
+      <div class="table-wrap"><table class="compare dec-cols5">
+        <thead><tr><th></th><th>Backup and restore</th><th>Pilot light</th><th>Warm standby</th><th>Multi-site active-active</th></tr></thead>
+        <tbody>
+          <tr><th>Running in the recovery Region</th><td>Nothing; backups only</td><td>Data stores, replicating</td><td>Whole stack at reduced size</td><td>Whole stack at full size, serving</td></tr>
+          <tr><th>Typical RPO</th><td>Hours</td><td>Seconds to minutes</td><td>Seconds to minutes</td><td>Near zero</td></tr>
+          <tr><th>Typical RTO</th><td>Hours</td><td>Tens of minutes</td><td>Minutes</td><td>Near zero</td></tr>
+          <tr><th>Recovery action</th><td>Restore data, deploy everything from code</td><td>Launch compute, promote database, switch DNS</td><td>Scale up, promote database, switch DNS</td><td>Stop sending traffic to the failed Region</td></tr>
+          <tr><th>AWS pieces</th><td>AWS Backup copies, AMIs, CloudFormation</td><td>Aurora Global Database or cross-Region replica, launch templates, Auto Scaling at zero</td><td>Small Auto Scaling group, replica database, Route 53 failover</td><td>DynamoDB global tables or Aurora Global Database, Route 53 latency or Global Accelerator</td></tr>
+          <tr><th>Running cost</th><td>Lowest</td><td>Low</td><td>Medium</td><td>Highest</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>Pilot light has compute off; warm standby has compute on but small. If the stem says the copy can "handle traffic immediately at reduced capacity", it is warm standby.</p></div>
+    </div>
+
+    <div class="dec-guide">
+      <h3>What protects against which failure</h3>
+      <div class="table-wrap"><table class="compare dec-cols5">
+        <thead><tr><th></th><th>Instance fails</th><th>AZ fails</th><th>Region fails</th><th>Bad write or deletion</th></tr></thead>
+        <tbody>
+          <tr><th>Auto Scaling health checks</th><td>Yes</td><td>Yes, if spread across AZs</td><td>No</td><td>No</td></tr>
+          <tr><th>RDS Multi-AZ</th><td>Yes</td><td>Yes</td><td>No</td><td>No, the standby gets the same write</td></tr>
+          <tr><th>Cross-Region replica or global table</th><td>Yes</td><td>Yes</td><td>Yes</td><td>No, the mistake replicates</td></tr>
+          <tr><th>Point-in-time recovery, snapshots</th><td>Slowly</td><td>Slowly</td><td>Only if copied to another Region</td><td>Yes</td></tr>
+          <tr><th>AWS Backup with Vault Lock, other account</th><td>Slowly</td><td>Slowly</td><td>If copied cross-Region</td><td>Yes, including malicious deletion</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>Replication protects against losing a place; backups protect against losing the data's correctness. A question about corruption or deletion is never answered by a replica alone.</p></div>
+    </div>
+
+    <div class="dec-guide">
+      <h3>Cross-Region data replication</h3>
+      <div class="table-wrap"><table class="compare dec-cols5">
+        <thead><tr><th></th><th>Aurora Global Database</th><th>RDS cross-Region read replica</th><th>DynamoDB global tables</th><th>S3 Cross-Region Replication</th></tr></thead>
+        <tbody>
+          <tr><th>Writes in the second Region</th><td>No, read-only until promoted (write forwarding can pass writes to the primary)</td><td>No, read-only until promoted</td><td>Yes, every replica is writable</td><td>Yes, it is an ordinary bucket; its new objects copy back only with a rule in the other direction (two-way replication)</td></tr>
+          <tr><th>How it replicates</th><td>Storage layer, typically about a second of lag</td><td>Engine's asynchronous replication</td><td>Asynchronous, last writer wins (the exam's model; a 2025 multi-Region strong consistency mode replicates synchronously)</td><td>Asynchronous, new objects after the rule exists</td></tr>
+          <tr><th>Failover</th><td>Promote a secondary cluster; managed switchover for planned moves</td><td>Promote the replica to a standalone instance</td><td>Point traffic at another Region</td><td>CRR redirects nobody: repoint apps, or use a Multi-Region Access Point</td></tr>
+          <tr><th>Pick it when</th><td>Relational, low RPO, fast Region recovery</td><td>RDS engines other than Aurora, or modest RPO</td><td>Key-value, multi-Region active-active</td><td>Object data, compliance copies, lower latency reads</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>"Write in every Region" means DynamoDB global tables. Every relational option on the 2022 exam has one writer at a time (Aurora DSQL, released in 2025, is a newer multi-Region active-active exception).</p></div>
+    </div>
+
+    <div class="dec-guide">
+      <h3>Moving traffic during a failover</h3>
+      <div class="table-wrap"><table class="compare dec-cols4">
+        <thead><tr><th></th><th>Route 53 failover routing</th><th>AWS Global Accelerator</th><th>Elastic Load Balancing</th></tr></thead>
+        <tbody>
+          <tr><th>Scope</th><td>Global, through DNS</td><td>Global, through anycast IPs on the AWS network</td><td>One Region, across AZs</td></tr>
+          <tr><th>How fast clients move</th><td>After health check failures and the record's TTL expires in client caches</td><td>Seconds; no DNS change for clients</td><td>Seconds; unhealthy targets stop receiving requests</td></tr>
+          <tr><th>Protocols</th><td>Anything that uses DNS names</td><td>TCP and UDP</td><td>HTTP/HTTPS (ALB), TCP/UDP/TLS (NLB)</td></tr>
+          <tr><th>Pick it when</th><td>Cheapest multi-Region failover for web apps</td><td>Static IPs, non-HTTP traffic, failover that ignores DNS caching</td><td>Instance or AZ failure inside a Region</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>"Clients cache DNS" or "static IP addresses for an allow list" in a multi-Region failover question points to Global Accelerator.</p></div>
+    </div>
+
+    <div class="dec-guide">
+      <h3>Hardening a legacy application with little or no code change</h3>
+      <div class="table-wrap"><table class="compare dec-cols5">
+        <thead><tr><th></th><th>RDS Proxy</th><th>ElastiCache</th><th>SQS queue in front</th><th>Auto Scaling group</th></tr></thead>
+        <tbody>
+          <tr><th>Symptom it fixes</th><td>Too many connections; slow failover</td><td>Repeated identical reads overload the database</td><td>Spikes overwhelm a slow back end; requests lost when it is down</td><td>A single server, or not enough servers at peak</td></tr>
+          <tr><th>How</th><td>Pools and reuses connections; holds them during a failover</td><td>Serves hot reads from memory</td><td>Buffers work so the consumer processes at its own pace</td><td>Replaces unhealthy instances and adds capacity</td></tr>
+          <tr><th>Code change?</th><td>New endpoint only</td><td>Usually some, for cache logic</td><td>Producer writes to a queue</td><td>None, if the app is stateless</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>"Lambda functions exhaust database connections" is RDS Proxy. "Orders lost when the processing tier is down" is SQS.</p></div>
+    </div>
+
+    <div class="dec-guide">
+      <h3>Observability for resilience</h3>
+      <div class="table-wrap"><table class="compare dec-cols5">
+        <thead><tr><th></th><th>CloudWatch metrics and alarms</th><th>CloudWatch Logs</th><th>AWS X-Ray</th><th>AWS CloudTrail</th></tr></thead>
+        <tbody>
+          <tr><th>Answers</th><td>Is it healthy right now? Should something act?</td><td>What did the application say?</td><td>Where in the call chain did this request slow down or fail?</td><td>Who changed what in the account, and when?</td></tr>
+          <tr><th>Typical action</th><td>Scale out, fail over, notify through SNS</td><td>Metric filters, Logs Insights queries</td><td>Service map, trace analysis</td><td>Audit, security investigation</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout rule"><span class="label">Rule to keep</span><p>Performance or health is CloudWatch; a single request's path is X-Ray; an API call by a person or role is CloudTrail.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="pairs">Confusable pairs</h2>
+    <p>Name the distinguishing rule from memory, then open the card.</p>
+    <div class="pairs">
+      <article class="pair" id="pair-m10-ha-vs-ft">
+        <h3>High availability <span class="vs">vs</span> fault tolerance</h3>
+        <div class="pair-body"><p>High availability means the system recovers quickly from a failure, with a short interruption (an RDS Multi-AZ failover takes a minute or two). Fault tolerance means users see no interruption at all, because redundant parts are already doing the work. Fault tolerance costs more. If the stem says "no interruption" or "zero downtime", it wants fault tolerance; "minimize downtime" is high availability.</p></div>
+      </article>
+      <article class="pair" id="pair-m10-rpo-vs-rto">
+        <h3>RPO <span class="vs">vs</span> RTO</h3>
+        <div class="pair-body"><p>RPO looks backwards: how much data, in time, you can lose, so it is set by how often you copy data. RTO looks forwards: how long until service is back, so it is set by how much is already running. A design can have a tiny RPO and a long RTO (continuous replication, but nothing to run it on).</p></div>
+      </article>
+      <article class="pair" id="pair-m10-backup-vs-pilot">
+        <h3>Backup and restore <span class="vs">vs</span> pilot light</h3>
+        <div class="pair-body"><p>Backup and restore keeps only copies, so data is as old as the last backup and the database must be restored. Pilot light keeps the database running and replicating in the recovery Region, so the RPO drops to seconds and the slow restore disappears. Both build compute only during the disaster.</p></div>
+      </article>
+      <article class="pair" id="pair-m10-pilot-vs-warm">
+        <h3>Pilot light <span class="vs">vs</span> warm standby</h3>
+        <div class="pair-body"><p>Pilot light: data live, application servers off. Warm standby: data live and a small version of every tier running and able to serve. Warm standby recovers faster because it only scales up, and it lets you test the recovery Region continuously.</p></div>
+      </article>
+      <article class="pair" id="pair-m10-warm-vs-multisite">
+        <h3>Warm standby <span class="vs">vs</span> multi-site active-active</h3>
+        <div class="pair-body"><p>Warm standby takes no production traffic until failover and runs at reduced size. Multi-site serves real users from both Regions at full size, so a Region loss is only a capacity loss. Multi-site needs a data layer that tolerates writes in several places, which usually means DynamoDB global tables.</p></div>
+      </article>
+      <article class="pair" id="pair-m10-az-vs-region">
+        <h3>Multi-AZ <span class="vs">vs</span> multi-Region</h3>
+        <div class="pair-body"><p>Multi-AZ survives a data center failure with synchronous or near-synchronous copies and automatic failover, at low cost and complexity. Multi-Region survives the loss of a whole Region and gives geographic separation, but replication is asynchronous and failover is usually something you trigger. Default to Multi-AZ; go multi-Region only when the stem names a Region failure, a distance requirement or a global audience.</p></div>
+      </article>
+      <article class="pair" id="pair-m10-awsbackup-vs-snapshots">
+        <h3>AWS Backup <span class="vs">vs</span> service snapshots</h3>
+        <div class="pair-body"><p>Snapshots are each service's own mechanism (EBS, RDS), scheduled and copied per service. AWS Backup is a policy layer on top: one plan covers many services, applies lifecycle and retention, copies across Regions and accounts, and can lock a vault. Pick AWS Backup for "central", "across accounts", "compliance" or "audit".</p></div>
+      </article>
+      <article class="pair" id="pair-m10-drs-vs-mgn">
+        <h3>Elastic Disaster Recovery <span class="vs">vs</span> Application Migration Service</h3>
+        <div class="pair-body"><p>Both replicate servers continuously at block level using the same kind of agent. Elastic Disaster Recovery keeps replicating for as long as you need protection and launches recovery instances when disaster strikes, then supports failing back. Application Migration Service (also called AWS Transform MGN) replicates until a one-time cutover, then you stop. "Protect" means DRS; "move" means MGN.</p></div>
+      </article>
+      <article class="pair" id="pair-m10-cw-vs-xray">
+        <h3>CloudWatch <span class="vs">vs</span> X-Ray</h3>
+        <div class="pair-body"><p>CloudWatch shows aggregate numbers and logs per resource: latency is high on this load balancer. X-Ray follows individual requests across services: this request spent most of its time in the call to the payments API. Use X-Ray when the stem asks which downstream call is the bottleneck in a distributed application.</p></div>
+      </article>
+      <article class="pair" id="pair-m10-cw-vs-trail">
+        <h3>CloudWatch <span class="vs">vs</span> CloudTrail</h3>
+        <div class="pair-body"><p>CloudWatch is about how resources perform and behave. CloudTrail is a record of API calls: who deleted the Auto Scaling group, from which IP. "Who" or "which user" in the stem points to CloudTrail; "utilization", "latency" or "alarm" points to CloudWatch.</p></div>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="traps">Traps</h2>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Multi-AZ offered for a Region failure.</strong> It sounds resilient and it is cheap, but every AZ is inside the same Region. Check the scope the stem names first.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Read replicas as a high-availability answer.</strong> An RDS read replica scales reads; it does not fail over automatically. For automatic database failover in one Region, the answer is Multi-AZ (Aurora is the exception: its replicas are failover targets).</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Replication as protection from deletion.</strong> A replica or a global table copies a dropped table or a corrupted row within seconds. Recovering from a mistake needs point-in-time recovery or a backup.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Choosing a better strategy than asked.</strong> If the RTO is four hours, active-active meets it, but it is never "most cost-effective". Pick the lowest rung that meets both targets.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Forgetting the standby Region's quotas.</strong> A pilot light that needs 200 instances on failover will stall if the recovery Region's EC2 quota is lower. Raise service quotas there ahead of time; a quota request in the middle of a disaster is not a plan.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>S3 replication catching up on its own.</strong> A new replication rule copies new objects only. Existing objects need S3 Batch Replication, and deletions with a version ID are not replicated, which protects the copy from a malicious delete.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>DNS failover that does not happen.</strong> A Route 53 failover record without a health check (or with "evaluate target health" off on an alias) keeps returning the primary. And clients keep cached answers until the TTL expires, so keep TTLs short on failover records.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Backups in the same account as the attacker.</strong> If one compromised administrator can delete both the data and its backups, you have no recovery. Copy to a separate account with AWS Backup and lock the vault.</p></div>
+    <div class="callout new"><span class="label">Newer feature</span><p>Application Recovery Controller zonal shift (move traffic away from an impaired AZ), AWS Resilience Hub (assess an application against RPO and RTO targets), AWS Fault Injection Service (controlled chaos experiments) and AWS Backup Vault Lock may appear as options. Know what each one is for; the exam is unlikely to test their details.</p></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

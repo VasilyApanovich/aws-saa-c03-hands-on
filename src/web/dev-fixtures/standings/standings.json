@@ -1,0 +1,53 @@
+{
+  "state": "ready",
+  "season": "2026-27",
+  "source": "snapshot of the league database",
+  "games_counted": 6,
+  "standings": [
+    {
+      "rank": 1,
+      "team": "falcons",
+      "name": "Falcons",
+      "wins": 3,
+      "losses": 0,
+      "pct": 1.0,
+      "games_behind": 0.0,
+      "points_for": 363,
+      "points_against": 317
+    },
+    {
+      "rank": 2,
+      "team": "tide",
+      "name": "Tide",
+      "wins": 2,
+      "losses": 1,
+      "pct": 0.667,
+      "games_behind": 1.0,
+      "points_for": 333,
+      "points_against": 335
+    },
+    {
+      "rank": 3,
+      "team": "comets",
+      "name": "Comets",
+      "wins": 1,
+      "losses": 2,
+      "pct": 0.333,
+      "games_behind": 2.0,
+      "points_for": 300,
+      "points_against": 316
+    },
+    {
+      "rank": 4,
+      "team": "pioneers",
+      "name": "Pioneers",
+      "wins": 0,
+      "losses": 3,
+      "pct": 0.0,
+      "games_behind": 3.0,
+      "points_for": 312,
+      "points_against": 340
+    }
+  ],
+  "as_of": "2026-11-12T21:40:00Z"
+}

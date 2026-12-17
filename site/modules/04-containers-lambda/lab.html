@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab: one stats API, three ways to run it · Module 4 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  .lab-map { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin: 18px 0; padding: 0; list-style: none; }
+  .lab-map li { margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14.5px; }
+  .lab-map b { display: block; }
+  .lab-map span { color: var(--muted); font-size: 13px; }
+  .l04-table input { width: 100%; min-width: 80px; box-sizing: border-box; padding: 4px 6px; font: inherit; font-size: 13.5px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 4px; }
+  .l04-table td, .l04-table th { vertical-align: top; }
+</style>
+</head>
+<body data-root="../../" data-module="m04" data-page="lab">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 4 · Lab</p>
+    <h1>One stats API, three ways to run it</h1>
+    <p class="lede">Put Courtside's stats service on Lambda for good, build the same code into a container image with CodeBuild, run it on Fargate for one sitting, then hit both with the same spike and decide, with your own numbers, which one a small league should keep.</p>
+    <ul class="chips">
+      <li class="chip">About 2 h 15 to 2 h 30, plus stretch</li>
+      <li class="chip accent">Exam tasks 2.1, 3.2, 3.3, 4.2</li>
+      <li class="chip" data-steps-counter>0 steps done</li>
+    </ul>
+  </div>
+
+  <section>
+    <div class="callout checkpoint"><span class="label">Verified</span><p>This lab has been run end to end on a real account.</p></div>
+
+    <h2 id="what-you-build">What you build</h2>
+    <p>One Python service, <code>src/stats_api/</code>, already runs on EC2 in Lab 3. You will not change a line of it. You change only where it runs: as a Lambda function behind the shared API (permanent), and as a container on Fargate behind a load balancer (one sitting). The code reads <code>PATH_PREFIX=/api</code>, so all three answer the same paths.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 360" role="img" aria-labelledby="fig-l04-title"><title id="fig-l04-title">The web app and the load tool call the shared HTTP API, which routes /api/stats to the courtside-stats Lambda function through its live alias. CodeBuild builds src/stats_api into an image in ECR. A session-only ALB in the arena VPC sends traffic to two Fargate tasks that run that image and read the scores table.</title>
+        <defs>
+          <marker id="l04-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead"/></marker>
+          <marker id="l04-arrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead-accent"/></marker>
+        </defs>
+        <rect x="14" y="40" width="140" height="56" rx="8" class="d-box"/>
+        <text x="84" y="64" text-anchor="middle" class="d-title">Courtside site</text>
+        <text x="84" y="83" text-anchor="middle" class="d-muted">stats panel</text>
+        <rect x="14" y="150" width="140" height="56" rx="8" class="d-box"/>
+        <text x="84" y="174" text-anchor="middle" class="d-title">lab04.py load</text>
+        <text x="84" y="193" text-anchor="middle" class="d-muted">your laptop</text>
+
+        <rect x="210" y="40" width="150" height="56" rx="8" class="d-box"/>
+        <text x="285" y="64" text-anchor="middle" class="d-title">Shared HTTP API</text>
+        <text x="285" y="83" text-anchor="middle" class="d-muted">Lab 0</text>
+        <rect x="420" y="20" width="190" height="80" rx="8" class="d-box-accent"/>
+        <text x="515" y="44" text-anchor="middle" class="d-title">Courtside-Stats</text>
+        <text x="515" y="63" text-anchor="middle" class="d-mono">courtside-stats:live</text>
+        <text x="515" y="82" text-anchor="middle" class="d-muted">Lambda, version + alias</text>
+
+        <rect x="420" y="118" width="190" height="62" rx="8" class="d-box-accent"/>
+        <text x="515" y="143" text-anchor="middle" class="d-title">Courtside-Image</text>
+        <text x="515" y="162" text-anchor="middle" class="d-muted">CodeBuild → ECR</text>
+
+        <rect x="196" y="200" width="430" height="146" rx="12" class="d-zone"/>
+        <text x="210" y="220" class="d-muted">Arena VPC (Lab 2) · public subnets</text>
+        <text x="612" y="220" text-anchor="end" class="d-accent">Session-Fargate · bills hourly</text>
+        <rect x="214" y="250" width="120" height="56" rx="8" class="d-box-accent"/>
+        <text x="274" y="275" text-anchor="middle" class="d-title">ALB</text>
+        <text x="274" y="294" text-anchor="middle" class="d-muted">port 80</text>
+        <rect x="390" y="236" width="150" height="40" rx="8" class="d-box-accent"/>
+        <text x="465" y="261" text-anchor="middle" class="d-title">Fargate task</text>
+        <rect x="390" y="290" width="150" height="40" rx="8" class="d-box-accent"/>
+        <text x="465" y="315" text-anchor="middle" class="d-title">Fargate task</text>
+
+        <rect x="652" y="250" width="96" height="56" rx="8" class="d-box"/>
+        <text x="700" y="274" text-anchor="middle" class="d-title">Scores</text>
+        <text x="700" y="293" text-anchor="middle" class="d-muted">table</text>
+
+        <path d="M154 68 H208" class="d-line" marker-end="url(#l04-arrow)"/>
+        <path d="M154 170 L208 88" class="d-line" marker-end="url(#l04-arrow)"/>
+        <path d="M360 62 H418" class="d-line-accent" marker-end="url(#l04-arrow-a)"/>
+        <text x="389" y="54" text-anchor="middle" class="d-muted">/api/stats</text>
+        <path d="M154 190 L212 262" class="d-line" marker-end="url(#l04-arrow)"/>
+        <path d="M334 270 L388 258" class="d-line-accent" marker-end="url(#l04-arrow-a)"/>
+        <path d="M334 288 L388 306" class="d-line-accent" marker-end="url(#l04-arrow-a)"/>
+        <path d="M515 180 V234" class="d-line" marker-end="url(#l04-arrow)"/>
+        <text x="524" y="200" class="d-muted">image pull</text>
+        <path d="M540 280 H650" class="d-line" marker-end="url(#l04-arrow)"/>
+      </svg>
+      <figcaption>Accent boxes are this lab. The Lambda function and the image pipeline are platform pieces and stay; the ALB and the tasks are a session stack and go at the end of the sitting.</figcaption>
+    </figure>
+
+    <ul class="lab-map">
+      <li><b>Part 0 · Start of every sitting</b><span>5 min · sign in, ready check</span></li>
+      <li><b>Part 1 · Stats on Lambda</b><span>25 min · versions, aliases, cold starts</span></li>
+      <li><b>Part 2 · Build the image</b><span>20 min · ECR, CodeBuild, scanning</span></li>
+      <li><b>Part 3 · The same image on Fargate</b><span>20 min · task vs execution role, ALB</span></li>
+      <li><b>Part 4 · Same spike, two answers</b><span>25 min · scaling, latency, cost models</span></li>
+      <li><b>Part 5 · Break and fix</b><span>25 min · the pull permission, concurrency</span></li>
+      <li><b>Stretch X1 · Provisioned concurrency</b><span>Stretch · 15 min</span></li>
+      <li><b>Stretch X2 · A VPC with no way out</b><span>Stretch · 20 min · gateway endpoint</span></li>
+      <li><b>Stretch X3 · Three-way run</b><span>Stretch · 30 min · with Lab 3's fleet</span></li>
+      <li><b>Part 6 · Wrap up</b><span>10 min · what stays, and why Lambda</span></li>
+    </ul>
+
+    <div class="callout cost"><span class="label">Cost</span>
+      <p><strong>Platform stacks, idle:</strong> <code>Courtside-Stats</code> costs nothing while nobody calls it (Lambda and the HTTP API bill per request). <code>Courtside-Image</code> costs nothing for the CodeBuild project itself; you pay per build minute when a build runs, plus cents a month to store a few images of roughly 50-60 MB in ECR.</p>
+      <p><strong>Session stack, per hour:</strong> <code>Session-Fargate</code> bills by the hour for as long as it exists: two (up to four) Fargate tasks of 0.5 vCPU and 1 GB each, and an Application Load Balancer. Deploy it in Part 3, destroy it in Part 6, and do not leave it overnight.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="part-0">Part 0 · Start of every sitting</h2>
+    <ol class="steps">
+      <li class="step" id="p0-s1">
+        <h3>Sign in and check where you are</h3>
+        <pre data-lang="bash"><code>cd ~/Developer/aws-learning
+aws login --profile default
+aws login --profile sandbox
+source .venv/bin/activate
+aws sts get-caller-identity --profile sandbox --query Account --output text
+python tools/courtside.py ready 04</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>&lt;sandbox-id&gt;
+Is the platform ready for lab 04?
+  ok    lab00  Courtside-Scores  …
+  …
+Ready.</code></pre></div>
+        <p>If <code>ready</code> lists a missing stack, run the catch-up command it prints and come back. This lab needs the shared API and scores table (Lab 0) and the arena VPC (Lab 2). Lab 3 left nothing running, but open your Lab 3 notes: you need its p50, p99 and scaling numbers in Part 4.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-1">Part 1 · Stats on Lambda</h2>
+    <p class="lab-part">Open <code>infra/lib/lab04/stats-stack.ts</code> and <code>src/stats_api/lambda_handler.py</code> side by side. The handler is 70 lines of translation: it turns an API Gateway event into the same <code>app.dispatch(method, path, …)</code> call that <code>server.py</code> makes for every HTTP request on EC2. That is why one code base can run on all three kinds of compute.</p>
+    <ol class="steps">
+      <li class="step" id="p1-s1">
+        <h3>Read the stack before you deploy it</h3>
+        <p>Three things to find in the stack file, because each is an exam idea:</p>
+        <ul>
+          <li><code>fn.currentVersion</code>: CDK publishes a new numbered <em>version</em> whenever the code or configuration changes. A version is a frozen copy: code, runtime, memory, environment.</li>
+          <li><code>new lambda.Alias(…, { aliasName: 'live', version })</code>: an <em>alias</em> is a named pointer to one version. Callers use the alias; a deploy moves the pointer.</li>
+          <li><code>addApiRoute(…, { handler: live })</code>: the routes point at the alias, not at <code>$LATEST</code>. CDK's integration also adds a resource-based policy on the alias that lets API Gateway invoke it, and only from this API.</li>
+        </ul>
+        <div class="callout why"><span class="label">Why an alias</span><p>If the API called <code>$LATEST</code>, every console edit would go live instantly and you could not say which code served a request. With an alias, rolling back is moving a pointer to an older version, and weighted aliases (two versions, a percentage each) give you a canary without a second API.</p></div>
+      </li>
+      <li class="step" id="p1-s2">
+        <h3>Deploy Courtside-Stats</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Stats --profile sandbox)</code></pre>
+        <p>About two minutes. CDK shows the IAM changes (one function role, three <code>lambda:InvokeFunction</code> permissions for API Gateway) and asks you to confirm. While it runs, predict: what will <code>/api/whoami</code> say its <code>function_version</code> is?</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code> ✅  Courtside-Stats
+
+Outputs:
+Courtside-Stats.AliasArn = arn:aws:lambda:us-west-2:&lt;sandbox-id&gt;:function:courtside-stats:live
+Courtside-Stats.FunctionName = courtside-stats
+Courtside-Stats.LiveVersion = 1
+Courtside-Stats.StatsUrl = https://&lt;api-id&gt;.execute-api.us-west-2.amazonaws.com/api/stats</code></pre></div>
+      </li>
+      <li class="step" id="p1-s3">
+        <h3>Call it, then look at the live site</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab04.py env)"
+curl -s "$API_URL/api/whoami"; echo
+curl -s "$API_URL/api/stats/tide" | python -m json.tool | head -20
+python tools/courtside.py open</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>{"compute":"lambda","pid":&lt;n&gt;,"uptime_s":&lt;n&gt;,"hostname":"&lt;hostname&gt;","function_name":"courtside-stats","function_version":"1","instance_id":null,"availability_zone":null,"region":"us-west-2"}
+{
+    "team": "tide",
+    "name": "Tide",
+    …</code></pre></div>
+        <p>Open the address <code>open</code> printed. The <strong>Team stats</strong> panel, which said "Not built yet: Lab 4 adds this", is now live: standings, and season averages when you pick a team. You deployed no web files. The panel probes <code>/api/stats</code>, and the route now exists.</p>
+        <div class="callout why"><span class="label">Why the version is a number</span><p><code>function_version</code> comes from the environment Lambda gives the function. It says <code>1</code>, not <code>$LATEST</code>, because the request came through the <code>live</code> alias. Redeploy with a changed setting later and you would see <code>2</code>, while the old version stays callable by its number.</p></div>
+        <pre data-lang="bash"><code>python tools/lab04.py check stats</code></pre>
+      </li>
+      <li class="step" id="p1-s4">
+        <h3>Find the cold starts in the logs</h3>
+        <p>Every invocation ends with a <code>REPORT</code> line in the function's log group. A request that needed a new execution environment also carries <code>Init Duration</code>: the time Lambda spent starting Python and running the module's top-level code before your handler ran. Send a few requests, then read only those lines:</p>
+        <pre data-lang="bash"><code>for i in 1 2 3 4 5; do curl -s -o /dev/null "$API_URL/api/stats/comets"; done
+aws logs tail /aws/lambda/courtside-stats --since 30m \
+  --filter-pattern '"Init Duration"' --format short --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>&lt;time&gt; REPORT RequestId: &lt;id&gt;	Duration: 3.21 ms	Billed Duration: &lt;n&gt; ms	Memory Size: 512 MB	Max Memory Used: 41 MB	Init Duration: &lt;n&gt; ms</code></pre></div>
+        <p>Probably one or two lines, not five: the later requests reused a warm environment. Predict how many lines a 20-requests-per-second spike will add, and check in Part 4.</p>
+      </li>
+      <li class="step" id="p1-s5">
+        <h3>Write the cold-start query yourself</h3>
+        <p>CloudWatch Logs Insights discovers fields in Lambda's <code>REPORT</code> lines for you: <code>@type</code>, <code>@duration</code>, <code>@initDuration</code>, <code>@billedDuration</code>, <code>@maxMemoryUsed</code>. Write a query that returns, for the last hour: how many invocations, how many of them were cold starts, the longest init, and the p99 duration. Put it in place of <code>YOUR QUERY</code>:</p>
+        <pre data-lang="bash"><code>QUERY_ID=$(aws logs start-query --log-group-name /aws/lambda/courtside-stats \
+  --start-time "$(date -v-1H +%s)" --end-time "$(date +%s)" \
+  --query-string 'YOUR QUERY' --query queryId --output text --profile sandbox)
+sleep 5
+aws logs get-query-results --query-id "$QUERY_ID" --query '{status:status,results:results}' --output json --profile sandbox</code></pre>
+        <p>If <code>status</code> still says <code>Running</code>, wait a few seconds and run the last command again; the results are final when it says <code>Complete</code>. Each result row is a list of <code>{"field": …, "value": …}</code> pairs, one per name in your <code>stats</code> command.</p>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>Start with <code>filter @type = "REPORT"</code>, then one <code>stats</code> command. <code>count(*)</code> counts rows; <code>count(field)</code> counts only rows where the field exists; <code>pct(field, 99)</code> is a percentile.</p></div></details>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="text"><code>filter @type = "REPORT"
+| stats count(*) as invocations, count(@initDuration) as cold_starts,
+        max(@initDuration) as worst_init_ms, pct(@duration, 99) as p99_ms</code></pre><p>Keep the query: you run it again after the spike in Part 4.</p></div></details>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p>The stats panel is live on the site, <code>check stats</code> passes, and you can say what <code>Init Duration</code> measures and why it is absent from most lines.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-2">Part 2 · Build the image</h2>
+    <p class="lab-part">There is no Docker on your laptop, by design. The image is built in AWS by CodeBuild, from the same <code>src/stats_api/</code> folder, using <code>src/stats_api/Dockerfile</code>. Read <code>infra/lib/lab04/image-stack.ts</code> first.</p>
+    <ol class="steps">
+      <li class="step" id="p2-s1">
+        <h3>Deploy Courtside-Image</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Image --profile sandbox)</code></pre>
+        <p>About two minutes. While it runs, find three settings in the stack and say why each is there:</p>
+        <ul>
+          <li><code>imageScanOnPush: true</code>: every pushed image is scanned for known vulnerabilities in its operating-system packages (basic scanning, at no charge).</li>
+          <li><code>lifecycleRules</code>: untagged images expire after a day and only the five newest are kept. Without a rule, every build adds tens of megabytes forever.</li>
+          <li><code>privileged: true</code> on the build environment: <code>docker build</code> needs to run the Docker daemon inside the build container, which requires privileged mode.</li>
+        </ul>
+        <div class="callout why"><span class="label">Why ARM64</span><p>The build runs on an ARM (Graviton) CodeBuild image, so <code>docker build</code> produces an <code>arm64</code> image. The Fargate task in Part 3 declares <code>cpuArchitecture: ARM64</code>. An image must match the CPU architecture of the task that runs it; a mismatch starts and dies at once with an <code>exec format error</code>. The Lambda function is ARM64 too, so every variant runs on the same kind of processor.</p></div>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Courtside-Image.ProjectName = courtside-stats-image
+Courtside-Image.RepoName = courtside-stats
+Courtside-Image.RepoUri = &lt;sandbox-id&gt;.dkr.ecr.us-west-2.amazonaws.com/courtside-stats</code></pre></div>
+      </li>
+      <li class="step" id="p2-s2">
+        <h3>Start the build and watch it</h3>
+        <p>CDK uploaded <code>src/stats_api/</code> as a zip to the CDK bootstrap bucket; that zip is the build's source. Start a build:</p>
+        <pre data-lang="bash"><code>BUILD_ID=$(aws codebuild start-build --project-name courtside-stats-image \
+  --query 'build.id' --output text --profile sandbox)
+echo "$BUILD_ID"
+aws logs tail /aws/codebuild/courtside-stats-image --follow --format short --profile sandbox</code></pre>
+        <p>The log stream appears after about 30 seconds of provisioning; the whole build takes about 3 to 5 minutes. Watch for the line <code>aarch64</code> (from <code>uname -m</code>: the build machine is ARM), the base image coming from <code>public.ecr.aws</code> (ECR Public, so Docker Hub's anonymous rate limit never applies), and the two pushes. Press Ctrl-C when the log stops. Then ask CodeBuild for the verdict:</p>
+        <pre data-lang="bash"><code>aws codebuild batch-get-builds --ids "$BUILD_ID" \
+  --query 'builds[0].[buildStatus,currentPhase]' --output text --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>SUCCEEDED	COMPLETED</code></pre></div>
+        <p>If it says <code>FAILED</code>, see which phase with <code>--query 'builds[0].phases[].[phaseType,phaseStatus]'</code> and read the end of the log.</p>
+        <div class="callout trap"><span class="label">If start-build is refused</span><p>A brand-new account can answer <code>start-build</code> with <code>AccountLimitExceededException</code> and a message like "Cannot have more than 0 builds in queue for the account". That is a new-account CodeBuild quota, not a mistake in the project. Look in the Service Quotas console under AWS CodeBuild for the concurrent-build quota of Linux/ARM small environments and request an increase (or open a free account-and-billing support case). Parts 3 and 5's first break need the image, so continue with Part 4's Lambda half and Part 5's second break while you wait.</p></div>
+      </li>
+      <li class="step" id="p2-s3">
+        <h3>Confirm the image is in ECR</h3>
+        <pre data-lang="bash"><code>aws ecr describe-images --repository-name courtside-stats --image-ids imageTag=latest \
+  --query 'imageDetails[0].[imageTags,imagePushedAt,imageSizeInBytes]' --output json --profile sandbox
+aws ecr describe-image-scan-findings --repository-name courtside-stats --image-id imageTag=latest \
+  --query 'imageScanFindings.findingSeverityCounts' --output json --profile sandbox
+python tools/lab04.py check image</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>[
+    [ "latest", "build-1" ],
+    "&lt;time&gt;",
+    &lt;about 50-60 million&gt;
+]
+{ "LOW": &lt;n&gt;, … }      (or null if the scan found nothing, or is still running)</code></pre></div>
+        <div class="callout cost"><span class="label">Cost</span><p>The CodeBuild project costs nothing while no build runs, and the repository costs only its storage: a few images of this size are cents a month. That is why both are platform pieces and stay.</p></div>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p><code>check image</code> passes. Do not go on to Part 3 until it does: the Fargate service needs this image to exist.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-3">Part 3 · The same image on Fargate</h2>
+    <p class="lab-part">Read <code>infra/lib/lab04/fargate-stack.ts</code>. It is the longest file of the lab, because a container service makes you own more parts: a cluster, a task definition, two roles, two security groups, a load balancer, a service and its scaling.</p>
+    <ol class="steps">
+      <li class="step" id="p3-s1">
+        <h3>Find the two roles</h3>
+        <p>The task definition has an <code>executionRole</code> and a <code>taskRole</code>. Before you read the comments, decide which one each of these needs:</p>
+        <ol>
+          <li>Pull <code>courtside-stats:latest</code> from ECR.</li>
+          <li>Create the log stream and send the container's output to CloudWatch Logs.</li>
+          <li>Read an item from the scores table when someone calls <code>/api/scores/g001</code>.</li>
+        </ol>
+        <details class="reveal"><summary>Answer</summary><div class="reveal-body"><p>1 and 2: the <strong>execution role</strong>. ECS (the Fargate agent) uses it to get the task started, before your code runs. 3: the <strong>task role</strong>. Your code's boto3 client gets those credentials from inside the container. The task role here allows only <code>dynamodb:GetItem</code>, so the public load balancer cannot be used to write scores.</p></div></details>
+        <div class="callout why"><span class="label">Why the image is referenced by URI</span><p>The stack uses <code>ContainerImage.fromRegistry('&lt;repo-uri&gt;:latest')</code>, so CDK adds no ECR permission on its own. Pulling depends only on the AWS managed policy <code>AmazonECSTaskExecutionRolePolicy</code> attached to the execution role. You will break exactly that in Part 5.</p></div>
+      </li>
+      <li class="step" id="p3-s2">
+        <h3>Gate: the image must exist</h3>
+        <pre data-lang="bash"><code>aws ecr describe-images --repository-name courtside-stats --image-ids imageTag=latest \
+  --query 'imageDetails[0].imageTags' --output text --profile sandbox</code></pre>
+        <p>If this prints an <code>ImageNotFoundException</code>, go back to Part 2. A service whose image does not exist cannot start any task, and the deploy would fail.</p>
+        <div class="callout why"><span class="label">Why the circuit breaker</span><p>The service has the <em>deployment circuit breaker</em> on, with rollback. When tasks of a deployment fail to reach RUNNING, ECS counts them; at the threshold (half the desired count, but never fewer than 3) it marks the deployment FAILED. Without it, ECS would keep retrying a broken deployment and CloudFormation would sit waiting for a steady state that never comes, for hours. With it, a broken deploy fails in minutes and tells you why.</p></div>
+      </li>
+      <li class="step" id="p3-s3">
+        <h3>Deploy Session-Fargate</h3>
+        <p>This stack bills by the hour. You destroy it in Part 6, at the end of this sitting.</p>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Session-Fargate --profile sandbox)</code></pre>
+        <p>About 6 to 8 minutes: the load balancer takes the longest, then ECS starts two tasks, each pulls the image, starts Python, and must pass two health checks on <code>/api/health</code> before the ALB sends it traffic. Meanwhile, read <a href="concepts.html#awsvpc">the awsvpc section</a> again and answer: why does each task have its own security group and its own IP address?</p>
+        <div class="callout why"><span class="label">Why public subnets</span><p>The tasks sit in the arena's public subnets with public IPs, so they reach ECR over the internet gateway. In private subnets they would need a NAT gateway or ECR interface endpoints, both billed by the hour, for a service that lives one sitting. Their security group still admits nothing but the ALB's security group on port 8080, so the public IP does not make them reachable.</p></div>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Session-Fargate.AlbUrl = http://&lt;alb-name&gt;.us-west-2.elb.amazonaws.com
+Session-Fargate.ClusterName = courtside-fargate
+Session-Fargate.ExecutionRoleName = courtside-lab04-execution
+Session-Fargate.ServiceName = courtside-stats
+…</code></pre></div>
+      </li>
+      <li class="step" id="p3-s4">
+        <h3>Same code, different answer to "who are you?"</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab04.py env)"
+for i in 1 2 3 4; do curl -s "$ALB_URL/api/whoami"; echo; done
+aws ecs describe-services --cluster courtside-fargate --services courtside-stats \
+  --query 'services[0].[runningCount,desiredCount,deployments[0].rolloutState]' --output text --profile sandbox
+python tools/lab04.py check fargate</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>{"compute":"fargate",…,"task_arn":"arn:aws:ecs:us-west-2:&lt;sandbox-id&gt;:task/courtside-fargate/&lt;id-1&gt;","availability_zone":"us-west-2a",…}
+{"compute":"fargate",…,"task_arn":"…/&lt;id-2&gt;","availability_zone":"us-west-2b",…}
+…
+2	2	COMPLETED</code></pre></div>
+        <p>The ALB alternates between two tasks in two Availability Zones. Lambda never showed you an AZ: AWS runs it across the Region's AZs for you.</p>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p>Two tasks running, rollout <code>COMPLETED</code>, and <code>check fargate</code> passes. You now have the same service on two kinds of compute.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section class="wide">
+    <h2 id="part-4">Part 4 · Same spike, two answers</h2>
+    <p class="lab-part"><code>python tools/lab04.py load</code> sends the same two phases at any target: a quiet baseline (2 requests a second for 20 seconds), then a spike (20 a second for 60 seconds) at <code>/api/stats/tide?work_ms=50</code>, so every request burns 50 ms of CPU. Against Lambda it keeps the spike under the shared API's own throttle, so a 429 from API Gateway is never mistaken for a Lambda limit.</p>
+    <ol class="steps">
+      <li class="step" id="p4-s1">
+        <h3>Load Lambda</h3>
+        <p>Predict first: how many new execution environments will the spike need? (Concurrency is requests per second times seconds per request.)</p>
+        <pre data-lang="bash"><code>python tools/lab04.py load --target lambda</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Phase 1 · quiet baseline: 2 req/s for 20 s
+    1s  requests    2  errors   0  p50 &lt;n&gt; ms
+…
+For your comparison table
+  baseline  p50   &lt;n&gt; ms   p99   &lt;n&gt; ms   errors 0
+  spike     p50   &lt;n&gt; ms   p99   &lt;n&gt; ms   errors 0 of 1200</code></pre></div>
+        <p>Then see what scaled. Wait a minute for the metrics, and run your Logs Insights query from step <a href="#p1-s5">p1-s5</a> again; also ask CloudWatch how many environments ran at once:</p>
+        <pre data-lang="bash"><code>aws cloudwatch get-metric-statistics --namespace AWS/Lambda --metric-name ConcurrentExecutions \
+  --dimensions Name=FunctionName,Value=courtside-stats --statistics Maximum --period 60 \
+  --start-time "$(date -u -v-15M +%Y-%m-%dT%H:%M:%SZ)" --end-time "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  --query 'sort_by(Datapoints,&amp;Timestamp)[].[Timestamp,Maximum]' --output text --profile sandbox</code></pre>
+        <p>The peak should be close to your prediction (20 per second × roughly 0.1 s each ≈ 2 to 4). The p99 of the spike is where the cold starts went: each new environment's first request paid the <code>Init Duration</code>.</p>
+      </li>
+      <li class="step" id="p4-s2">
+        <h3>Load Fargate</h3>
+        <pre data-lang="bash"><code>python tools/lab04.py load --target fargate
+aws ecs describe-services --cluster courtside-fargate --services courtside-stats \
+  --query 'services[0].events[:5].[createdAt,message]' --output text --profile sandbox</code></pre>
+        <p>Predict first, then look. The spike puts about 600 requests a minute on each task, twice the target of 300 per task per minute, yet it adds no task. Target tracking acts through a CloudWatch alarm that Application Auto Scaling creates for you, and that alarm wants several one-minute data points in a row above the target before it fires. A 60-second spike gives it one, perhaps two. Even when it does fire, a new task still has to be placed, pull the image and pass two health checks. The two tasks absorbed this spike because each had headroom, not because anything scaled.</p>
+        <p>See the rule for yourself: CloudWatch console, <strong>Alarms</strong>, the alarm whose name starts with <code>TargetTracking-service/courtside-fargate/courtside-stats-AlarmHigh</code>. Read its condition: how many data points, out of how many one-minute periods? Optional, if you want to watch a scale-out happen (about 6 minutes): <code>python tools/lab04.py load --target fargate --skip-baseline --spike-s 300</code>, then read the service events again. The new task arrives minutes into the spike.</p>
+        <div class="callout why"><span class="label">Why this matters</span><p>Lambda scales per request, inside the request path. Fargate and EC2 scale per metric, minutes behind it. For a spike you can see coming (tip-off), you scale Fargate or EC2 ahead on a schedule; for a spike you cannot, you either keep headroom running (and pay for it) or pick Lambda.</p></div>
+      </li>
+      <li class="step" id="p4-s3">
+        <h3>Fill in the comparison table</h3>
+        <p>Your own numbers, not the ones you expected. The EC2 column comes from your Lab 3 notes (the fleet behind an ALB). The table is saved in this browser.</p>
+        <div class="table-wrap"><table class="compare l04-table" id="l04-compare">
+          <thead><tr><th></th><th>EC2 fleet (Lab 3)</th><th>Fargate</th><th>Lambda</th></tr></thead>
+          <tbody>
+            <tr><th>Baseline p50</th><td><input aria-label="EC2 baseline p50" data-k="ec2-b50"></td><td><input aria-label="Fargate baseline p50" data-k="fg-b50"></td><td><input aria-label="Lambda baseline p50" data-k="lm-b50"></td></tr>
+            <tr><th>Spike p50</th><td><input aria-label="EC2 spike p50" data-k="ec2-s50"></td><td><input aria-label="Fargate spike p50" data-k="fg-s50"></td><td><input aria-label="Lambda spike p50" data-k="lm-s50"></td></tr>
+            <tr><th>Spike p99</th><td><input aria-label="EC2 spike p99" data-k="ec2-s99"></td><td><input aria-label="Fargate spike p99" data-k="fg-s99"></td><td><input aria-label="Lambda spike p99" data-k="lm-s99"></td></tr>
+            <tr><th>Errors in the spike</th><td><input aria-label="EC2 errors" data-k="ec2-err"></td><td><input aria-label="Fargate errors" data-k="fg-err"></td><td><input aria-label="Lambda errors" data-k="lm-err"></td></tr>
+            <tr><th>What scaled, how fast</th><td><input aria-label="EC2 scaling" data-k="ec2-scale"></td><td><input aria-label="Fargate scaling" data-k="fg-scale"></td><td><input aria-label="Lambda scaling" data-k="lm-scale"></td></tr>
+            <tr><th>What you pay for when idle</th><td><input aria-label="EC2 idle cost" data-k="ec2-idle"></td><td><input aria-label="Fargate idle cost" data-k="fg-idle"></td><td><input aria-label="Lambda idle cost" data-k="lm-idle"></td></tr>
+          </tbody>
+        </table></div>
+        <details class="reveal"><summary>The cost models, in words and formulas</summary><div class="reveal-body">
+          <p>Read each price from the AWS pricing page for us-west-2 if you want dollars; the shape is what the exam asks about.</p>
+          <ul>
+            <li><strong>EC2 fleet:</strong> instances × hours × instance price, plus the ALB (an hourly charge plus load balancer capacity units). You pay the minimum size of the group around the clock, busy or idle.</li>
+            <li><strong>Fargate:</strong> tasks × hours × (vCPU × price per vCPU-hour + GB × price per GB-hour), plus the same ALB. Billed per second while a task runs (with a one-minute minimum). Idle, you still pay for the minimum task count and the ALB.</li>
+            <li><strong>Lambda:</strong> requests × price per million + GB-seconds (memory in GB × billed duration in seconds × invocations) × price per GB-second, plus the HTTP API's per-million price. Idle costs nothing.</li>
+          </ul>
+          <p>Break-even: Lambda's cost grows linearly with traffic; the others are flat until they scale. There is a traffic level above which an always-busy task or instance is cheaper per request. Courtside, with a few thousand requests a day and long quiet nights, is far below it.</p>
+        </div></details>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p>Every cell has your number or your words. For the idle row you wrote what each variant bills for at 3 a.m. with no users.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-5">Part 5 · Break and fix</h2>
+    <p class="lab-part">Two faults, both injected through the API by <code>python tools/lab04.py break</code>. A CDK deploy of a service that can never become healthy would roll back (or wait), and you would have nothing broken to look at. Each has a matching <code>restore</code> if you get stuck.</p>
+    <ol class="steps">
+      <li class="step" id="p5-s1">
+        <h3>Break 1: the tasks that cannot start</h3>
+        <pre data-lang="bash"><code>python tools/lab04.py break pull-permission
+eval "$(python tools/lab04.py env)"
+sleep 60
+curl -s -o /dev/null -w '%{http_code}\n' "$ALB_URL/api/whoami"
+python tools/lab04.py check fargate</code></pre>
+        <p><strong>Symptom:</strong> a change "went out" and both tasks were replaced. A minute later the ALB answers <code>503</code> (no healthy target), and <code>check fargate</code> shows fewer tasks running than desired. Nothing in the code changed.</p>
+        <p><strong>Where AWS tells you why:</strong> the service's event log, and the stop reason on each task that failed.</p>
+        <pre data-lang="bash"><code>aws ecs describe-services --cluster courtside-fargate --services courtside-stats \
+  --query 'services[0].events[:4].message' --output text --profile sandbox
+aws ecs describe-tasks --cluster courtside-fargate --profile sandbox --output text \
+  --query 'tasks[].[stopCode,stoppedReason]' \
+  --tasks $(aws ecs list-tasks --cluster courtside-fargate --desired-status STOPPED \
+            --query 'taskArns[:4]' --output text --profile sandbox)</code></pre>
+        <p>The task ARNs are passed straight from <code>list-tasks</code> on purpose: zsh does not split a variable such as <code>$STOPPED</code> into separate words, so several ARNs saved in one variable would arrive as one invalid argument. An unquoted <code>$(…)</code> is split. If ECS has not stopped any task yet, <code>describe-tasks</code> complains that <code>--tasks</code> is empty: wait a minute and run it again.</p>
+        <p>Ignore the tasks whose reason is <code>lab04 break: tasks replaced</code>: those are the two the tool stopped. Read the others. In the console: ECS, cluster <code>courtside-fargate</code>, the service, the Tasks tab filtered to stopped tasks; open one and read its stopped reason.</p>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>The reason begins with <code>ResourceInitializationError</code> or <code>CannotPullContainerError</code>. Its first words may tell you to check your task network configuration; read on to the end of it, where AWS names the call that failed and the role that was not authorized (look for <code>AccessDenied</code> or "not authorized"). The container never ran, so its logs are empty: whatever failed happened <em>before</em> your code. Which of the two roles acts before your code?</p></div></details>
+        <details class="reveal"><summary>Answer</summary><div class="reveal-body"><p>The execution role <code>courtside-lab04-execution</code> lost the AWS managed policy <code>service-role/AmazonECSTaskExecutionRolePolicy</code>, which grants <code>ecr:GetAuthorizationToken</code>, <code>ecr:BatchGetImage</code> and <code>ecr:GetDownloadUrlForLayer</code>. Fargate could not pull the image. Adding ECR permissions to the <em>task</em> role would change nothing: the task role is only for code that is already running.</p></div></details>
+        <p><strong>Fix it yourself:</strong> write the one IAM command that puts the policy back on the role (the role name is in <code>$EXEC_ROLE</code>; AWS managed policy ARNs look like <code>arn:aws:iam::aws:policy/&lt;path&gt;/&lt;name&gt;</code>), then start a fresh deployment so ECS stops backing off:</p>
+        <pre data-lang="bash"><code>YOUR IAM COMMAND HERE
+aws ecs update-service --cluster courtside-fargate --service courtside-stats \
+  --force-new-deployment --query 'service.deployments[0].rolloutState' --output text --profile sandbox</code></pre>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="bash"><code>aws iam attach-role-policy --role-name courtside-lab04-execution \
+  --policy-arn arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy --profile sandbox</code></pre><p>Or let the tool do both steps and wait: <code>python tools/lab04.py restore pull-permission</code>.</p></div></details>
+        <p>Give it two or three minutes (IAM changes take seconds to spread; new tasks then pull and pass health checks), then prove it:</p>
+        <pre data-lang="bash"><code>python tools/lab04.py check fargate</code></pre>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p><code>check fargate</code> passes again: every desired task running, the execution role can pull, the ALB answers from a Fargate task.</p></div>
+      </li>
+      <li class="step" id="p5-s2">
+        <h3>Break 2: throttling at the concurrency limit (check your account first)</h3>
+        <p>This function serves the live site, so whatever you change here you put back and prove. First, read your account's Lambda concurrency:</p>
+        <pre data-lang="bash"><code>aws lambda get-account-settings \
+  --query 'AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]' --output text --profile sandbox</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>1000	1000        (an established account)
+10	10            (a new account whose quota has not been raised yet)</code></pre></div>
+        <div class="callout why"><span class="label">The rule that decides the branch</span><p>Reserved concurrency carves a fixed share of the account's limit out for one function, and it is also that function's ceiling. AWS always keeps 100 concurrency unreserved for every other function, so you can reserve at most the unreserved amount minus 100. With a limit of 1,000, a reservation of 2 is fine. With a limit of 10, AWS refuses any reservation, and the whole account is already capped at 10, so the account limit is the ceiling you will hit.</p></div>
+        <pre data-lang="bash"><code>python tools/lab04.py break throttle
+python tools/lab04.py load --target lambda --skip-baseline --work-ms 2000 --spike-s 30</code></pre>
+        <p>The tool reserves 2 for <code>courtside-stats</code> when your account allows it, and otherwise changes nothing and says so. The spike then asks for up to 20 requests per second of two seconds each, so up to about 40 environments at once: far over 2, and over 10 even if the tool has to lower the rate to stay under the shared API's throttle.</p>
+        <p><strong>Symptom:</strong> the spike shows errors, and the "spike answers" line shows which status API Gateway returned for them. Expect a 5xx (most likely <code>500</code>, with the body <code>{"message":"Internal Server Error"}</code>) rather than Lambda's own 429; this page has not confirmed which, so write down what you saw. A <code>429</code> here would mean API Gateway's stage throttle, not Lambda: the tool keeps the rate under it so that should not happen. At low traffic the site still works, which is what makes this fault nasty in real life.</p>
+        <p><strong>Where AWS tells you why:</strong> the function's <code>Throttles</code> metric, and its concurrency setting.</p>
+        <pre data-lang="bash"><code>aws cloudwatch get-metric-statistics --namespace AWS/Lambda --metric-name Throttles \
+  --dimensions Name=FunctionName,Value=courtside-stats --statistics Sum --period 60 \
+  --start-time "$(date -u -v-10M +%Y-%m-%dT%H:%M:%SZ)" --end-time "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  --query 'sort_by(Datapoints,&amp;Timestamp)[].[Timestamp,Sum]' --output text --profile sandbox
+aws lambda get-function-concurrency --function-name courtside-stats --profile sandbox</code></pre>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>A throttled invocation never runs your code, so the function's logs show nothing and <code>Errors</code> stays at zero. <code>Throttles</code> counts the requests Lambda turned away. Compare the peak concurrency the spike needed with the number in <code>get-function-concurrency</code> (or, in a low-limit account, with the account limit).</p></div></details>
+        <details class="reveal"><summary>Answer</summary><div class="reveal-body"><p>Normal account: someone set reserved concurrency 2 on the function, which caps it at 2 environments. Low-limit account: nothing is set on the function; the account's limit of 10 is shared by every function in the account and the spike needed more. The cure there is a Service Quotas increase for Lambda concurrent executions (Lab 0 asked for it), not a setting you can change in a minute.</p></div></details>
+        <p><strong>Fix it yourself</strong> (normal account): write the Lambda command that removes the function's reserved concurrency. In a low-limit account, skip to the proof; there is nothing to remove.</p>
+        <pre data-lang="bash"><code>YOUR LAMBDA COMMAND HERE
+python tools/lab04.py check concurrency
+python tools/lab04.py load --target lambda --skip-baseline --spike-s 20</code></pre>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="bash"><code>aws lambda delete-function-concurrency --function-name courtside-stats --profile sandbox</code></pre><p>Or: <code>python tools/lab04.py restore throttle</code>, which also removes any provisioned concurrency.</p></div></details>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p><code>check concurrency</code> passes (no reserved or provisioned concurrency left over, eight requests in a row answer 200) and the short spike at the default work size shows no errors. The live site's function is back to normal.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x1">Stretch X1 · Provisioned concurrency</h2>
+    <p class="lab-part">Optional. Provisioned concurrency keeps a number of environments initialised ahead of time on one version or alias, so their requests never pay <code>Init Duration</code>. It bills for every hour it is configured, used or not. The same quota rule applies: in an account with a limit of 10, AWS refuses it. Check first with <code>get-account-settings</code> from step <a href="#p5-s2">p5-s2</a>; if your limit is 10, read this part and skip the commands.</p>
+    <ol class="steps">
+      <li class="step" id="x1-s1">
+        <h3>Configure it on the alias, then remove it</h3>
+        <pre data-lang="bash"><code>aws lambda put-provisioned-concurrency-config --function-name courtside-stats \
+  --qualifier live --provisioned-concurrent-executions 2 --profile sandbox
+aws lambda get-provisioned-concurrency-config --function-name courtside-stats --qualifier live \
+  --query '[Status,AllocatedProvisionedConcurrentExecutions]' --output text --profile sandbox</code></pre>
+        <p>Repeat the second command until it says <code>READY 2</code> (a minute or two). Then run <code>python tools/lab04.py load --target lambda</code> and your cold-start query. Requests served by the two provisioned environments show no <code>Init Duration</code>; a spike needing more than 2 still creates on-demand environments that do.</p>
+        <pre data-lang="bash"><code>aws lambda delete-provisioned-concurrency-config --function-name courtside-stats \
+  --qualifier live --profile sandbox
+python tools/lab04.py check concurrency</code></pre>
+        <div class="callout trap"><span class="label">Exam trap</span><p>Provisioned concurrency is set on a version or an alias, never on <code>$LATEST</code>, and it fixes latency, not capacity. Reserved concurrency fixes capacity (a guarantee and a cap) and does nothing about cold starts.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x2">Stretch X2 · A VPC with no way out</h2>
+    <p class="lab-part">Optional. A Lambda function attached to a VPC sends its traffic through that VPC's subnets and route tables. Read <code>infra/lib/lab04/no-way-out-stack.ts</code>: it builds its own small VPC with isolated subnets (no internet gateway, no NAT), because the arena VPC already has a DynamoDB gateway endpoint, which is the very fix you are about to apply.</p>
+    <ol class="steps">
+      <li class="step" id="x2-s1">
+        <h3>Deploy it without a way out</h3>
+        <p>A session stack; you destroy it at the end of this part. It costs nothing while idle, but attaching a function to a VPC takes a few minutes to create and to delete.</p>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Session-NoWayOut --profile sandbox -c fault=no-dynamodb-endpoint)
+aws lambda invoke --function-name courtside-lab04-vpc-probe --profile sandbox probe.json &gt; /dev/null
+cat probe.json; echo</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>{"ok": false, "table": "&lt;scores-table&gt;", "error": "ConnectTimeoutError", …, "elapsed_ms": &lt;6000-7000&gt;}</code></pre></div>
+        <details class="reveal"><summary>Why a timeout and not "access denied"?</summary><div class="reveal-body"><p>The function's role allows <code>dynamodb:GetItem</code>; permissions were never asked. DynamoDB's Regional endpoint resolves to public addresses, and the isolated subnets' route table has only the local route, so the TCP connection goes nowhere until it times out. A network problem looks like a hang; a permission problem answers at once.</p></div></details>
+      </li>
+      <li class="step" id="x2-s2">
+        <h3>Fix it with a gateway endpoint</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Session-NoWayOut --profile sandbox)
+aws lambda invoke --function-name courtside-lab04-vpc-probe --profile sandbox probe.json &gt; /dev/null
+cat probe.json; echo
+(cd infra &amp;&amp; npx cdk destroy Session-NoWayOut --profile sandbox)</code></pre>
+        <p>The clean deploy adds a DynamoDB gateway endpoint, which puts a route for DynamoDB's prefix list into the subnets' route tables. The probe now returns <code>"ok": true</code>. Gateway endpoints exist only for S3 and DynamoDB and cost nothing; every other service needs an interface endpoint (billed per hour per AZ) or a NAT gateway.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x3">Stretch X3 · Three-way run with the EC2 fleet</h2>
+    <p class="lab-part">Optional, and it bills by the hour. Instead of copying the EC2 numbers from your Lab 3 notes, switch Lab 3's <code>Session-Fleet</code> back on and run the same load at all three in one sitting. Lab 3's page lists anything the fleet needs first (for example <code>Session-Nat</code>); follow it, and destroy whatever you switched on for it at the end of this part, not only the fleet. <code>python tools/courtside.py status</code> in Part 6 lists anything left on.</p>
+    <ol class="steps">
+      <li class="step" id="x3-s1">
+        <h3>Load the fleet with the same tool</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Session-Fleet --profile sandbox)
+aws cloudformation describe-stacks --stack-name Session-Fleet \
+  --query 'Stacks[0].Outputs[].[OutputKey,OutputValue]' --output text --profile sandbox</code></pre>
+        <p>Find the load balancer's address in those outputs. The fleet runs the service without a path prefix, so its stats route is <code>/stats/…</code>; pass the address alone:</p>
+        <pre data-lang="bash"><code>python tools/lab04.py load --target url --url "http://&lt;fleet-alb-dns&gt;"
+(cd infra &amp;&amp; npx cdk destroy Session-Fleet --profile sandbox)</code></pre>
+        <p>If the fleet's service was deployed with a <code>/api</code> prefix instead, pass <code>--url "http://&lt;fleet-alb-dns&gt;/api"</code>. Replace the EC2 column with what you just measured.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-6">Part 6 · Wrap up</h2>
+    <ol class="steps">
+      <li class="step" id="p6-s1">
+        <h3>Prove the platform is healthy</h3>
+        <pre data-lang="bash"><code>python tools/lab04.py restore throttle
+python tools/lab04.py check all</code></pre>
+        <p><code>restore throttle</code> is harmless if you already fixed it; it guarantees no reserved or provisioned concurrency is left on the function the live site uses. <code>check all</code> proves the stats routes, the alias, the image and the concurrency settings.</p>
+      </li>
+      <li class="step" id="p6-s2">
+        <h3>Switch off the session stack</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk destroy Session-Fargate --profile sandbox)
+python tools/courtside.py status</code></pre>
+        <p>Destroying takes a few minutes (the service drains, then the ALB goes). The two IAM roles go with the stack, including the execution role you repaired by hand: CloudFormation deletes it whether or not the policy is attached. <code>status</code> must show no session stack and nothing billing by the hour. If it lists a session stack (for example one a stretch part switched on), run <code>python tools/courtside.py off</code> and check again.</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>…
+Nothing is billing by the hour. Only the platform is up.</code></pre></div>
+      </li>
+      <li class="step" id="p6-s3">
+        <h3>What stays, and why Lambda is the one Courtside keeps</h3>
+        <p><strong>Stays:</strong> <code>Courtside-Stats</code> (the function, its versions and the <code>live</code> alias, three routes on the shared API; the stats panel stays live) and <code>Courtside-Image</code> (the build project and the repository with its image). Idle, the first costs nothing and the second cents a month for image storage.</p>
+        <p><strong>Why Lambda:</strong> Courtside's traffic is a few people checking stats, bunched around game nights, and nothing at all most of the day. Lambda bills only for those requests and scales inside the request path, so a game-night spike costs a few cold starts of a few hundred milliseconds, not a scale-out that arrives after the crowd. Fargate and EC2 would bill every hour of every quiet night for a minimum of tasks or instances and a load balancer, and they leave you with more to own: images and their patching, task sizes, scaling policies, health checks. Their advantages (steady latency with no cold starts, long-running work, any language or binary, cheaper per request once they are busy all day) are real, but Courtside has none of the problems they solve. The image stays because it is cheap to keep and makes a container version one deploy away if that ever changes.</p>
+      </li>
+      <li class="step" id="p6-s4">
+        <h3>Say it back</h3>
+        <div class="check-yourself">
+          <h3>Check yourself</h3>
+          <details class="reveal"><summary>A Fargate task stops with a reason that mentions ECR and access denied. Which role do you fix, and why not the other?</summary>
+            <div class="reveal-body"><p>The execution role. ECS uses it to pull the image and set up logging before the container starts; the task role is only used by code already running inside the container.</p></div></details>
+          <details class="reveal"><summary>Why did the spike show cold starts on Lambda but no new tasks on Fargate?</summary>
+            <div class="reveal-body"><p>Lambda creates an execution environment when a request arrives and none is free, so scaling happens inside the request (paid as Init Duration). Fargate scales on a CloudWatch alarm over one-minute data points, then has to place, pull and health-check a task: minutes behind the traffic.</p></div></details>
+          <details class="reveal"><summary>Reserved concurrency versus provisioned concurrency: which one fixes cold starts, which one caps a function, and which one bills while idle?</summary>
+            <div class="reveal-body"><p>Provisioned concurrency fixes cold starts for the environments it keeps warm, and bills for every hour it is configured. Reserved concurrency guarantees and caps a function's concurrency and costs nothing extra; it does nothing about cold starts.</p></div></details>
+          <details class="reveal"><summary>Why does the API route point at the live alias instead of $LATEST?</summary>
+            <div class="reveal-body"><p>So the site always runs a published, immutable version; a deploy or a rollback moves a pointer, and you can tell which version served a request.</p></div></details>
+          <details class="reveal"><summary>Why did CodeBuild build an ARM64 image, and what would happen on an x86 Fargate task?</summary>
+            <div class="reveal-body"><p>The build ran on an ARM CodeBuild image, and the task definition asks for ARM64. An image must match the task's CPU architecture; on an x86 task the container would fail to start with an exec format error.</p></div></details>
+        </div>
+      </li>
+    </ol>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+(function () {
+  var table = document.getElementById("l04-compare");
+  if (!table || !window.SAA || !SAA.store) { return; }
+  var saved = SAA.store.get("lab04-compare", {}) || {};
+  Array.prototype.forEach.call(table.querySelectorAll("input[data-k]"), function (input) {
+    var key = input.getAttribute("data-k");
+    if (typeof saved[key] === "string") { input.value = saved[key]; }
+    input.addEventListener("input", function () {
+      saved[key] = input.value;
+      SAA.store.set("lab04-compare", saved);
+    });
+  });
+})();
+</script>
+</body>
+</html>

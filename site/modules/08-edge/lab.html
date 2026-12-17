@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab: Courtside at the edge · Module 8 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  .lab-map { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin: 18px 0; padding: 0; list-style: none; }
+  .lab-map li { margin: 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14.5px; }
+  .lab-map b { display: block; }
+  .lab-map span { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body data-root="../../" data-module="m08" data-page="lab">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 8 · Lab</p>
+    <h1>Courtside at the edge</h1>
+    <p class="lede">Give Courtside its permanent HTTPS address: a CloudFront distribution in front of a private bucket and the shared API. Lock the bucket so only that distribution can read it, retire the public version-0 site, serve a stale score on purpose and cure it two ways, then watch Route 53's weighted and failover routing answer from inside the arena VPC.</p>
+    <ul class="chips">
+      <li class="chip">About 2 h 10 to 2 h 20, plus stretch</li>
+      <li class="chip accent">Exam tasks 1.3, 2.2, 3.4, 4.4</li>
+      <li class="chip" data-steps-counter>0 steps done</li>
+    </ul>
+  </div>
+
+  <section class="wide">
+    <div class="callout checkpoint"><span class="label">Verified</span><p>This lab has been run end to end on a real account.</p></div>
+
+    <h2 id="what-you-build">What you build</h2>
+    <p>Until now the browser loaded Courtside from a public S3 website (plain HTTP) and called the API on a second address, which is why Lab 0 needed CORS. After this lab one HTTPS address serves both: CloudFront sends <code>/api/*</code> to the shared API and everything else to a bucket nobody else can read. The page's <code>config.js</code> says <code>api: "/api"</code>, so the panels call the API on the same address as the page.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 760 400" role="img" aria-labelledby="fig-l08-title"><title id="fig-l08-title">Viewers reach the CloudFront distribution over HTTPS. Its default behaviour reads the private site bucket through origin access control; its /api/* behaviour forwards reads to the shared HTTP API from Lab 0. The public version-0 site is retired. A session-only private hosted zone attached to the arena VPC holds weighted and failover records, a resolver function inside the VPC queries it, and a Route 53 health check watches the CloudFront address.</title>
+        <defs>
+          <marker id="l08-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead"/></marker>
+          <marker id="l08-arrow-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="d-arrowhead-accent"/></marker>
+        </defs>
+        <rect x="14" y="70" width="120" height="56" rx="8" class="d-box"/>
+        <text x="74" y="94" text-anchor="middle" class="d-title">Viewers</text>
+        <text x="74" y="113" text-anchor="middle" class="d-muted">browser, curl</text>
+
+        <rect x="190" y="40" width="210" height="116" rx="8" class="d-box-accent"/>
+        <text x="295" y="64" text-anchor="middle" class="d-title">Courtside-Edge</text>
+        <text x="295" y="84" text-anchor="middle" class="d-muted">CloudFront distribution</text>
+        <text x="295" y="108" text-anchor="middle" class="d-mono">/*  site, 24 h</text>
+        <text x="295" y="128" text-anchor="middle" class="d-mono">/api/*  reads, 5 s</text>
+        <text x="295" y="146" text-anchor="middle" class="d-muted">HTTPS, cloudfront.net</text>
+
+        <rect x="470" y="20" width="270" height="56" rx="8" class="d-box-accent"/>
+        <text x="605" y="44" text-anchor="middle" class="d-title">Site bucket, private</text>
+        <text x="605" y="63" text-anchor="middle" class="d-muted">src/web/ + config.js (api: "/api")</text>
+
+        <rect x="470" y="104" width="270" height="56" rx="8" class="d-box"/>
+        <text x="605" y="128" text-anchor="middle" class="d-title">Shared HTTP API (Lab 0)</text>
+        <text x="605" y="147" text-anchor="middle" class="d-muted">every route starts with /api/</text>
+
+        <rect x="14" y="170" width="150" height="56" rx="8" class="d-box-deny"/>
+        <text x="89" y="194" text-anchor="middle" class="d-title">Courtside-SiteV0</text>
+        <text x="89" y="213" text-anchor="middle" class="d-deny">retired in Part 2</text>
+
+        <rect x="190" y="200" width="550" height="180" rx="12" class="d-zone"/>
+        <text x="204" y="220" class="d-muted">Arena VPC (Lab 2)</text>
+        <text x="726" y="220" text-anchor="end" class="d-accent">Session-Dns · session only</text>
+        <rect x="210" y="236" width="300" height="128" rx="8" class="d-box-accent"/>
+        <text x="360" y="258" text-anchor="middle" class="d-title">Private zone courtside.internal</text>
+        <text x="360" y="282" text-anchor="middle" class="d-mono">scores  weighted 75 / 25</text>
+        <text x="360" y="304" text-anchor="middle" class="d-mono">live  failover primary / secondary</text>
+        <text x="360" y="330" text-anchor="middle" class="d-muted">TTL 0, answers only inside the VPC</text>
+        <rect x="540" y="236" width="180" height="56" rx="8" class="d-box-accent"/>
+        <text x="630" y="260" text-anchor="middle" class="d-title">Resolver function</text>
+        <text x="630" y="279" text-anchor="middle" class="d-muted">lab08.py resolve</text>
+        <rect x="540" y="308" width="180" height="56" rx="8" class="d-box-accent"/>
+        <text x="630" y="332" text-anchor="middle" class="d-title">Health check</text>
+        <text x="630" y="351" text-anchor="middle" class="d-muted">watches CloudFront</text>
+
+        <path d="M134 98 H188" class="d-line" marker-end="url(#l08-arrow)"/>
+        <path d="M400 70 L468 50" class="d-line-accent" marker-end="url(#l08-arrow-a)"/>
+        <text x="434" y="48" text-anchor="middle" class="d-accent">OAC</text>
+        <path d="M400 128 H468" class="d-line" marker-end="url(#l08-arrow)"/>
+        <path d="M540 264 H512" class="d-line-accent" marker-end="url(#l08-arrow-a)"/>
+        <path d="M630 308 C 630 200, 420 190, 330 158" class="d-line" marker-end="url(#l08-arrow)"/>
+      </svg>
+      <figcaption>Accent boxes are this lab. The distribution and the bucket stay for good; the private zone, its records, the health check and the resolver function are a session stack. Version 0 goes away in Part 2.</figcaption>
+    </figure>
+
+    <ul class="lab-map">
+      <li><b>Part 0 · Start of every sitting</b><span>5 min · sign in, ready check</span></li>
+      <li><b>Part 1 · A private bucket behind CloudFront</b><span>35 min · OAC, the bucket policy you write, AccessDenied, bypass</span></li>
+      <li><b>Part 2 · Courtside's permanent address</b><span>15 min · HTTPS, retire version 0</span></li>
+      <li><b>Part 3 · Stale scores</b><span>25 min · TTLs, x-cache and age, invalidation</span></li>
+      <li><b>Part 4 · Route 53 policies in a private zone</b><span>30 min · weighted, failover, health checks</span></li>
+      <li><b>Stretch X1 · The cache-key explosion</b><span>Stretch · 25 min · CloudFront Functions</span></li>
+      <li><b>Stretch X2 · A real domain</b><span>Stretch · 10 min reading · ACM, alias records</span></li>
+      <li><b>Part 5 · Wrap up</b><span>20 min, most of it the destroy · what stays, Session-Dns off</span></li>
+    </ul>
+
+    <div class="callout cost"><span class="label">Cost</span>
+      <p><strong>Platform stack, idle:</strong> <code>Courtside-Edge</code> costs nothing while nobody visits. A CloudFront distribution has no fee for existing on pay-as-you-go pricing; it bills per request and per GB sent to viewers, and data from AWS origins (the bucket, the API) to CloudFront is not charged. Courtside's few thousand requests a month and a 100 KB site come to cents at most. The bucket stores about 100 KB. The first 1,000 invalidation paths each month are free, and <code>/api/*</code> counts as one path. The tracking-parameter function bills per <code>/api/*</code> request it runs on, also cents at this traffic.</p>
+      <p><strong>Session stack:</strong> <code>Session-Dns</code> has monthly fees, not hourly ones. A hosted zone costs $0.50 a month, but a zone deleted within 12 hours of being created is not charged, so deploy and destroy it in the same sitting. A health check costs $0.50 to $0.75 a month, prorated, so a two-hour check costs a fraction of a cent. The resolver function bills per call. Destroy it in Part 5.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="part-0">Part 0 · Start of every sitting</h2>
+    <ol class="steps">
+      <li class="step" id="p0-s1">
+        <h3>Sign in and check where you are</h3>
+        <pre data-lang="bash"><code>cd ~/Developer/aws-learning
+aws login --profile default
+aws login --profile sandbox
+source .venv/bin/activate
+aws sts get-caller-identity --profile sandbox --query Account --output text
+python tools/courtside.py ready 08</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>&lt;sandbox-id&gt;
+Is the platform ready for lab 08?
+  ok    lab00  Courtside-Scores  …
+  ok    lab00  Courtside-SiteV0  …
+  …
+Ready.</code></pre></div>
+        <p>If <code>ready</code> lists a missing stack, run the catch-up command it prints and come back. This lab needs the shared API and the version-0 site (Lab 0), and the arena VPC (Lab 2). Open Courtside's current address once and count the panels that are lit; you will check the same count through CloudFront in Part 2:</p>
+        <pre data-lang="bash"><code>python tools/courtside.py open</code></pre>
+        <p>If you did not run Lab 0's CloudFront check, or it reported that the account must be verified, run it now, before anything else in this lab. It takes a few minutes to clean up after itself; let it run while you read Part 1.</p>
+        <pre data-lang="bash"><code>python tools/courtside.py cloudfront</code></pre>
+        <p>If it says the account must be verified, open the support case it describes now. Every part of this lab, and Labs 9 and 10, need the distribution; while you wait, keep going with the module pages and quizzes.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-1">Part 1 · A private bucket behind CloudFront</h2>
+    <p class="lab-part">Open <code>infra/lib/lab08/edge-stack.ts</code>. One stack: a bucket with every Block Public Access setting on, an origin access control, two origins, two behaviours, a cache policy, a small CloudFront Function you meet in stretch X1, and the same <code>BucketDeployment</code> Lab 0 used to copy <code>src/web/</code>.</p>
+    <ol class="steps">
+      <li class="step" id="p1-s1">
+        <h3>Read the stack before you deploy it</h3>
+        <p>Find these five things; each is an exam idea:</p>
+        <ul>
+          <li><code>blockPublicAccess: BLOCK_ALL</code>: unlike Lab 0's bucket, this one is never public. It is an S3 <em>REST</em> origin (<code>&lt;bucket&gt;.s3.us-west-2.amazonaws.com</code>), not the S3 website endpoint, because only the REST endpoint understands signed requests from CloudFront.</li>
+          <li><code>S3OriginAccessControl</code> with <code>SIGV4_ALWAYS</code>: origin access control (OAC) makes CloudFront sign every request it sends to the bucket. S3 then knows the caller is the CloudFront service acting for one particular distribution. Signing proves who is asking; it grants nothing. The bucket policy decides.</li>
+          <li><code>S3BucketOrigin.withBucketDefaults(site)</code> plus one <code>addPropertyOverride</code>: CDK has a helper that would attach the OAC <em>and</em> write the bucket policy for you. This lab attaches the OAC itself and leaves the policy to you.</li>
+          <li>The <code>/api/*</code> behaviour: an <code>HttpOrigin</code> whose name is built at deploy time from <code>/courtside/api/id</code> as <code>&lt;api-id&gt;.execute-api.us-west-2.amazonaws.com</code>, HTTPS only, methods <code>GET</code>, <code>HEAD</code>, <code>OPTIONS</code>, and the managed origin request policy <code>ALL_VIEWER_EXCEPT_HOST_HEADER</code>. Part 3 explains each.</li>
+          <li><code>defaultRootObject: 'index.html'</code>: what CloudFront fetches when someone asks for <code>/</code>.</li>
+        </ul>
+        <p>Now open <code>infra/policies/lab08/site-bucket-policy.json</code>. It is an empty list. The stack adds whatever statements are in it to the bucket's policy.</p>
+      </li>
+      <li class="step" id="p1-s2">
+        <h3>Deploy Courtside-Edge</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Edge --profile sandbox)</code></pre>
+        <div class="callout trap"><span class="label">If CloudFront is refused</span><p>A brand-new account can be refused its first distribution with an access-denied error that says the account must be verified before you can add CloudFront resources. That is an account check on AWS's side, not a mistake in the stack. Open a free Account and billing support case in the sandbox account asking for CloudFront to be enabled (<code>python tools/courtside.py cloudfront</code> prints the steps), and come back when it is answered (service <em>Account</em>, category <em>Account Activation</em> or the closest label; AWS publishes no time for this, and learners report several days, sometimes weeks, so keep one case open and add replies to it rather than opening another); the failed stack rolls back on its own, and the same deploy command replaces it then. Every later part of this lab needs the distribution, so wait for the answer.</p></div>
+        <p>CDK asks you to confirm IAM changes (the roles of the two helper functions that copy the site and empty the bucket on delete). Then expect <strong>5 to 10 minutes</strong>, most of it the distribution: CloudFront pushes its configuration to every edge location in the price class before it reports <code>Deployed</code>, and the site copy finishes with an invalidation it waits for.</p>
+        <p>While it runs, predict: with an empty bucket policy, what will <code>https://&lt;edge&gt;/</code> answer, and which service will write the error message, CloudFront or S3?</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code> ✅  Courtside-Edge
+
+Outputs:
+Courtside-Edge.ApiCacheTtlSeconds = 5
+Courtside-Edge.ApiOriginDomain = &lt;api-id&gt;.execute-api.us-west-2.amazonaws.com
+Courtside-Edge.DistributionId = &lt;dist-id&gt;
+Courtside-Edge.EdgeDomain = &lt;d…&gt;.cloudfront.net
+Courtside-Edge.EdgeUrl = https://&lt;d…&gt;.cloudfront.net
+Courtside-Edge.SiteBucket = courtside-edge-site-&lt;sandbox-id&gt;-us-west-2</code></pre></div>
+      </li>
+      <li class="step" id="p1-s3">
+        <h3>Break 1: the distribution that cannot read its bucket</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab08.py env)"
+curl -s -D - "$EDGE_URL/" | head -20</code></pre>
+        <p><strong>Symptom:</strong> the status is <code>403</code>, the body is an XML document with <code>&lt;Code&gt;AccessDenied&lt;/Code&gt;</code>, and the headers include <code>server: AmazonS3</code> and <code>x-cache: Error from cloudfront</code>. CloudFront reached the bucket; S3 said no, and CloudFront passed S3's answer on.</p>
+        <p><strong>Where AWS tells you why:</strong> the bucket's policy.</p>
+        <pre data-lang="bash"><code>aws s3api get-bucket-policy --bucket "$SITE_BUCKET" --query Policy --output text --profile sandbox | python -m json.tool</code></pre>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>The only statement there lets CDK's clean-up function empty the bucket. Block Public Access is on and there is no ACL, so the policy is the only thing that can allow a read. Who must it allow? Not a role and not "everyone": the CloudFront <em>service</em>, and only when it acts for <em>your</em> distribution. In a resource policy, a service is a <code>Principal</code> of the form <code>{"Service": "…"}</code>, and "on behalf of which resource" is the global condition key <code>AWS:SourceArn</code>.</p></div></details>
+        <details class="reveal"><summary>Answer</summary><div class="reveal-body"><p>Nothing allows <code>s3:GetObject</code> for the CloudFront service principal, so S3's default deny applies. OAC only signed the request; the bucket policy has to name the principal <code>cloudfront.amazonaws.com</code> and pin it to this distribution's ARN, <code>arn:aws:cloudfront::&lt;account&gt;:distribution/&lt;id&gt;</code>. Without that condition, any distribution in any account could use OAC to read your bucket (the confused-deputy problem).</p></div></details>
+      </li>
+      <li class="step" id="p1-s4">
+        <h3>Write the bucket policy</h3>
+        <p>Replace the empty list in <code>infra/policies/lab08/site-bucket-policy.json</code> with one statement: allow the CloudFront service to get objects in the bucket, only for this distribution. Use the placeholders <code>__SITE_BUCKET__</code>, <code>__ACCOUNT__</code> and <code>__DISTRIBUTION_ID__</code>; the stack fills them in at deploy time.</p>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="json"><code>[
+  {
+    "Sid": "OnlyCourtsideDistributionReads",
+    "Effect": "Allow",
+    "Principal": { "Service": "cloudfront.amazonaws.com" },
+    "Action": "s3:GetObject",
+    "Resource": "arn:aws:s3:::__SITE_BUCKET__/*",
+    "Condition": {
+      "StringEquals": {
+        "AWS:SourceArn": "arn:aws:cloudfront::__ACCOUNT__:distribution/__DISTRIBUTION_ID__"
+      }
+    }
+  }
+]</code></pre><p>The same file is in <code>infra/policies/lab08-solutions/</code>. If you use it, copy it into <code>infra/policies/lab08/site-bucket-policy.json</code> rather than deploying with <code>-c solutions=true</code>: every later deploy of <code>Courtside-Edge</code> on this page reads your file, and one deploy without the statement takes Courtside's site back to AccessDenied.</p></div></details>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Edge --profile sandbox)
+curl -s -o /dev/null -w '%{http_code}\n' "$EDGE_URL/"
+python tools/lab08.py check edge</code></pre>
+        <p>About a minute: only the bucket policy changes, and a bucket policy is not distributed to edge locations. If the first <code>curl</code> still says <code>403</code>, wait ten seconds and repeat: a new bucket policy can take a few seconds to apply everywhere in S3. (CloudFront does not cache this 403: it caches a 403 from the origin only when the origin sends a <code>Cache-Control max-age</code>, and S3 does not.)</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>200
+Part 1 · Courtside through CloudFront
+  PASS  Courtside-Edge published /courtside/edge/domain  (&lt;d…&gt;.cloudfront.net)
+  PASS  https://&lt;edge&gt;/ serves Courtside (the default root object)  (HTTP 200, x-cache: …)
+  PASS  config.js points the panels at "/api"  (window.COURTSIDE_CONFIG = { api: "/api" };)
+  PASS  Plain HTTP is redirected to HTTPS  (HTTP 301)
+
+All checks pass.</code></pre></div>
+      </li>
+      <li class="step" id="p1-s5">
+        <h3>Try to go around CloudFront</h3>
+        <p>The bucket has a perfectly ordinary S3 address. Ask it directly for the page CloudFront just served you, then ask CloudFront for a page that does not exist:</p>
+        <pre data-lang="bash"><code>curl -s "https://$SITE_BUCKET.s3.us-west-2.amazonaws.com/index.html" | head -5
+curl -s -o /dev/null -w '%{http_code}\n' "$EDGE_URL/no-such-page.html"
+python tools/lab08.py check bypass</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;Error&gt;&lt;Code&gt;AccessDenied&lt;/Code&gt;&lt;Message&gt;Access Denied&lt;/Message&gt;…
+403</code></pre></div>
+        <p>The direct request is unsigned, so its principal is anonymous, and Block Public Access would refuse any policy that tried to admit anonymous readers. Only a request signed by CloudFront for this distribution matches your statement.</p>
+        <div class="callout why"><span class="label">Why a missing page is 403, not 404</span><p>When the caller may not list the bucket (<code>s3:ListBucket</code>), S3 answers a request for a missing key with 403, so a stranger cannot probe which names exist. Your policy grants only <code>s3:GetObject</code>, so CloudFront passes on 403. Adding <code>s3:ListBucket</code> on the bucket ARN would turn it into 404; a custom error response on the distribution could replace either with a friendly page. Courtside is one page, so it keeps the 403. The default root object only applies to the bare <code>/</code>; it does not turn <code>/stats/</code> into <code>/stats/index.html</code>.</p></div>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p><code>check edge</code> and <code>check bypass</code> pass. The bucket answers CloudFront and nobody else.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-2">Part 2 · Courtside's permanent address</h2>
+    <ol class="steps">
+      <li class="step" id="p2-s1">
+        <h3>Open Courtside over HTTPS</h3>
+        <pre data-lang="bash"><code>python tools/courtside.py open
+python tools/lab08.py check panels</code></pre>
+        <p><code>open</code> now prints <code>https://&lt;d…&gt;.cloudfront.net</code>: it prefers <code>/courtside/edge/domain</code> as soon as that parameter exists. Open it. The padlock is CloudFront's own certificate for <code>*.cloudfront.net</code>; you configured nothing. The header's API field says <code>/api</code>. Every panel that was lit in Part 0 must still be lit; <code>check panels</code> asks each panel's route both ways and compares.</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>Part 2 · every lit panel is still lit
+  PASS  /api/scores        lit            straight 200, through CloudFront 200
+  PASS  /api/stats         lit            straight 200, through CloudFront 200
+  PASS  /api/plays/g001    …</code></pre></div>
+        <div class="callout why"><span class="label">Why CORS no longer matters</span><p>Lab 0's API admits exactly one browser origin: version 0's <code>http://…s3-website…</code> address. The page and the API now share one origin, so the browser's calls are same-origin and CORS never applies. The old rule stays on the API, harmless, after version 0 is gone.</p></div>
+      </li>
+      <li class="step" id="p2-s2">
+        <h3>Retire version 0</h3>
+        <p>The new address is proven, so the old one goes. Note its address first, then destroy the stack. This is a platform stack, and destroying it is right only because this lab replaces it; <code>courtside.py ready</code> and <code>catchup</code> for later labs no longer expect it.</p>
+        <pre data-lang="bash"><code>eval "$(python tools/lab08.py env)"
+echo "$OLD_SITE_URL"
+curl -s -o /dev/null -w '%{http_code}\n' "$OLD_SITE_URL/"
+(cd infra &amp;&amp; npx cdk destroy Courtside-SiteV0 --profile sandbox)
+curl -s -o /dev/null -w '%{http_code}\n' "$OLD_SITE_URL/"
+python tools/lab08.py check retired</code></pre>
+        <p><code>cdk destroy</code> asks <code>Are you sure you want to delete: Courtside-SiteV0 (y/n)?</code>; answer <code>y</code>. About two minutes: CloudFormation empties the bucket, deletes it and removes the two <code>/courtside/site/…</code> parameters.</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>http://courtside-site-v0-&lt;sandbox-id&gt;-us-west-2.s3-website-us-west-2.amazonaws.com
+200
+…
+ ✅  Courtside-SiteV0: destroyed
+404
+Part 2 · version 0 is retired
+  PASS  Courtside-SiteV0 is gone  (no such stack)
+  PASS  The version-0 address no longer serves Courtside  (http://…: HTTP 404)
+  PASS  courtside.py open now prints the CloudFront address  (https://&lt;d…&gt;.cloudfront.net)</code></pre></div>
+        <p>The S3 website endpoint answers <code>404 NoSuchBucket</code>. Anyone with an old bookmark gets nothing; that is the cost of not owning a domain name. With a real domain (stretch X2), you would move the name and nobody would notice.</p>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p>Courtside lives at its CloudFront address only. <code>python tools/lab00.py check all</code> will fail its site checks from now on; that is expected, because the thing it checked is gone.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-3">Part 3 · Stale scores</h2>
+    <p class="lab-part">The scores function answers every request with <code>cache-control: no-store</code>. If the <code>/api/*</code> cache policy had a minimum TTL of 0, CloudFront would obey that and cache nothing. The platform's policy sets minimum, default and maximum TTL all to 5 seconds, and when the minimum TTL is above 0, CloudFront caches for at least that long even if the origin says <code>no-store</code>.</p>
+    <ol class="steps">
+      <li class="step" id="p3-s1">
+        <h3>Read CloudFront's own headers</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab08.py env)"
+for i in 1 2 3; do curl -s -D - -o /dev/null "$EDGE_URL/api/scores/$GAME" | grep -iE '^(x-cache|age):'; sleep 1; done
+curl -s -o /dev/null -w '%{http_code}\n' -X PUT "$EDGE_URL/api/scores/$GAME"</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>x-cache: Miss from cloudfront
+x-cache: Hit from cloudfront
+age: 1
+x-cache: Hit from cloudfront
+age: 2
+403</code></pre></div>
+        <p><code>x-cache</code> says whether this edge location answered from its cache (<code>Hit</code>) or asked the API (<code>Miss</code>); <code>age</code>, present on hits, is how many seconds the cached copy has been held. Your first request may already be a hit if something fetched that URL in the last five seconds. The <code>PUT</code> is refused by CloudFront itself: the behaviour allows only <code>GET</code>, <code>HEAD</code> and <code>OPTIONS</code>.</p>
+        <div class="callout why"><span class="label">Why reads only, and why not the Host header</span><p>Score writes are signed with SigV4, and the signature covers the <code>Host</code> header. Signed for <code>&lt;api-id&gt;.execute-api…</code>, a request sent to <code>&lt;d…&gt;.cloudfront.net</code> would not match, so writes keep going straight to the API's own address, and CloudFront has no reason to accept them. For the same reason the origin request policy is <code>AllViewerExceptHostHeader</code>: it forwards the viewer's headers, cookies and query strings but lets CloudFront set <code>Host</code> to the API's name. API Gateway uses <code>Host</code> to find the API; forward <code>&lt;d…&gt;.cloudfront.net</code> and it answers 403.</p></div>
+      </li>
+      <li class="step" id="p3-s2">
+        <h3>Break 2: someone "saves the API" with a long TTL</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Edge --profile sandbox -c fault=api-long-ttl)</code></pre>
+        <p>One to two minutes: only the cache policy changes, so CloudFormation does not wait for the distribution; the new TTL then spreads to the edge locations over the next few minutes. Predict what the scoreboard does now when a score changes. Open the site (<code>python tools/courtside.py open</code>) and leave the tab open, so its scoreboard loads <code>/api/scores</code> under the new policy before the score changes. Then load the cache for g006, change its score straight through the API, and watch the score from both addresses side by side for a minute: <code>watch</code> prints a <em>direct</em> column (the API itself) next to an <em>edge</em> column (through CloudFront).</p>
+        <pre data-lang="bash"><code>curl -s -o /dev/null "$EDGE_URL/api/scores/$GAME"
+python tools/lab08.py score bump
+python tools/lab08.py watch --seconds 60</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>g006 straight from the API: &lt;h&gt;-&lt;a&gt; (final)
+PUT https://&lt;api-id&gt;.execute-api.us-west-2.amazonaws.com/api/scores/g006  (signed with SigV4, straight to the API)
+Written: g006 is now &lt;h+1&gt;-&lt;a&gt; (final) in the scores table.
+Watching g006 for 60 s, every 3 s
+  edge:   https://&lt;d…&gt;.cloudfront.net/api/scores/g006
+  direct: https://&lt;api-id&gt;.execute-api.us-west-2.amazonaws.com/api/scores/g006
+  time      direct    edge  x-cache                  age
+  &lt;hh:mm:ss&gt;  &lt;h+1&gt;-&lt;a&gt;  &lt;h&gt;-&lt;a&gt;  Hit from cloudfront       &lt;n&gt;  stale
+  …</code></pre></div>
+        <p><strong>Symptom:</strong> the API has the new score; CloudFront keeps serving the old one, <code>Hit</code> after <code>Hit</code>, with <code>age</code> climbing. Look at the open site: its scoreboard keeps the old score for g006 too, because the list it re-reads every 10 seconds, <code>/api/scores</code>, is a separate cache entry that was loaded before the write. (A browser and <code>curl</code> also get separate entries for the same URL, because the cache key includes whether the client accepts compressed responses.) On game night this is a live score frozen for ten minutes.</p>
+        <p>If instead the edge catches up within five seconds, the changed policy had not reached your edge location yet when you loaded the cache: wait a minute and run the three lines again.</p>
+        <p><strong>Where AWS tells you why:</strong> the cache policy on the <code>/api/*</code> behaviour.</p>
+        <pre data-lang="bash"><code>aws cloudfront list-cache-policies --type custom --profile sandbox \
+  --query 'CachePolicyList.Items[].CachePolicy.[CachePolicyConfig.Name,CachePolicyConfig.MinTTL,CachePolicyConfig.DefaultTTL,CachePolicyConfig.MaxTTL]' --output text</code></pre>
+        <details class="reveal"><summary>Hint</summary><div class="reveal-body"><p>Compare <code>age</code> with the TTLs. Which of the three wins when the origin says <code>no-store</code>? Then ask yourself: if you fix the policy, what happens to the copy already sitting in the edge cache?</p></div></details>
+        <details class="reveal"><summary>Answer</summary><div class="reveal-body"><p><code>courtside-api-scoreboard</code> now has a minimum TTL of 600 seconds, which overrides the API's <code>no-store</code>, so every edge location keeps a score for ten minutes. There are two cures: remove the stale copies now (an invalidation), or stop them going stale for long (the right TTL). They solve different problems, so you will try both.</p></div></details>
+      </li>
+      <li class="step" id="p3-s3">
+        <h3>Fix one: an invalidation</h3>
+        <p>Write the AWS CLI command that invalidates every <code>/api/</code> path on your distribution (its id is in <code>$DIST_ID</code>) and prints the invalidation's id. Quote the path: an unquoted <code>*</code> is a glob in zsh.</p>
+        <pre data-lang="bash"><code>INV_ID=$(YOUR CLOUDFRONT COMMAND HERE)
+aws cloudfront wait invalidation-completed --distribution-id "$DIST_ID" --id "$INV_ID" --profile sandbox
+python tools/lab08.py watch --seconds 15</code></pre>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="bash"><code>INV_ID=$(aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths '/api/*' \
+  --query 'Invalidation.Id' --output text --profile sandbox)</code></pre></div></details>
+        <p>An invalidation usually completes in well under a minute, sometimes a few. The edge now shows the new score. Now change the score again and watch:</p>
+        <pre data-lang="bash"><code>python tools/lab08.py score bump
+python tools/lab08.py watch --seconds 30</code></pre>
+        <p>Stale again (as soon as one request has reloaded the cache). An invalidation is a one-off eviction; it does not change how long the next copy lives. To keep a live game fresh this way you would invalidate after every basket.</p>
+      </li>
+      <li class="step" id="p3-s4">
+        <h3>Fix two: the right cache policy</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Edge --profile sandbox)
+aws cloudfront wait distribution-deployed --id "$DIST_ID" --profile sandbox
+INV_ID=$(aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths '/api/*' --query 'Invalidation.Id' --output text --profile sandbox)
+aws cloudfront wait invalidation-completed --distribution-id "$DIST_ID" --id "$INV_ID" --profile sandbox
+python tools/lab08.py score bump
+python tools/lab08.py watch --seconds 30</code></pre>
+        <p>The deploy restores 5 seconds. The wait returns once every edge location has the new policy, a few minutes after <code>cdk deploy</code> reports success. The invalidation after it clears copies that were cached under the ten-minute policy, so you do not wait for them to expire. The order matters: invalidate while some edges still run the old policy, and the next request at such an edge caches a fresh copy for ten minutes again, which the invalidation can no longer touch. An open site tab polling every 10 seconds is enough to cause it; its scoreboard then stays stale until that copy expires. Now the edge catches up within five seconds of every write: a few <code>Hit</code> lines with <code>age</code> under 5, a <code>Miss</code>, and the new score.</p>
+        <div class="callout why"><span class="label">Why 5 seconds</span><p>The scoreboard panel re-reads <code>/api/scores</code> every 10 seconds, so a live score is at most about 15 seconds old on screen, which still looks live when Lab 5's simulated game plays. In exchange each edge location asks the API at most once every 5 seconds per URL, however many fans are watching. That matters: the shared API is throttled at 25 requests a second for the whole account. Caching nothing (the managed <code>CachingDisabled</code> policy) would be fresher by a few seconds and would send every fan's refresh to the API.</p></div>
+        <div class="table-wrap"><table class="compare">
+          <thead><tr><th></th><th>Invalidation</th><th>Short TTL in the cache policy</th></tr></thead>
+          <tbody>
+            <tr><th>What it does</th><td>Evicts matching copies everywhere, once</td><td>Limits how long any copy lives</td></tr>
+            <tr><th>Takes effect</th><td>Seconds to minutes, per request</td><td>For every response after the change is deployed</td></tr>
+            <tr><th>Cost</th><td>1,000 paths a month free, then per path</td><td>Nothing; more requests reach the origin</td></tr>
+            <tr><th>Use it for</th><td>A mistake already cached; files whose names cannot change</td><td>Data that changes all the time, like a live score</td></tr>
+          </tbody>
+        </table></div>
+        <p><strong>On game night:</strong> the short TTL, set once. Invalidations stay for emergencies (a wrong score published, a broken release) and for static files, where versioned file names are the better habit.</p>
+      </li>
+      <li class="step" id="p3-s5">
+        <h3>Put the real score back and prove it</h3>
+        <pre data-lang="bash"><code>python tools/lab08.py score reset
+python tools/lab08.py check api
+python tools/lab08.py check score</code></pre>
+        <p><code>reset</code> writes g006's real final score (the same simulation Lab 0's seed used), so Lab 7's standings and every later lab see a true season.</p>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p><code>check api</code> passes: reads only, everything forwarded except <code>Host</code>, at most 10 seconds of caching. <code>check score</code> passes.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-4">Part 4 · Route 53 policies in a private zone</h2>
+    <p class="lab-part">Read <code>infra/lib/lab08/dns-stack.ts</code>. A private hosted zone, <code>courtside.internal</code>, answers only inside the VPCs attached to it, here the arena VPC. So the lab asks it from inside: a small function in the arena's private subnets, <code>src/lab08/resolver/handler.py</code>, resolves one name many times and counts the answers. The addresses are documentation addresses; nothing listens there, and nothing needs to.</p>
+    <ol class="steps">
+      <li class="step" id="p4-s1">
+        <h3>Deploy Session-Dns</h3>
+        <p>A session stack: you destroy it in Part 5, in this sitting, so the hosted zone is gone within 12 hours and never billed.</p>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Session-Dns --profile sandbox)</code></pre>
+        <p>About 3 to 5 minutes; attaching a function to a VPC takes the longest. Meanwhile, read the records in the stack and predict: out of 200 lookups of <code>scores.courtside.internal</code>, how many get <code>192.0.2.10</code>? Why is every record's TTL 0?</p>
+        <div class="callout why"><span class="label">Why the health check watches CloudFront</span><p>Route 53's health checkers run on the public internet. They cannot reach an address inside a VPC, and these addresses do not exist anyway. So the primary's health check watches something public that Courtside already has: its CloudFront address, over HTTP on port 80. CloudFront answers with a 301 redirect to HTTPS, and Route 53 counts any 2xx or 3xx as healthy. (HTTPS checks are a paid option.) For a truly private resource you would use a check that follows a CloudWatch alarm instead.</p></div>
+      </li>
+      <li class="step" id="p4-s2">
+        <h3>Weighted: watch the split</h3>
+        <pre data-lang="bash"><code>python tools/lab08.py resolve --name scores --count 200</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>scores.courtside.internal: 200 lookups inside the arena VPC  (&lt;n&gt; ms)
+  192.0.2.10   blue (weight 75)    &lt;about 150&gt;  &lt;about 75&gt;%  ##############################
+  192.0.2.20   green (weight 25)   &lt;about 50&gt;   &lt;about 25&gt;%  ##########</code></pre></div>
+        <p>Each lookup gets one record, chosen with probability weight ÷ sum of weights: 75 ÷ 100. The split is random, so expect a few points either way. This is how a canary works with DNS: send 5% of lookups to a new stack, watch it, raise the weight. With a TTL of 60 seconds, every client would keep its answer for a minute, so the real split per request depends on how clients cache. That is why the records here have TTL 0, and why DNS canaries are coarse.</p>
+      </li>
+      <li class="step" id="p4-s3">
+        <h3>Failover: healthy primary</h3>
+        <pre data-lang="bash"><code>eval "$(python tools/lab08.py env)"
+python tools/lab08.py resolve --name live --count 20</code></pre>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>live.courtside.internal: 20 lookups inside the arena VPC  (&lt;n&gt; ms)
+  192.0.2.30   primary              20  100%  ########################################
+  health check &lt;id&gt;: &lt;n&gt; of &lt;n&gt; checkers reach CloudFront; inverted: no, so Route 53 treats the primary as healthy</code></pre></div>
+        <p>If the health check is brand new, give it a minute or two of results before you trust the summary line.</p>
+      </li>
+      <li class="step" id="p4-s4">
+        <h3>Make the primary fail, on purpose</h3>
+        <p>Turning off CloudFront to fail a lab check would take Courtside down. Route 53 has a gentler switch: an <em>inverted</em> health check reports healthy as unhealthy and the other way round. Write the Route 53 command that inverts the check whose id is in <code>$HEALTH_CHECK_ID</code>:</p>
+        <pre data-lang="bash"><code>YOUR ROUTE 53 COMMAND HERE
+python tools/lab08.py resolve --name live --count 20</code></pre>
+        <details class="reveal"><summary>Worked answer</summary><div class="reveal-body"><pre data-lang="bash"><code>aws route53 update-health-check --health-check-id "$HEALTH_CHECK_ID" --inverted --profile sandbox</code></pre></div></details>
+        <p>The answer does not change at once. The check looks every 30 seconds and needs 2 failures in a row, so give it one to two minutes and run the <code>resolve</code> line again until it flips. While you wait, open the Route 53 console, <strong>Health checks</strong>, and find <code>courtside-lab08-primary</code>: its status changes there first, and the <strong>Monitoring</strong> tab shows the checkers' view.</p>
+        <div class="expected"><span class="label">Expected, after a minute or two</span><pre data-lang="text" data-nocopy><code>  192.0.2.40   secondary            20  100%  ########################################
+  health check &lt;id&gt;: &lt;n&gt; of &lt;n&gt; checkers reach CloudFront; inverted: yes, so Route 53 treats the primary as UNHEALTHY</code></pre></div>
+      </li>
+      <li class="step" id="p4-s5">
+        <h3>Recover</h3>
+        <pre data-lang="bash"><code>aws route53 update-health-check --health-check-id "$HEALTH_CHECK_ID" --no-inverted --profile sandbox
+python tools/lab08.py resolve --name live --count 20
+python tools/lab08.py check dns</code></pre>
+        <p>Again a minute or two before the primary returns. Failover is active-passive: the secondary takes traffic only while the primary is unhealthy, and the primary takes it back as soon as it recovers.</p>
+        <div class="callout trap"><span class="label">Exam trap</span><p>A health check on a private IP address does not work: checkers cannot reach it. For resources only reachable inside a VPC, the exam's answer is a health check that follows a CloudWatch alarm on a metric the resource publishes.</p></div>
+        <div class="callout checkpoint"><span class="label">Checkpoint</span><p><code>check dns</code> passes, and <code>live</code> answers with the primary again.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x1">Stretch X1 · The cache-key explosion</h2>
+    <p class="lab-part">Optional. Every query string is part of the <code>/api/*</code> cache key, because an API answer may depend on any of them. Marketing links add parameters the API never reads (<code>utm_source</code>, <code>fbclid</code>), each with a different value, and each value is a new key: a guaranteed miss and a request to the API. The platform already defends against this with a CloudFront Function, <code>infra/lib/lab08/strip-tracking.js</code>, which drops those parameters before CloudFront builds the key. This part removes it, measures, and puts it back. Each deploy changes the distribution: about 5 minutes each.</p>
+    <ol class="steps">
+      <li class="step" id="x1-s1">
+        <h3>Measure with the function, remove it, measure again</h3>
+        <pre data-lang="bash"><code>python tools/lab08.py hits --tracking
+(cd infra &amp;&amp; npx cdk deploy Courtside-Edge --profile sandbox -c fault=no-strip-tracking)
+python tools/lab08.py hits
+python tools/lab08.py hits --tracking</code></pre>
+        <p>With the function, 40 requests with random <code>utm_id</code> values hit the cache almost every time, because they all collapse to the same key. Without it, plain requests still hit, but tracked requests miss every time: hit ratio near 0%, and every one of them reaches the throttled API.</p>
+      </li>
+      <li class="step" id="x1-s2">
+        <h3>Put it back</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk deploy Courtside-Edge --profile sandbox)
+python tools/lab08.py hits --tracking</code></pre>
+        <div class="callout why"><span class="label">CloudFront Functions or Lambda@Edge</span><p>A CloudFront Function is JavaScript that runs at every edge location on viewer request or response, in under a millisecond, with no network access, at a fraction of Lambda@Edge's price. Rewriting a URL, a header or a query string is its job. Lambda@Edge runs in regional edge caches, can also run on origin request and response, can call other services and can take seconds: use it when you need those. An allowlist cache key (only <code>work_ms</code>, say) would also fix this, but would break the day a later lab adds a parameter the list does not know.</p></div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="stretch-x2">Stretch X2 · A real domain</h2>
+    <p class="lab-part">Optional reading; nothing to deploy. Courtside keeps its <code>cloudfront.net</code> name because a domain costs money every year. If you own one, this is the shape of the change:</p>
+    <ol class="steps">
+      <li class="step" id="x2-s1">
+        <h3>What would change</h3>
+        <ul>
+          <li><strong>Certificate:</strong> request a public certificate in AWS Certificate Manager in <code>us-east-1</code>, whatever Region your origins are in, because CloudFront reads certificates only from there. Validate it with a DNS record in your domain's zone.</li>
+          <li><strong>Distribution:</strong> add the name (for example <code>courtside.example.com</code>) as an alternate domain name and attach the certificate. CloudFront refuses a name the certificate does not cover.</li>
+          <li><strong>DNS:</strong> in a public hosted zone, an <em>alias</em> A record (and AAAA for IPv6) for the name, pointing at the distribution. An alias at the zone apex works where a CNAME cannot, and alias queries to CloudFront are free.</li>
+          <li><strong>Cost:</strong> the domain's yearly registration, $0.50 a month for the public zone (kept, so it is billed), and nothing for the ACM public certificate.</li>
+        </ul>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2 id="part-5">Part 5 · Wrap up</h2>
+    <ol class="steps">
+      <li class="step" id="p5-s1">
+        <h3>Prove the platform is healthy</h3>
+        <pre data-lang="bash"><code>python tools/lab08.py check all</code></pre>
+        <p>It checks what later labs rely on: the site through CloudFront, the bucket closed to everyone else, <code>/api/*</code> with reads only and the 5-second policy (not the ten-minute fault), every panel lit through CloudFront that is lit on the API, version 0 gone, and g006's real score. If the TTL check fails, you are still on <code>-c fault=api-long-ttl</code>: redeploy <code>Courtside-Edge</code> without it.</p>
+      </li>
+      <li class="step" id="p5-s2">
+        <h3>Switch off the session stack</h3>
+        <pre data-lang="bash"><code>(cd infra &amp;&amp; npx cdk destroy Session-Dns --profile sandbox)
+python tools/courtside.py status</code></pre>
+        <p>Usually 5 to 20 minutes, sometimes longer; start it and read the next step while it runs. The zone and the health check go quickly, but CloudFormation must wait for Lambda to release the network interfaces the resolver function used in the VPC before the security group can be deleted. The health check goes even if you left it inverted. <code>status</code> must list no hosted zone, no health check and no session stack.</p>
+        <div class="expected"><span class="label">Expected</span><pre data-lang="text" data-nocopy><code>…
+Nothing is billing by the hour. Only the platform is up.</code></pre></div>
+      </li>
+      <li class="step" id="p5-s3">
+        <h3>What stays</h3>
+        <p><strong>Stays:</strong> <code>Courtside-Edge</code>, Courtside's address from now on. A distribution with a 5-second <code>/api/*</code> policy, a private bucket only it can read, and the tracking-parameter function. Idle, it costs nothing; in use, cents. Every later lab's panel lights up here, because its route is on the shared API and <code>/api/*</code> forwards every read. One delay to expect: until a later lab deploys its route, the API's catch-all answers that panel's probe with 404, and CloudFront keeps a 404 for its error-caching minimum TTL (10 seconds by default). So a panel can take a few seconds longer to light up through CloudFront than on the API's own address; reload once.</p>
+        <p><strong>Gone:</strong> <code>Courtside-SiteV0</code> (retired) and <code>Session-Dns</code> (session only). The CORS rule on the API still names the old address; with same-origin calls it no longer matters.</p>
+      </li>
+      <li class="step" id="p5-s4">
+        <h3>Say it back</h3>
+        <div class="check-yourself">
+          <h3>Check yourself</h3>
+          <details class="reveal"><summary>With OAC in place, a distribution still gets AccessDenied from its bucket. What is missing, and why does OAC alone not fix it?</summary>
+            <div class="reveal-body"><p>A bucket policy statement that allows <code>s3:GetObject</code> to the principal <code>cloudfront.amazonaws.com</code> with <code>AWS:SourceArn</code> equal to the distribution's ARN. OAC only signs CloudFront's requests so S3 knows who asks; the bucket policy grants the access.</p></div></details>
+          <details class="reveal"><summary>Your API answers with Cache-Control: no-store, yet CloudFront serves a cached copy. How?</summary>
+            <div class="reveal-body"><p>The cache policy's minimum TTL is above 0. Then CloudFront caches for at least the minimum TTL even when the origin says no-store, no-cache or private. With a minimum TTL of 0 it obeys the origin.</p></div></details>
+          <details class="reveal"><summary>A live score is stale behind CloudFront. Invalidation or a shorter TTL, and why?</summary>
+            <div class="reveal-body"><p>A shorter TTL, in the cache policy for the API path. An invalidation removes today's stale copy once; the next copy goes stale just as long. Invalidations are for one-off mistakes and for files you cannot version.</p></div></details>
+          <details class="reveal"><summary>Why does the /api/* behaviour use AllViewerExceptHostHeader, and why does it refuse PUT?</summary>
+            <div class="reveal-body"><p>API Gateway finds the API by the Host header, so CloudFront must send the API's own name, not the viewer's cloudfront.net Host. Writes are SigV4-signed for the API's host name, so they cannot go through CloudFront's name anyway; allowing only GET, HEAD and OPTIONS keeps the edge read-only.</p></div></details>
+          <details class="reveal"><summary>How do you health-check a resource that is reachable only inside a VPC?</summary>
+            <div class="reveal-body"><p>With a Route 53 health check that follows a CloudWatch alarm on a metric the resource publishes. Route 53's checkers are on the public internet and cannot reach private addresses.</p></div></details>
+        </div>
+      </li>
+    </ol>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

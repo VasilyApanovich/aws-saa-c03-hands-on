@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Service map · Module 0 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+  /* Page-local styles for the service map. Prefix: map- */
+  .map-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 12px 0 18px; padding: 0; list-style: none; font-size: 14px; color: var(--muted); }
+  .map-legend li { margin: 0; }
+  table.map-table { min-width: 540px; }
+  table.map-table td:first-child { font-weight: 650; width: 30%; }
+  table.map-table td:nth-child(2) { width: 18%; white-space: nowrap; }
+  .map-cat { margin-top: 34px; }
+  .map-count { font-size: 13px; color: var(--muted); font-weight: 400; }
+  main table tbody tr:last-child > th { border-bottom: 0; }
+  @media print { table.map-table { min-width: 0; } }
+</style>
+</head>
+<body data-root="../../" data-module="m00" data-page="decisions">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 0 · Decision guides</p>
+    <h1>The service map</h1>
+    <p class="lede">Every service the exam guide lists as in scope, grouped by category and sorted into three depth tiers, so you know where to spend study time and which names you only need to recognise.</p>
+    <ul class="chips"><li class="chip">About 35 min, then use as a reference</li><li class="chip accent">All domains</li><li class="chip">10 confusable pairs</li><li class="chip">8 traps</li></ul>
+  </div>
+
+  <section>
+    <h2 id="how-to-read">How to read this map</h2>
+    <p>The exam guide lists well over a hundred services, but they do not carry equal weight. A handful (IAM, VPC, EC2, S3, RDS and Aurora, DynamoDB, Lambda, ELB and Auto Scaling, CloudFront, Route 53, KMS) appear in a large share of questions, often as the right answer and as the distractors. Many others appear only as the answer to a single, recognisable use case. Studying them all to the same depth wastes the time you need for the first group.</p>
+    <p>Each service below has one of three tiers:</p>
+    <ul class="map-legend">
+      <li><span class="chip accent">Deep</span> know how it behaves, its limits and options, and how it fails</li>
+      <li><span class="chip info">Trade-offs</span> know when to pick it over its neighbours</li>
+      <li><span class="chip">Recognise</span> match the name to the use case in one line</li>
+    </ul>
+    <p>The tiers are a study plan, not a statement about how important a service is in real work. They reflect how the exam tends to use each service: as a design building block, as one option in a choice between similar tools, or as a keyword match.</p>
+
+    <h3>A short worked example</h3>
+    <div class="callout why"><span class="label">Why</span><p>Recognise-tier services are cheap points. Questions about them are usually decided by one phrase, and the distractors are other services from the same category.</p></div>
+    <p>Suppose a question says: the league office scans thousands of paper score sheets from youth tournaments and wants the handwritten totals and the table of player fouls extracted into structured data, <em>with the least development effort</em>. The options are Amazon Rekognition, Amazon Textract, Amazon Comprehend and a custom model in SageMaker AI.</p>
+    <ul>
+      <li><strong>The deciding phrase</strong> is "extracted from scanned documents, including tables". That is Textract's one-line description.</li>
+      <li><strong>Rekognition</strong> analyses images and video for objects, faces and scenes; it is not built to read forms and tables.</li>
+      <li><strong>Comprehend</strong> works on text you already have (sentiment, entities); it cannot read a scan.</li>
+      <li><strong>SageMaker AI</strong> could do it, but "least development effort" rules out training your own model when a managed AI service already does the job.</li>
+    </ul>
+    <p>You did not need to know Textract's pricing or limits. You needed its one line, and the one line of each neighbour. That is what the Recognise tier asks of you.</p>
+    <div class="callout rule"><span class="label">Rule to keep</span><p>For a Recognise-tier question, match the use case to the one-line description, then confirm by eliminating the neighbours from the same category. Do not overthink it: these questions rarely hide a second constraint.</p></div>
+  </section>
+
+  <section class="wide">
+    <h2 id="service-map">The map, by category</h2>
+    <p>Categories follow the exam guide's grouping. A few services appear in two categories (Redshift, Auto Scaling) because the guide lists them twice. Where a service is newer than the exam or has been renamed, the line says so.</p>
+
+    <h3 class="map-cat" id="cat-analytics">Analytics <span class="map-count">10 services</span></h3>
+    <div class="table-wrap"><table class="map-table">
+      <thead><tr><th>Service</th><th>Tier</th><th>What it is for</th></tr></thead>
+      <tbody>
+        <tr><td>Amazon Athena</td><td><span class="chip info">Trade-offs</span></td><td>Run SQL directly on files in S3, serverless, paying per data scanned. The answer when you need ad hoc queries without loading data anywhere.</td></tr>
+        <tr><td>AWS Data Exchange</td><td><span class="chip">Recognise</span></td><td>Find and subscribe to third-party datasets, delivered into your account.</td></tr>
+        <tr><td>Amazon EMR</td><td><span class="chip info">Trade-offs</span></td><td>Managed Hadoop and Spark clusters for big-data processing when you need control over the frameworks.</td></tr>
+        <tr><td>AWS Glue</td><td><span class="chip info">Trade-offs</span></td><td>Serverless ETL (extract, transform, load) jobs plus the Data Catalog, the shared table definitions that Athena and others query against.</td></tr>
+        <tr><td>Amazon Kinesis</td><td><span class="chip info">Trade-offs</span></td><td>Streaming data. Data Streams: you write consumers and can replay. Amazon Data Firehose (was Kinesis Data Firehose): delivers a stream to a destination such as S3 or Redshift with no consumer code. Amazon Managed Service for Apache Flink (was Kinesis Data Analytics): process the stream in flight.</td></tr>
+        <tr><td>AWS Lake Formation</td><td><span class="chip">Recognise</span></td><td>Build a data lake on S3 and manage fine-grained (table, column, row) access to it in one place.</td></tr>
+        <tr><td>Amazon MSK</td><td><span class="chip">Recognise</span></td><td>Managed Streaming for Apache Kafka. The answer when the scenario already runs Kafka and wants it managed.</td></tr>
+        <tr><td>Amazon OpenSearch Service</td><td><span class="chip">Recognise</span></td><td>Full-text search, log analytics and dashboards (successor to Amazon Elasticsearch Service).</td></tr>
+        <tr><td>AWS Quick</td><td><span class="chip">Recognise</span></td><td>Business intelligence dashboards and reports. The exam calls it Amazon QuickSight; it is now Quick Sight, the BI part of AWS Quick (renamed from Amazon Quick in November 2026).</td></tr>
+        <tr><td>Amazon Redshift</td><td><span class="chip info">Trade-offs</span></td><td>Data warehouse: columnar, for analytic SQL over large structured data. Redshift Spectrum queries S3 from inside Redshift.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 class="map-cat" id="cat-integration">Application integration <span class="map-count">6 services</span></h3>
+    <div class="table-wrap"><table class="map-table">
+      <thead><tr><th>Service</th><th>Tier</th><th>What it is for</th></tr></thead>
+      <tbody>
+        <tr><td>Amazon AppFlow</td><td><span class="chip">Recognise</span></td><td>Move data between SaaS applications (such as Salesforce) and AWS without writing integration code.</td></tr>
+        <tr><td>Amazon EventBridge</td><td><span class="chip accent">Deep</span></td><td>Event bus with content-based routing rules, events from AWS services and SaaS partners, and schedules.</td></tr>
+        <tr><td>Amazon MQ</td><td><span class="chip">Recognise</span></td><td>Managed ActiveMQ and RabbitMQ. The answer when an existing application uses standard protocols such as AMQP, MQTT or JMS and must move without code changes.</td></tr>
+        <tr><td>Amazon SNS</td><td><span class="chip accent">Deep</span></td><td>Simple Notification Service: publish once, push to many subscribers (fan-out).</td></tr>
+        <tr><td>Amazon SQS</td><td><span class="chip accent">Deep</span></td><td>Simple Queue Service: a durable queue that decouples producers from consumers. Standard or FIFO (first in, first out).</td></tr>
+        <tr><td>AWS Step Functions</td><td><span class="chip info">Trade-offs</span></td><td>State machines that orchestrate steps, retries and branches across services.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 class="map-cat" id="cat-cost">Cost management <span class="map-count">4 services</span></h3>
+    <div class="table-wrap"><table class="map-table">
+      <thead><tr><th>Service</th><th>Tier</th><th>What it is for</th></tr></thead>
+      <tbody>
+        <tr><td>AWS Budgets</td><td><span class="chip info">Trade-offs</span></td><td>Set a cost or usage threshold and get alerted (or trigger an action) when actual or forecast spend crosses it.</td></tr>
+        <tr><td>AWS Cost and Usage Report</td><td><span class="chip">Recognise</span></td><td>The most detailed line-item billing data, delivered to S3 for analysis with Athena or a BI tool.</td></tr>
+        <tr><td>AWS Cost Explorer</td><td><span class="chip info">Trade-offs</span></td><td>Visualise past spend, filter by service or tag, and see forecasts and purchase recommendations.</td></tr>
+        <tr><td>Savings Plans</td><td><span class="chip accent">Deep</span></td><td>Commit to a dollar-per-hour spend for one or three years in exchange for a discount. Compute Savings Plans also cover Fargate and Lambda.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 class="map-cat" id="cat-compute">Compute <span class="map-count">8 services</span></h3>
+    <div class="table-wrap"><table class="map-table">
+      <thead><tr><th>Service</th><th>Tier</th><th>What it is for</th></tr></thead>
+      <tbody>
+        <tr><td>AWS Batch</td><td><span class="chip">Recognise</span></td><td>Queue and run large numbers of batch jobs on managed compute it scales for you.</td></tr>
+        <tr><td>Amazon EC2</td><td><span class="chip accent">Deep</span></td><td>Virtual machines: instance families, purchasing options (On-Demand, Reserved, Spot, Savings Plans), placement groups, storage and networking.</td></tr>
+        <tr><td>Amazon EC2 Auto Scaling</td><td><span class="chip accent">Deep</span></td><td>Keep the right number of healthy instances: replace failed ones and scale on a schedule, a metric target or a forecast.</td></tr>
+        <tr><td>AWS Elastic Beanstalk</td><td><span class="chip">Recognise</span></td><td>Upload application code and let AWS provision and manage the servers, load balancer and scaling for it.</td></tr>
+        <tr><td>AWS Outposts</td><td><span class="chip">Recognise</span></td><td>AWS-managed racks in your own data centre, for workloads that must stay on premises but want AWS APIs.</td></tr>
+        <tr><td>AWS Serverless Application Repository</td><td><span class="chip">Recognise</span></td><td>Find and deploy prebuilt serverless applications.</td></tr>
+        <tr><td>VMware Cloud on AWS</td><td><span class="chip">Recognise</span></td><td>Run existing VMware vSphere workloads on AWS with the same VMware tooling. Since April 2024 it is sold by Broadcom, not resold by AWS; treat it as exam knowledge.</td></tr>
+        <tr><td>AWS Wavelength</td><td><span class="chip">Recognise</span></td><td>Compute inside telecom 5G networks for single-digit-millisecond latency to mobile devices.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 class="map-cat" id="cat-containers">Containers <span class="map-count">6 services</span></h3>
+    <div class="table-wrap"><table class="map-table">
+      <thead><tr><th>Service</th><th>Tier</th><th>What it is for</th></tr></thead>
+      <tbody>
+        <tr><td>Amazon ECR</td><td><span class="chip info">Trade-offs</span></td><td>Elastic Container Registry: a private registry for container images, with image scanning.</td></tr>
+        <tr><td>Amazon ECS</td><td><span class="chip accent">Deep</span></td><td>Elastic Container Service: AWS's own container orchestrator, running on EC2 or Fargate.</td></tr>
+        <tr><td>Amazon ECS Anywhere</td><td><span class="chip">Recognise</span></td><td>Run ECS tasks on your own servers, managed from the ECS control plane.</td></tr>
+        <tr><td>Amazon EKS</td><td><span class="chip info">Trade-offs</span></td><td>Elastic Kubernetes Service: managed Kubernetes. The answer when the scenario names Kubernetes or wants portability.</td></tr>
+        <tr><td>Amazon EKS Anywhere</td><td><span class="chip">Recognise</span></td><td>Create and operate Kubernetes clusters on your own infrastructure with EKS tooling.</td></tr>
+        <tr><td>Amazon EKS Distro</td><td><span class="chip">Recognise</span></td><td>The Kubernetes distribution EKS uses, which you can run yourself.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 class="map-cat" id="cat-database">Database <span class="map-count">9 services</span></h3>
+    <div class="table-wrap"><table class="map-table">
+      <thead><tr><th>Service</th><th>Tier</th><th>What it is for</th></tr></thead>
+      <tbody>
+        <tr><td>Amazon Aurora</td><td><span class="chip accent">Deep</span></td><td>MySQL- and PostgreSQL-compatible relational database with storage replicated across three Availability Zones, fast failover, and Global Database for cross-Region reads and DR (disaster recovery).</td></tr>
+        <tr><td>Amazon Aurora Serverless</td><td><span class="chip info">Trade-offs</span></td><td>Aurora capacity that scales automatically with load. The answer for unpredictable or intermittent relational workloads.</td></tr>
+        <tr><td>Amazon DocumentDB</td><td><span class="chip">Recognise</span></td><td>Managed document database with MongoDB compatibility.</td></tr>
+        <tr><td>Amazon DynamoDB</td><td><span class="chip accent">Deep</span></td><td>Serverless key-value and document database with single-digit-millisecond reads, on-demand or provisioned capacity, global tables, and DAX (DynamoDB Accelerator) for microsecond caching.</td></tr>
+        <tr><td>Amazon ElastiCache</td><td><span class="chip info">Trade-offs</span></td><td>Managed in-memory cache (Redis OSS, Valkey or Memcached) in front of a database, or for session state.</td></tr>
+        <tr><td>Amazon Keyspaces</td><td><span class="chip">Recognise</span></td><td>Managed, serverless Apache Cassandra-compatible database.</td></tr>
+        <tr><td>Amazon Neptune</td><td><span class="chip">Recognise</span></td><td>Graph database, for highly connected data such as social networks or fraud rings.</td></tr>
+        <tr><td>Amazon RDS</td><td><span class="chip accent">Deep</span></td><td>Relational Database Service: managed MySQL, PostgreSQL, MariaDB, Oracle, SQL Server and Db2, with Multi-AZ for availability and read replicas for read scaling.</td></tr>
+        <tr><td>Amazon Redshift</td><td><span class="chip info">Trade-offs</span></td><td>Listed here too: the warehouse, for analytics. Not a store for application transactions.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 class="map-cat" id="cat-devtools">Developer tools and front-end <span class="map-count">4 services</span></h3>
+    <div class="table-wrap"><table class="map-table">
+      <thead><tr><th>Service</th><th>Tier</th><th>What it is for</th></tr></thead>
+      <tbody>
+        <tr><td>AWS X-Ray</td><td><span class="chip">Recognise</span></td><td>Distributed tracing: follow one request across services to find where latency or errors come from.</td></tr>
+        <tr><td>AWS Amplify</td><td><span class="chip">Recognise</span></td><td>Build, host and connect web and mobile front ends to AWS back ends quickly.</td></tr>
+        <tr><td>Amazon API Gateway</td><td><span class="chip accent">Deep</span></td><td>Managed front door for REST, HTTP and WebSocket APIs, with throttling, caching (REST APIs), authorisers and usage plans.</td></tr>
+        <tr><td>AWS Device Farm</td><td><span class="chip">Recognise</span></td><td>Test web and mobile apps on real phones, tablets and browsers hosted by AWS.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 class="map-cat" id="cat-ml">Machine learning <span class="map-count">8 services</span></h3>
+    <div class="table-wrap"><table class="map-table">
+      <thead><tr><th>Service</th><th>Tier</th><th>What it is for</th></tr></thead>
+      <tbody>
+        <tr><td>Amazon Comprehend</td><td><span class="chip">Recognise</span></td><td>Natural language processing on text: sentiment, entities, key phrases, language, PII (personally identifiable information) detection.</td></tr>
+        <tr><td>Amazon Lex</td><td><span class="chip">Recognise</span></td><td>Build conversational chatbots with voice or text.</td></tr>
+        <tr><td>Amazon Polly</td><td><span class="chip">Recognise</span></td><td>Text to speech.</td></tr>
+        <tr><td>Amazon Rekognition</td><td><span class="chip">Recognise</span></td><td>Image and video analysis: objects, faces, unsafe content, text in scenes.</td></tr>
+        <tr><td>Amazon SageMaker AI</td><td><span class="chip">Recognise</span></td><td>Build, train and deploy your own machine learning models (was Amazon SageMaker).</td></tr>
+        <tr><td>Amazon Textract</td><td><span class="chip">Recognise</span></td><td>Extract printed and handwritten text, forms and tables from scanned documents.</td></tr>
+        <tr><td>Amazon Transcribe</td><td><span class="chip">Recognise</span></td><td>Speech to text.</td></tr>
+        <tr><td>Amazon Translate</td><td><span class="chip">Recognise</span></td><td>Translate text between languages.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 class="map-cat" id="cat-mgmt">Management and governance <span class="map-count">16 services</span></h3>
+    <div class="table-wrap"><table class="map-table">
+      <thead><tr><th>Service</th><th>Tier</th><th>What it is for</th></tr></thead>
+      <tbody>
+        <tr><td>AWS Auto Scaling</td><td><span class="chip">Recognise</span></td><td>One scaling plan across several resource types (EC2 groups, ECS services, DynamoDB tables, Aurora replicas).</td></tr>
+        <tr><td>AWS CloudFormation</td><td><span class="chip info">Trade-offs</span></td><td>Infrastructure as code: declare resources in a template and deploy them as a stack, repeatably and across accounts and Regions with StackSets.</td></tr>
+        <tr><td>AWS CloudTrail</td><td><span class="chip accent">Deep</span></td><td>Record of API calls: who did what, when, from where. The audit answer.</td></tr>
+        <tr><td>Amazon CloudWatch</td><td><span class="chip accent">Deep</span></td><td>Metrics, logs, alarms and dashboards. Alarms drive Auto Scaling and notifications.</td></tr>
+        <tr><td>AWS Compute Optimizer</td><td><span class="chip">Recognise</span></td><td>Right-sizing recommendations for EC2, EBS, Lambda and more, based on observed utilisation.</td></tr>
+        <tr><td>AWS Config</td><td><span class="chip info">Trade-offs</span></td><td>Record resource configuration over time and evaluate it against rules, with optional automatic remediation.</td></tr>
+        <tr><td>AWS Control Tower</td><td><span class="chip info">Trade-offs</span></td><td>Set up and govern a multi-account landing zone with preconfigured guardrails.</td></tr>
+        <tr><td>AWS Health Dashboard</td><td><span class="chip">Recognise</span></td><td>AWS service events and scheduled changes that affect your own resources.</td></tr>
+        <tr><td>AWS License Manager</td><td><span class="chip">Recognise</span></td><td>Track and enforce software licence usage (for example, per-core database licences).</td></tr>
+        <tr><td>Amazon Managed Grafana</td><td><span class="chip">Recognise</span></td><td>Managed Grafana dashboards over many data sources.</td></tr>
+        <tr><td>Amazon Managed Service for Prometheus</td><td><span class="chip">Recognise</span></td><td>Prometheus-compatible metrics storage and querying, typically for container workloads.</td></tr>
+        <tr><td>AWS Organizations</td><td><span class="chip accent">Deep</span></td><td>Group accounts, consolidate billing, and apply guardrail policies such as SCPs (service control policies).</td></tr>
+        <tr><td>AWS Proton</td><td><span class="chip">Recognise</span></td><td>Platform teams publish standard templates that developers use to deploy services. AWS ended support for Proton on 7 October 2026; treat it as exam knowledge only.</td></tr>
+        <tr><td>AWS Service Catalog</td><td><span class="chip">Recognise</span></td><td>Publish a portfolio of approved products that users can launch without broader permissions.</td></tr>
+        <tr><td>AWS Systems Manager</td><td><span class="chip info">Trade-offs</span></td><td>Operate fleets: Session Manager shell access without SSH (Secure Shell) or open ports, patching, Run Command, and Parameter Store for configuration.</td></tr>
+        <tr><td>AWS Well-Architected Tool</td><td><span class="chip">Recognise</span></td><td>Review a workload against the Well-Architected Framework and track improvement items.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 class="map-cat" id="cat-migration">Media, migration and transfer <span class="map-count">7 services</span></h3>
+    <div class="table-wrap"><table class="map-table">
+      <thead><tr><th>Service</th><th>Tier</th><th>What it is for</th></tr></thead>
+      <tbody>
+        <tr><td>Amazon Kinesis Video Streams</td><td><span class="chip">Recognise</span></td><td>Ingest and store video streams from cameras and devices for playback and analysis.</td></tr>
+        <tr><td>AWS Application Discovery Service</td><td><span class="chip">Recognise</span></td><td>Inventory on-premises servers and their dependencies to plan a migration. Closed to new customers since November 2025; treat it as exam knowledge.</td></tr>
+        <tr><td>AWS Application Migration Service</td><td><span class="chip">Recognise</span></td><td>Lift-and-shift whole servers to EC2 by continuous block-level replication (renamed AWS Transform MGN in June 2026; the exam uses the old name).</td></tr>
+        <tr><td>AWS DataSync</td><td><span class="chip info">Trade-offs</span></td><td>Online transfer of files and objects between on-premises storage and AWS storage services, scheduled and verified.</td></tr>
+        <tr><td>AWS DMS</td><td><span class="chip info">Trade-offs</span></td><td>Database Migration Service: move databases with minimal downtime using ongoing replication. Pair with the Schema Conversion Tool when engines differ.</td></tr>
+        <tr><td>AWS Snow Family</td><td><span class="chip">Recognise</span></td><td>Physical devices shipped to you for offline bulk transfer and edge computing when the network is too slow. Snowcone and Snowmobile have been retired, and Snowball Edge has been closed to new customers since November 2025; treat it as exam knowledge.</td></tr>
+        <tr><td>AWS Transfer Family</td><td><span class="chip">Recognise</span></td><td>Managed SFTP, FTPS and FTP endpoints in front of S3 or EFS, for partners who still send files that way.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 class="map-cat" id="cat-network">Networking and content delivery <span class="map-count">10 services</span></h3>
+    <div class="table-wrap"><table class="map-table">
+      <thead><tr><th>Service</th><th>Tier</th><th>What it is for</th></tr></thead>
+      <tbody>
+        <tr><td>AWS Client VPN</td><td><span class="chip">Recognise</span></td><td>Managed VPN for individual users' devices into a VPC.</td></tr>
+        <tr><td>Amazon CloudFront</td><td><span class="chip accent">Deep</span></td><td>Content delivery network: cache content at edge locations, protect origins, terminate TLS near users.</td></tr>
+        <tr><td>AWS Direct Connect</td><td><span class="chip info">Trade-offs</span></td><td>Private dedicated link from your premises to AWS: consistent bandwidth and latency, weeks to provision.</td></tr>
+        <tr><td>Elastic Load Balancing</td><td><span class="chip accent">Deep</span></td><td>Application Load Balancer (HTTP, layer 7 routing), Network Load Balancer (TCP/UDP, layer 4, static IPs), Gateway Load Balancer (inline appliances).</td></tr>
+        <tr><td>AWS Global Accelerator</td><td><span class="chip info">Trade-offs</span></td><td>Two static anycast IPs that route users over the AWS network to the nearest healthy endpoint, for TCP and UDP.</td></tr>
+        <tr><td>AWS PrivateLink</td><td><span class="chip info">Trade-offs</span></td><td>Reach a service in another VPC or an AWS service privately through an interface endpoint, without peering or internet exposure.</td></tr>
+        <tr><td>Amazon Route 53</td><td><span class="chip accent">Deep</span></td><td>DNS (Domain Name System) with health checks and routing policies: failover, latency, weighted, geolocation and more.</td></tr>
+        <tr><td>AWS Site-to-Site VPN</td><td><span class="chip info">Trade-offs</span></td><td>Encrypted IPsec tunnels over the internet between your network and AWS. Quick to set up; often the backup for Direct Connect.</td></tr>
+        <tr><td>AWS Transit Gateway</td><td><span class="chip info">Trade-offs</span></td><td>A hub that connects many VPCs and on-premises networks, replacing a mesh of peering connections.</td></tr>
+        <tr><td>Amazon VPC</td><td><span class="chip accent">Deep</span></td><td>Your private network: subnets, route tables, internet and NAT gateways, security groups, network ACLs, endpoints, peering.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 class="map-cat" id="cat-security">Security, identity and compliance <span class="map-count">19 services</span></h3>
+    <div class="table-wrap"><table class="map-table">
+      <thead><tr><th>Service</th><th>Tier</th><th>What it is for</th></tr></thead>
+      <tbody>
+        <tr><td>AWS Artifact</td><td><span class="chip">Recognise</span></td><td>Download AWS's compliance reports (SOC, PCI and others) and accept agreements.</td></tr>
+        <tr><td>AWS Certificate Manager</td><td><span class="chip info">Trade-offs</span></td><td>ACM: free public TLS certificates for AWS integrated services, renewed automatically.</td></tr>
+        <tr><td>AWS CloudHSM</td><td><span class="chip info">Trade-offs</span></td><td>Dedicated, single-tenant hardware security modules you control. The answer when keys must be in hardware no one else manages.</td></tr>
+        <tr><td>Amazon Cognito</td><td><span class="chip info">Trade-offs</span></td><td>Sign-up and sign-in for your application's customers (user pools) and temporary AWS credentials for them (identity pools).</td></tr>
+        <tr><td>Amazon Detective</td><td><span class="chip">Recognise</span></td><td>Investigate the root cause of a security finding by exploring linked activity graphs.</td></tr>
+        <tr><td>AWS Directory Service</td><td><span class="chip">Recognise</span></td><td>Managed Microsoft AD, or AD Connector to proxy to your on-premises Active Directory.</td></tr>
+        <tr><td>AWS Firewall Manager</td><td><span class="chip">Recognise</span></td><td>Apply WAF, Shield Advanced, security group and Network Firewall policies across all accounts in an organization.</td></tr>
+        <tr><td>Amazon GuardDuty</td><td><span class="chip info">Trade-offs</span></td><td>Threat detection from logs and events (CloudTrail, VPC Flow Logs, DNS): compromised instances, unusual API calls.</td></tr>
+        <tr><td>AWS IAM</td><td><span class="chip accent">Deep</span></td><td>Identity and Access Management: users, roles, policies and how they are evaluated. Module 1.</td></tr>
+        <tr><td>AWS IAM Identity Center</td><td><span class="chip info">Trade-offs</span></td><td>Single sign-on for your workforce across many accounts and applications (was AWS SSO).</td></tr>
+        <tr><td>Amazon Inspector</td><td><span class="chip">Recognise</span></td><td>Scan EC2 instances, container images and Lambda functions for software vulnerabilities and network exposure.</td></tr>
+        <tr><td>AWS KMS</td><td><span class="chip accent">Deep</span></td><td>Key Management Service: create and control encryption keys, used by nearly every service for encryption at rest.</td></tr>
+        <tr><td>Amazon Macie</td><td><span class="chip">Recognise</span></td><td>Discover sensitive data such as PII in S3 buckets.</td></tr>
+        <tr><td>AWS Network Firewall</td><td><span class="chip">Recognise</span></td><td>Managed stateful network firewall and intrusion prevention for VPC traffic.</td></tr>
+        <tr><td>AWS RAM</td><td><span class="chip">Recognise</span></td><td>Resource Access Manager: share resources such as subnets or Transit Gateways with other accounts.</td></tr>
+        <tr><td>AWS Secrets Manager</td><td><span class="chip info">Trade-offs</span></td><td>Store secrets and rotate them automatically, for example database passwords.</td></tr>
+        <tr><td>AWS Security Hub</td><td><span class="chip">Recognise</span></td><td>One view of security findings across services and accounts, with checks against standards.</td></tr>
+        <tr><td>AWS Shield</td><td><span class="chip info">Trade-offs</span></td><td>DDoS (distributed denial of service) protection. Standard is automatic and free; Advanced adds response team support and cost protection.</td></tr>
+        <tr><td>AWS WAF</td><td><span class="chip info">Trade-offs</span></td><td>Web application firewall: filter HTTP requests (SQL injection, cross-site scripting, rate limits, IP lists) on CloudFront, ALB and API Gateway.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 class="map-cat" id="cat-serverless">Serverless <span class="map-count">2 services</span></h3>
+    <div class="table-wrap"><table class="map-table">
+      <thead><tr><th>Service</th><th>Tier</th><th>What it is for</th></tr></thead>
+      <tbody>
+        <tr><td>AWS Fargate</td><td><span class="chip accent">Deep</span></td><td>Run containers on ECS or EKS without managing servers.</td></tr>
+        <tr><td>AWS Lambda</td><td><span class="chip accent">Deep</span></td><td>Run code in response to events, billed per request and duration, with a maximum run time of 15 minutes per invocation.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 class="map-cat" id="cat-storage">Storage <span class="map-count">7 services</span></h3>
+    <div class="table-wrap"><table class="map-table">
+      <thead><tr><th>Service</th><th>Tier</th><th>What it is for</th></tr></thead>
+      <tbody>
+        <tr><td>AWS Backup</td><td><span class="chip info">Trade-offs</span></td><td>Central backup policies across services and accounts, with cross-Region and cross-account copies and vault lock.</td></tr>
+        <tr><td>Amazon EBS</td><td><span class="chip accent">Deep</span></td><td>Elastic Block Store: block volumes for one EC2 instance (multi-attach aside), in one Availability Zone; snapshots go to S3.</td></tr>
+        <tr><td>Amazon EFS</td><td><span class="chip accent">Deep</span></td><td>Elastic File System: shared NFS file system for many Linux clients across Availability Zones.</td></tr>
+        <tr><td>Amazon FSx</td><td><span class="chip info">Trade-offs</span></td><td>Managed third-party file systems: Windows File Server (SMB, Active Directory), Lustre (high-performance computing), NetApp ONTAP, OpenZFS.</td></tr>
+        <tr><td>Amazon S3</td><td><span class="chip accent">Deep</span></td><td>Simple Storage Service: object storage with storage classes, lifecycle rules, versioning, replication, encryption and access controls.</td></tr>
+        <tr><td>Amazon S3 Glacier</td><td><span class="chip info">Trade-offs</span></td><td>Archive storage classes (Instant Retrieval, Flexible Retrieval, Deep Archive) traded off by retrieval time against price.</td></tr>
+        <tr><td>AWS Storage Gateway</td><td><span class="chip info">Trade-offs</span></td><td>Hybrid storage: on-premises applications use file, volume or tape interfaces backed by AWS storage.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Spend roughly two thirds of your study time on the Deep tier. Every Deep service is a building block that appears inside other questions, so knowing it well pays off across all four domains.</p></div>
+  </section>
+
+  <section>
+    <h2 id="pairs">Confusable pairs</h2>
+    <p>These ten pairs are the most-confused service names across the whole exam. Both halves are real services that solve neighbouring problems, which is exactly why one of them is the distractor. Say the difference out loud before you open a card, then rate yourself.</p>
+
+    <div class="pairs">
+      <article class="pair" id="pair-m00-sqs-vs-sns">
+        <h3>SQS <span class="vs">vs</span> SNS</h3>
+        <div class="pair-body">
+          <p><strong>SQS holds messages until a consumer pulls them; SNS pushes each message to every subscriber immediately and keeps nothing.</strong> (Since the exam was written, SNS FIFO topics can archive and replay messages; standard topics still keep nothing.)</p>
+          <p>The exam points to <strong>SQS</strong> for "decouple", "buffer", "absorb spikes", "process later" or "workers poll".</p>
+          <p>It points to <strong>SNS</strong> for "notify", "fan out to several systems" or "email and SMS". Fan-out with durability is SNS in front of several SQS queues.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m00-eventbridge-vs-sns">
+        <h3>EventBridge <span class="vs">vs</span> SNS</h3>
+        <div class="pair-body">
+          <p><strong>Both deliver events to many targets, but EventBridge routes on the content of the event and receives events from AWS services and SaaS partners natively; SNS is a simpler, very high-throughput topic.</strong></p>
+          <p>The exam points to <strong>EventBridge</strong> for "react when an AWS service changes state", "SaaS events", "route by event content" or "run on a schedule".</p>
+          <p>It points to <strong>SNS</strong> for plain fan-out and for notifications to people.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m00-cloudtrail-vs-cloudwatch">
+        <h3>CloudTrail <span class="vs">vs</span> CloudWatch</h3>
+        <div class="pair-body">
+          <p><strong>CloudTrail records who called which API; CloudWatch measures how resources are performing and holds application logs.</strong></p>
+          <p>The exam points to <strong>CloudTrail</strong> for "audit", "who deleted", "which user made the change".</p>
+          <p>It points to <strong>CloudWatch</strong> for "CPU utilisation", "alarm", "dashboard", "application logs" or "scale when".</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m00-config-vs-cloudtrail">
+        <h3>Config <span class="vs">vs</span> CloudTrail</h3>
+        <div class="pair-body">
+          <p><strong>Config records what a resource looked like over time and whether it complies with a rule; CloudTrail records the API calls that changed it.</strong></p>
+          <p>The exam points to <strong>Config</strong> for "compliance", "configuration history", "detect security groups that allow port 22 from anywhere" or "remediate drift".</p>
+          <p>It points to <strong>CloudTrail</strong> when the question is about the actor and the action. In practice you use both: Config shows the change, CloudTrail shows who made it.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m00-cloudfront-vs-global-accelerator">
+        <h3>CloudFront <span class="vs">vs</span> Global Accelerator</h3>
+        <div class="pair-body">
+          <p><strong>Both use the AWS edge, but CloudFront caches HTTP content near users and Global Accelerator does not cache: it routes TCP and UDP traffic over the AWS backbone through two static IP addresses.</strong></p>
+          <p>The exam points to <strong>CloudFront</strong> for "static content", "cache", "reduce load on the origin" or "media delivery".</p>
+          <p>It points to <strong>Global Accelerator</strong> for "UDP", "gaming", "static IP addresses for allow-listing" or "fast Regional failover" for non-HTTP traffic.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m00-kinesis-vs-firehose">
+        <h3>Kinesis Data Streams <span class="vs">vs</span> Data Firehose</h3>
+        <div class="pair-body">
+          <p><strong>Data Streams stores the stream so your own consumers can read and replay it in real time; Data Firehose delivers the stream to a destination with no consumer code, buffering for seconds to minutes.</strong></p>
+          <p>The exam points to <strong>Data Streams</strong> for "multiple consumers", "replay", "custom processing" or "real time".</p>
+          <p>It points to <strong>Data Firehose</strong> for "load into S3, Redshift or OpenSearch" with "least operational overhead" and "near real time".</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m00-athena-vs-redshift">
+        <h3>Athena <span class="vs">vs</span> Redshift</h3>
+        <div class="pair-body">
+          <p><strong>Athena queries files where they sit in S3 and charges per query; Redshift is a warehouse you load data into for fast, repeated, complex analytics.</strong></p>
+          <p>The exam points to <strong>Athena</strong> for "ad hoc", "occasional", "serverless", "query logs in S3".</p>
+          <p>It points to <strong>Redshift</strong> for "data warehouse", "complex joins across large datasets", "many BI users running reports all day".</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m00-efs-vs-fsx">
+        <h3>EFS <span class="vs">vs</span> FSx</h3>
+        <div class="pair-body">
+          <p><strong>EFS is AWS's own NFS file system for Linux; FSx gives you a specific third-party file system fully managed.</strong></p>
+          <p>The exam points to <strong>EFS</strong> for "shared file storage for Linux instances" across Availability Zones.</p>
+          <p>It points to <strong>FSx for Windows File Server</strong> for "SMB", "Windows" or "Active Directory", and to <strong>FSx for Lustre</strong> for "high-performance computing" or "machine learning training with S3 data".</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m00-guardduty-vs-inspector">
+        <h3>GuardDuty <span class="vs">vs</span> Inspector</h3>
+        <div class="pair-body">
+          <p><strong>GuardDuty watches activity for signs of an attack in progress; Inspector scans your software for known vulnerabilities before anyone exploits them.</strong></p>
+          <p>The exam points to <strong>GuardDuty</strong> for "detect compromised instances", "unusual API activity", "crypto-mining", "malicious IPs".</p>
+          <p>It points to <strong>Inspector</strong> for "CVEs" (Common Vulnerabilities and Exposures), "patch level", "scan container images". Macie, the third neighbour, finds sensitive data in S3.</p>
+        </div>
+      </article>
+
+      <article class="pair" id="pair-m00-secrets-manager-vs-parameter-store">
+        <h3>Secrets Manager <span class="vs">vs</span> Parameter Store</h3>
+        <div class="pair-body">
+          <p><strong>Both store encrypted values, but Secrets Manager rotates secrets automatically and charges per secret; Systems Manager Parameter Store has a free standard tier and no built-in rotation.</strong></p>
+          <p>The exam points to <strong>Secrets Manager</strong> for "rotate database credentials automatically".</p>
+          <p>It points to <strong>Parameter Store</strong> for "configuration values" and "most cost-effective" when rotation is not required.</p>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="traps">General exam traps</h2>
+    <p>These traps cut across every domain. Each one is a way that a real, working option still loses.</p>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>The option that works but ignores the qualifier.</strong> Several options usually solve the problem. If the question says "least operational overhead", an option that runs software on EC2 loses to the managed service even though it would work, because you would patch and scale it yourself.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Over-engineering.</strong> Multi-Region active-active is impressive, but if the requirement is "highly available" within one Region, Multi-AZ (Availability Zone) is enough and cheaper. Answer the requirement, not the most robust design you can imagine.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Cheapest option that silently breaks a constraint.</strong> "Most cost-effective" means the cheapest option that still meets every requirement. Spot Instances for a job that cannot be interrupted, or Glacier Deep Archive for data needed within minutes, are cheap and wrong.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Highly available is not fault tolerant.</strong> Highly available means the service recovers quickly; fault tolerant means users see no loss of capacity when a component fails. Two instances in two AZs behind a load balancer survive an AZ loss, but only at half capacity unless each side can carry the full load.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Long-term credentials in the "secure" answer.</strong> An option that stores access keys on an instance, in code or in a configuration file is wrong whenever a role can be used instead, because a role gives temporary credentials that expire on their own.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>A real feature on the wrong service.</strong> Distractors often attach a genuine feature to a service that does not have it, or describe a service doing its neighbour's job (Rekognition reading forms, CloudWatch answering "who"). When an option sounds right, check that the named service really does that.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Read "select TWO" and "NOT".</strong> Multiple-response questions say how many to choose; each correct choice is usually independently true, not two halves of one plan. A question that asks which option does NOT meet a requirement flips your elimination. Read the last line first.</p></div>
+    <div class="callout trap"><span class="label">Exam trap</span><p><strong>Newer features you know from work.</strong> The exam was written in 2022, and newer features reach it only after a delay. The answer key reflects the services as they were then. Do not reject an option because a newer feature would have made a different one work too; judge the options by the established behaviour.</p></div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+</body>
+</html>

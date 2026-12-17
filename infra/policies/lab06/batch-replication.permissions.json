@@ -1,0 +1,17 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "StartReplicationOfSourceObjects",
+      "Effect": "Allow",
+      "Action": "s3:InitiateReplication",
+      "Resource": "arn:aws:s3:::__FILM_BUCKET__/*"
+    },
+    {
+      "Sid": "BuildTheManifestFromTheSourceBucket",
+      "Effect": "Allow",
+      "Action": ["s3:GetReplicationConfiguration", "s3:PutInventoryConfiguration"],
+      "Resource": "arn:aws:s3:::__FILM_BUCKET__"
+    }
+  ]
+}

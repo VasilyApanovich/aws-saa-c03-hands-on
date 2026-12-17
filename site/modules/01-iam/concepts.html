@@ -1,0 +1,1663 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mental model: IAM core · Module 1 · Courtside</title>
+<script>try{var t=localStorage.getItem("saa:theme");if(t)document.documentElement.setAttribute("data-theme",JSON.parse(t));}catch(e){}</script>
+<link rel="stylesheet" href="../../assets/styles.css">
+<style>
+/* Page-local styles for the IAM concepts page. Every class is prefixed iam-. */
+.iam-question { margin: 18px 0; padding: 18px 20px; border-radius: var(--radius); background: var(--accent-soft); color: var(--accent-text); font-size: 19px; font-weight: 650; line-height: 1.4; }
+.iam-scroll { overflow-x: auto; }
+.iam-scroll svg { min-width: 620px; }
+
+/* numbered markers inside the annotated policy */
+pre .iam-n, .iam-anno .iam-n { display: inline-block; min-width: 18px; height: 18px; line-height: 18px; padding: 0 4px; margin-left: 8px; text-align: center; border-radius: 9px; background: var(--accent); color: var(--surface); font: 700 11px/18px var(--font); vertical-align: 1px; }
+.iam-anno { list-style: none; padding: 0; margin: 0 0 16px; }
+.iam-anno li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 6px; margin: 8px 0; }
+.iam-anno .iam-n { margin: 3px 0 0; justify-self: start; }
+
+/* shared card for the two widgets */
+.iam-sim, .iam-stepper { margin: 22px 0; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.iam-sim > h3, .iam-stepper > h3 { margin: 0 0 4px; }
+.iam-intro { color: var(--muted); font-size: 14.5px; margin-bottom: 14px; }
+
+/* decision simulator */
+.iam-presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.iam-presets .btn { text-align: left; }
+.iam-presets .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-text); background: var(--accent-soft); }
+.iam-story { min-height: 1.6em; margin: 0 0 14px; font-size: 14.5px; color: var(--muted); }
+.iam-cols { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+.iam-side { min-width: 0; margin: 0; padding: 4px 14px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.iam-side legend { padding: 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.iam-ctl { margin: 12px 0 0; }
+.iam-ctl[hidden], .iam-note[hidden], .iam-seg button[hidden], .iam-step-panel[hidden] { display: none; }
+.iam-ctl-label { display: block; margin-bottom: 5px; font-size: 13.5px; font-weight: 650; }
+.iam-note { display: block; margin-top: 5px; font-size: 12.5px; color: var(--muted); }
+.iam-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.iam-seg button { padding: 6px 11px; font: 600 13px var(--font); text-align: left; color: var(--muted); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; cursor: pointer; }
+.iam-seg button:hover:not([disabled]) { border-color: var(--accent); }
+.iam-seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent); }
+.iam-seg button[disabled] { opacity: .45; cursor: not-allowed; }
+.iam-out { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+.iam-request { margin-bottom: 10px; font-size: 14.5px; color: var(--muted); }
+.iam-verdict-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 12px; }
+.iam-verdict { display: inline-block; padding: 6px 14px; border-radius: 999px; border: 1.5px solid transparent; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.iam-verdict.is-allow { background: var(--allow-soft); color: var(--allow); border-color: var(--allow); }
+.iam-verdict.is-implicit { background: var(--deny-soft); color: var(--deny); border-color: var(--deny); border-style: dashed; }
+.iam-verdict.is-explicit { background: var(--deny); color: var(--surface); border-color: var(--deny); }
+.iam-why { flex: 1; min-width: 220px; margin: 0; font-size: 14.5px; }
+.iam-trace { list-style: none; margin: 0; padding: 0; }
+.iam-trace li { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 10px; align-items: start; margin: 0; padding: 9px 10px; border-top: 1px solid var(--border); border-left: 3px solid transparent; font-size: 14.5px; }
+.iam-trace li.iam-group { display: block; padding: 12px 10px 5px; border-top: 0; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.iam-trace li.is-decider { border-left-color: var(--accent); background: var(--surface-2); }
+.iam-pill { display: inline-block; padding: 2px 8px; border: 1px solid transparent; border-radius: 999px; font-size: 12px; font-weight: 700; text-align: center; }
+.iam-pill.is-pass { background: var(--allow-soft); color: var(--allow); }
+.iam-pill.is-fail { background: var(--deny-soft); color: var(--deny); }
+.iam-pill.is-na, .iam-pill.is-silent { background: var(--surface-2); color: var(--muted); }
+.iam-pill.is-skip { color: var(--muted); border: 1px dashed var(--border-strong); }
+.iam-gate { display: block; font-weight: 650; }
+.iam-decides { margin-left: 8px; font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--accent-text); }
+
+/* AssumeRole stepper */
+.iam-stepper svg { display: block; width: 100%; height: auto; }
+.iam-step-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 6px; }
+.iam-step-dots { display: flex; gap: 6px; }
+.iam-step-dots button { width: 32px; height: 32px; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--surface); color: var(--muted); font: 700 13px var(--font); cursor: pointer; }
+.iam-step-dots button:hover { border-color: var(--accent); }
+.iam-step-dots button[aria-current="step"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.iam-step-count { margin-left: auto; font-size: 13.5px; color: var(--muted); }
+.iam-step-panel { padding-top: 6px; }
+.iam-step-panel h4 { margin: 8px 0 6px; font-size: 16.5px; }
+.iam-step-panel > :last-child { margin-bottom: 0; }
+.iam-js svg .iam-hl { opacity: .26; transition: opacity .15s; }
+.iam-js svg .iam-hl.is-on { opacity: 1; }
+@media (max-width: 480px) {
+  .iam-sim, .iam-stepper { padding: 14px; }
+  .iam-trace li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+@media print {
+  .iam-step-panel[hidden] { display: block !important; }
+  .iam-js svg .iam-hl { opacity: 1; }
+}
+</style>
+</head>
+<body data-root="../../" data-module="m01" data-page="concepts">
+<main class="content">
+  <div class="page-head">
+    <p class="eyebrow">Module 1 · Mental model</p>
+    <h1>IAM core: who can do what, and why</h1>
+    <p class="lede">After this page you can take any request, made by any principal against any resource, predict whether AWS allows it, and name the policy that decided.</p>
+    <ul class="chips"><li class="chip">About 100 min</li><li class="chip accent">Exam task 1.1</li><li class="chip">8 diagrams</li><li class="chip">2 interactive tools</li></ul>
+  </div>
+
+  <section>
+    <h2 id="the-question">One question, asked on every request</h2>
+    <p>Everything you do in AWS ends up as an HTTPS request to a service's API, whether you click in the console, run a command in the AWS CLI (command line interface) or call a method in an SDK (software development kit). Before the service does anything, AWS Identity and Access Management (IAM) answers one question about that request:</p>
+    <p class="iam-question">May this principal perform this action on this resource under these conditions?</p>
+    <p>IAM never asks anything else. Every feature on this page, from users and roles to boundaries and session tags, is a way to write part of the answer in advance.</p>
+
+    <p>The answer is produced in two stages, and it helps to keep them apart because they fail differently.</p>
+    <ul>
+      <li><strong>Authentication: who is calling?</strong> The caller signs the request with a secret key. AWS checks the signature and so learns which principal sent it. The secret itself never travels over the network.</li>
+      <li><strong>Authorization: is this call allowed?</strong> AWS collects every policy that applies to the request and evaluates them against the <em>request context</em>: a bundle of facts about this one call.</li>
+    </ul>
+
+    <figure class="diagram">
+      <div class="iam-scroll">
+      <svg viewBox="0 0 720 252" role="img" aria-labelledby="fig-request-title">
+        <title id="fig-request-title">A signed request passes authentication, then authorization, before it reaches the resource. Authorization reads the request context: principal, action, resource and condition data.</title>
+        <defs><marker id="iam-arrow-1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="d-arrowhead"/></marker></defs>
+        <text x="267.5" y="24" text-anchor="middle" class="d-deny">fails → rejected</text>
+        <text x="452.5" y="24" text-anchor="middle" class="d-deny">no → AccessDenied</text>
+
+        <rect x="10" y="36" width="145" height="70" rx="8" class="d-box"/>
+        <text x="82.5" y="62" text-anchor="middle" class="d-title">Principal</text>
+        <text x="82.5" y="80" text-anchor="middle" class="d-muted">user, role session</text>
+        <text x="82.5" y="95" text-anchor="middle" class="d-muted">or AWS service</text>
+
+        <rect x="195" y="36" width="145" height="70" rx="8" class="d-box-info"/>
+        <text x="267.5" y="62" text-anchor="middle" class="d-title">1 Authentication</text>
+        <text x="267.5" y="80" text-anchor="middle" class="d-muted">Valid signature?</text>
+        <text x="267.5" y="95" text-anchor="middle" class="d-muted">Who is calling?</text>
+
+        <rect x="380" y="36" width="145" height="70" rx="8" class="d-box-accent"/>
+        <text x="452.5" y="62" text-anchor="middle" class="d-title">2 Authorization</text>
+        <text x="452.5" y="80" text-anchor="middle" class="d-muted">Do the policies</text>
+        <text x="452.5" y="95" text-anchor="middle" class="d-muted">allow this request?</text>
+
+        <rect x="565" y="36" width="145" height="70" rx="8" class="d-box"/>
+        <text x="637.5" y="62" text-anchor="middle" class="d-title">Resource</text>
+        <text x="637.5" y="80" text-anchor="middle" class="d-muted">bucket, object,</text>
+        <text x="637.5" y="95" text-anchor="middle" class="d-muted">table, queue, role</text>
+
+        <path class="d-line" d="M155 71H193" marker-end="url(#iam-arrow-1)"/>
+        <path class="d-line" d="M340 71H378" marker-end="url(#iam-arrow-1)"/>
+        <path class="d-line" d="M525 71H563" marker-end="url(#iam-arrow-1)"/>
+        <path class="d-line" d="M452.5 106V138"/>
+
+        <rect x="10" y="138" width="700" height="104" rx="8" class="d-zone"/>
+        <text x="24" y="160" class="d-title">Request context: the facts the policies are checked against</text>
+        <text x="24" y="184" class="d-accent">Principal</text>
+        <text x="24" y="204" class="d-mono">team-access session</text>
+        <text x="24" y="222" class="d-mono">tag team=falcons</text>
+        <text x="196" y="184" class="d-accent">Action</text>
+        <text x="196" y="204" class="d-mono">s3:GetObject</text>
+        <text x="368" y="184" class="d-accent">Resource</text>
+        <text x="368" y="204" class="d-mono">courtside-vault/</text>
+        <text x="368" y="222" class="d-mono">teams/falcons/…</text>
+        <text x="540" y="184" class="d-accent">Condition data</text>
+        <text x="540" y="204" class="d-muted">source IP, TLS, time,</text>
+        <text x="540" y="222" class="d-muted">Region, MFA, tags</text>
+      </svg>
+      </div>
+      <figcaption>Authentication only establishes who is calling. Authorization is a separate step that reads four things from the request and nothing else.</figcaption>
+    </figure>
+
+    <p>The running example for this module is Courtside's <strong>playbook vault</strong>: an Amazon S3 bucket in which each team keeps its playbooks under <code>teams/&lt;team&gt;/</code>. A Falcons coach must be able to read the Falcons' playbooks and nothing that belongs to the Comets. Here is that coach's request, taken apart.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Part of the context</th><th>What it holds</th><th>In the coach's request</th></tr></thead>
+      <tbody>
+        <tr><th>Principal</th><td>Who is calling, plus what AWS knows about them: their account, their organization, their tags.</td><td>A session of the role <code>team-access</code>, tagged <code>team=falcons</code></td></tr>
+        <tr><th>Action</th><td>One API operation, written <code>service:Operation</code>.</td><td><code>s3:GetObject</code></td></tr>
+        <tr><th>Resource</th><td>The thing acted on, named by its Amazon Resource Name (ARN).</td><td><code>arn:aws:s3:::courtside-vault/teams/falcons/playbook.pdf</code></td></tr>
+        <tr><th>Condition data</th><td>Facts about this particular call: the source IP address, whether it used TLS (Transport Layer Security), the Region it was sent to, the time, whether multi-factor authentication (MFA) was used.</td><td>TLS on, sent to <code>us-west-2</code></td></tr>
+      </tbody>
+    </table></div>
+
+    <p>Three ground rules govern the answer. You will see them again, in full, in <a href="#evaluation">How a decision is made</a>.</p>
+    <ol>
+      <li><strong>The default is deny.</strong> A request that no policy mentions is refused. This is an <em>implicit deny</em>. The system fails closed, so forgetting to write a policy never exposes anything.</li>
+      <li><strong>An allow has to come from somewhere.</strong> Some policy must grant the action on the resource.</li>
+      <li><strong>An explicit deny always wins.</strong> A matching <code>Deny</code> statement in any policy ends the discussion. That gives administrators a way to draw lines that no later grant can cross.</li>
+    </ol>
+
+    <div class="callout why"><span class="label">Why</span><p>The decision is made on every request, not once at sign-in, because the answer depends on the action, the resource and the conditions, and those differ from call to call. A useful side effect: when you change a policy, the next request is judged against the new version. Give the change a moment to propagate, then retry. You will lean on this in the lab.</p></div>
+
+    <h3>Where this page meets the exam</h3>
+    <p>All of this page belongs to SAA-C03 task 1.1, "Design secure access to AWS resources". The questions are scenarios in which several options would work and one fits the stated constraint best, so the goal here is not to memorize features but to be able to predict outcomes.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Skill listed under task 1.1</th><th>Where you build it</th></tr></thead>
+      <tbody>
+        <tr><td>Best practices for IAM users and root users, including MFA</td><td><a href="#principals">Principals</a>. Root-user hygiene is covered on the next page.</td></tr>
+        <tr><td>A flexible authorization model with users, groups, roles and policies</td><td><a href="#principals">Principals</a>, <a href="#policy-anatomy">Anatomy of a policy</a>, <a href="#policy-types">Six policy types</a>, <a href="#abac">ABAC</a></td></tr>
+        <tr><td>Role-based access control: STS, role switching, cross-account access</td><td><a href="#roles-sts">Roles and STS</a>, <a href="#cross-account">Cross-account access</a></td></tr>
+        <tr><td>A security strategy for multiple accounts: Control Tower, SCPs</td><td><a href="#policy-types">Six policy types</a> shows where SCPs sit. The rest is on the next page.</td></tr>
+        <tr><td>Appropriate use of resource policies</td><td><a href="#evaluation">How a decision is made</a>, <a href="#cross-account">Cross-account access</a></td></tr>
+        <tr><td>When to federate a directory service with IAM roles</td><td><a href="#principals">Principals</a> in outline. The next page goes deep.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Which four things make up the request context?</summary>
+        <div class="reveal-body"><p>The principal, the action, the resource and the condition data. Policies can only test what is in that context. If a fact is not there, such as the contents of the file being uploaded, no policy can depend on it.</p></div></details>
+      <details class="reveal"><summary>A request has a valid signature, but no policy anywhere mentions the action. What happens, and what is that outcome called?</summary>
+        <div class="reveal-body"><p>It is refused with an implicit deny. Authentication succeeded, so AWS knows who is calling, but authorization found no grant, and the default is deny.</p></div></details>
+      <details class="reveal"><summary>You tighten a role's policy while a long-running job is using that role. Does the job keep its old permissions until its credentials expire?</summary>
+        <div class="reveal-body"><p>No. Policies are evaluated when each request arrives, so once the change has propagated, the job's next request is judged against the new policy. Credentials prove who you are. They do not carry a snapshot of what you may do.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="principals">Principals: who can make a request</h2>
+    <p>A <strong>principal</strong> is anything AWS can authenticate and then hold responsible for a request. There are five kinds. They differ mainly in one respect: which credentials they hold, and for how long.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Principal</th><th>What it is</th><th>Credentials</th><th>Use it for</th></tr></thead>
+      <tbody>
+        <tr><th>Root user</th><td>The identity that owns the account. It is created with the account and there is exactly one.</td><td>An email address and password, with MFA. Long-term.</td><td>Almost nothing: a few account-level tasks that only root can perform. It has full access, and identity-based policies cannot be attached to it. Hygiene is covered on the next page.</td></tr>
+        <tr><th>IAM user</th><td>An identity inside one account that stands for one person or one application.</td><td>A console password, and up to two access keys for the API. Long-term.</td><td>Exceptions only: a tool that cannot use roles, or an emergency login for when the normal sign-in path is down.</td></tr>
+        <tr><th>IAM role</th><td>An identity that has permissions but no credentials of its own. It exists to be <em>assumed</em>.</td><td>Nothing stored. Assuming the role creates a session with temporary credentials.</td><td>The default: workloads, cross-account access, and people who sign in through federation.</td></tr>
+        <tr><th>Federated identity</th><td>A person or workload authenticated somewhere else: a corporate directory, or any identity provider (IdP) that speaks SAML 2.0 or OpenID Connect (OIDC).</td><td>Proof from the IdP, exchanged for a role session. Temporary.</td><td>Your workforce, usually through IAM Identity Center (next page), plus CI systems and the users of web and mobile apps.</td></tr>
+        <tr><th>AWS service principal</th><td>An AWS service acting inside your account, written like <code>lambda.amazonaws.com</code>.</td><td>The service assumes a role that you let it use. Temporary.</td><td>Lambda running your function, EC2 running your instance, S3 replicating your objects.</td></tr>
+      </tbody>
+    </table></div>
+
+    <p>An <strong>IAM group</strong> is missing from the table on purpose. A group is a collection of IAM users that exists so you can attach a policy once instead of once per user. Nobody signs in as a group, so a group is not a principal: you cannot name one in a policy's <code>Principal</code> element, and groups cannot contain other groups. If you do have IAM users, attach policies to groups and not to individual users, so that a change of job becomes a change of group membership.</p>
+
+    <h3>A role is a definition, a session is what acts</h3>
+    <p>Roles confuse people because the word covers two things. The <strong>role</strong> is a stored definition: who may assume it and what they may then do. A <strong>role session</strong> is what you get when someone assumes it: a short-lived identity with its own temporary credentials. Requests are made by sessions, never by the role itself.</p>
+
+    <figure class="diagram">
+      <div class="iam-scroll">
+      <svg viewBox="0 0 720 200" role="img" aria-labelledby="fig-session-title">
+        <title id="fig-session-title">Calling sts:AssumeRole on the role team-access creates a role session. The role is a stored definition with no credentials. The session has temporary credentials and is the principal on every request.</title>
+        <defs><marker id="iam-arrow-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="d-arrowhead-accent"/></marker></defs>
+        <rect x="10" y="24" width="262" height="150" rx="8" class="d-box-accent"/>
+        <text x="26" y="50" class="d-title">IAM role: team-access</text>
+        <text x="26" y="74">Trust policy: who may assume it</text>
+        <text x="26" y="94">Permissions policy: what a</text>
+        <text x="26" y="110">session is allowed to do</text>
+        <text x="26" y="132" class="d-muted">No password, no access keys</text>
+        <text x="26" y="158" class="d-mono">iam::…:role/team-access</text>
+
+        <path class="d-line-accent" d="M272 99H445" marker-end="url(#iam-arrow-2)"/>
+        <text x="360" y="88" text-anchor="middle" class="d-mono">sts:AssumeRole</text>
+        <text x="360" y="117" text-anchor="middle" class="d-muted">creates a session</text>
+
+        <rect x="448" y="24" width="262" height="150" rx="8" class="d-box-allow"/>
+        <text x="464" y="50" class="d-title">Role session</text>
+        <text x="464" y="74">Temporary credentials that expire</text>
+        <text x="464" y="94">The principal on every request</text>
+        <text x="464" y="116" class="d-muted">One role, many sessions at once</text>
+        <text x="464" y="142" class="d-mono">sts::…:assumed-role/</text>
+        <text x="464" y="158" class="d-mono">team-access/falcons-coach</text>
+      </svg>
+      </div>
+      <figcaption>Two different ARNs. The role's begins <code>arn:aws:iam::</code> and ends <code>role/team-access</code>. A session's begins <code>arn:aws:sts::</code> and ends <code>assumed-role/team-access/&lt;session name&gt;</code>. The difference matters when a resource-based policy names one or the other.</figcaption>
+    </figure>
+
+    <h3>Long-term and temporary credentials</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Long-term</th><th>Temporary</th></tr></thead>
+      <tbody>
+        <tr><th>Examples</th><td>The root user's password. An IAM user's password. An IAM user's access key, whose ID starts with <code>AKIA</code>.</td><td>A role session's credentials, issued by the AWS Security Token Service (STS): an access key ID that starts with <code>ASIA</code>, a secret access key and a session token.</td></tr>
+        <tr><th>Lifetime</th><td>Until someone rotates or deletes them.</td><td>Minutes to hours. They expire without anyone doing anything.</td></tr>
+        <tr><th>Where they live</th><td>Wherever somebody put them: a config file, an environment variable, a CI secret, a laptop.</td><td>Handed out at run time by the platform: the instance metadata service on EC2, the function's environment in Lambda, your sign-in through IAM Identity Center.</td></tr>
+        <tr><th>If they leak</th><td>They work until someone notices and revokes them.</td><td>They work until they expire, hours at most.</td></tr>
+        <tr><th>Rotation</th><td>Your job, and easy to postpone.</td><td>Automatic.</td></tr>
+        <tr><th>Who is accountable</th><td>One fixed user. If people share the key, you cannot tell them apart.</td><td>One named session. CloudTrail records who assumed the role and what the session did.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout why"><span class="label">Why</span><p>"A role with temporary credentials" is the default right answer because of what it removes. There is no secret to store, so there is nothing to commit to a repository, bake into a machine image or leave on a laptop. Expiry puts an upper bound on the damage from any leak. And the platform does the rotation, which is the task people skip. A long-lived access key has none of these properties: its security depends on nobody ever making a mistake with it.</p></div>
+
+    <p>IAM users still have a few legitimate uses: a third-party tool that can only take an access key, a workload outside AWS that has no better option, and one or two emergency users for the day your identity provider is unreachable. If you have them, the practices the exam expects are plain: turn on MFA, give each person their own user, grant least privilege through groups, and rotate or remove access keys that are old or unused.</p>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>An application on EC2, Lambda or a container needs to call another AWS service, and one option says to create an IAM user and put its access key in the code, in user data, in an environment variable or in the machine image. That option is wrong almost every time. The answer that fits attaches a role to the compute: an instance profile on EC2, an execution role on Lambda, a task role on ECS. The same instinct applies to people: the fitting answer federates them rather than creating IAM users.</p></div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>People: federate, normally through IAM Identity Center. Workloads on AWS: a role attached to the compute. Workloads outside AWS: federation or IAM Roles Anywhere. IAM users with access keys: the last resort, and say why.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Why can't a bucket policy grant access to an IAM group?</summary>
+        <div class="reveal-body"><p>A <code>Principal</code> must be something AWS can authenticate, and nobody authenticates as a group. A group is only a way to attach identity-based policies to several users at once. To let its members into the bucket, attach an identity-based policy to the group, or name the users or a role in the bucket policy.</p></div></details>
+      <details class="reveal"><summary>An application on an EC2 instance must read from S3. Which credentials should it use, and where do they come from?</summary>
+        <div class="reveal-body"><p>The temporary credentials of a role attached to the instance through an instance profile. The SDK fetches them from the instance metadata service and refreshes them before they expire. Nothing is stored on the instance, so there is nothing to leak or rotate.</p></div></details>
+      <details class="reveal"><summary>Temporary credentials have three parts. Which one do long-term access keys not have?</summary>
+        <div class="reveal-body"><p>The session token. Long-term keys are an access key ID and a secret access key. Temporary credentials add a session token that must accompany every request, and they come with an expiry time.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="policy-anatomy">Anatomy of a policy</h2>
+    <p>A policy is a JSON document that holds a list of statements. Each statement is one rule: an effect, applied to some actions on some resources, optionally under some conditions. Here is an identity-based policy for a Comets scout.</p>
+
+<pre data-lang="json" data-nocopy><code>{
+  "Version": "2012-10-17",<span class="iam-n">1</span>
+  "Statement": [
+    {
+      "Sid": "ReadCometsPlaybooks",<span class="iam-n">2</span>
+      "Effect": "Allow",<span class="iam-n">3</span>
+      "Action": "s3:GetObject",<span class="iam-n">4</span>
+      "Resource": "arn:aws:s3:::courtside-vault/teams/comets/*",<span class="iam-n">5</span>
+      "Condition": {<span class="iam-n">6</span>
+        "Bool": { "aws:SecureTransport": "true" }
+      }
+    }
+  ]
+}</code></pre>
+
+    <ol class="iam-anno">
+      <li><span class="iam-n">1</span><span><strong>Version</strong> is the version of the policy language, not a date you choose. Always write <code>2012-10-17</code>. Without it, policy variables such as <code>${aws:PrincipalTag/team}</code> are treated as literal text.</span></li>
+      <li><span class="iam-n">2</span><span><strong>Sid</strong> is an optional label for the statement. Use it to say what the rule is for.</span></li>
+      <li><span class="iam-n">3</span><span><strong>Effect</strong> is <code>Allow</code> or <code>Deny</code>. There is no third value.</span></li>
+      <li><span class="iam-n">4</span><span><strong>Action</strong> names API operations as <code>service:Operation</code>. It takes one value or a list, and wildcards.</span></li>
+      <li><span class="iam-n">5</span><span><strong>Resource</strong> names what the statement covers, as one ARN or a list of ARNs.</span></li>
+      <li><span class="iam-n">6</span><span><strong>Condition</strong> is optional. The statement applies only when every test in it passes.</span></li>
+      <li><span class="iam-n">7</span><span><strong>Principal</strong> is not here, and that is the point. In an identity-based policy the principal is implied: it is whoever the policy is attached to. <code>Principal</code> appears only in resource-based policies, which include a role's trust policy.</span></li>
+    </ol>
+
+    <p>The same rule written from the resource's side needs to say who it is talking about. This statement in the vault's bucket policy lets the league office read every team's playbooks:</p>
+<pre data-lang="json"><code>{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "LeagueOfficeReadsEverything",
+      "Effect": "Allow",
+      <span class="hl">"Principal": { "AWS": "arn:aws:iam::111122223333:role/league-office" }</span>,
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::courtside-vault/teams/*"
+    }
+  ]
+}</code></pre>
+
+    <h3>What can go in Principal</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>You write</th><th>It means</th></tr></thead>
+      <tbody>
+        <tr><td><code>{ "AWS": "arn:aws:iam::111122223333:role/league-office" }</code></td><td>That one role. A user ARN or a role-session ARN works the same way.</td></tr>
+        <tr><td><code>{ "AWS": "arn:aws:iam::444455556666:root" }</code> or <code>{ "AWS": "444455556666" }</code></td><td>The whole account <code>444455556666</code>, not its root user. You delegate the decision to that account's administrators, who choose which of their identities get the access.</td></tr>
+        <tr><td><code>{ "Service": "lambda.amazonaws.com" }</code></td><td>An AWS service. This is how a trust policy lets a service assume a role.</td></tr>
+        <tr><td><code>{ "Federated": "…" }</code></td><td>An identity provider. Used in the trust policies of roles for federated sign-in (next page).</td></tr>
+        <tr><td><code>"*"</code></td><td>Everyone, including callers with no AWS identity at all. Use it only when you mean it, or together with a <code>Condition</code> that narrows it sharply.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Two limits follow from the fact that a principal must be a specific, authenticated identity: you cannot name a group, and you cannot use a wildcard for part of a principal's ARN, such as <code>role/team-*</code>. To match a set of roles, use <code>"*"</code> or an account as the principal and test <code>aws:PrincipalArn</code> in a condition.</p>
+
+    <h3>Reading an ARN</h3>
+    <p>An ARN is a resource's full address. It has six parts separated by colons, and the last part, the resource, can itself contain slashes or more colons. Some services leave a part empty, and the empty parts are worth understanding because they tell you how the service is scoped.</p>
+
+    <figure class="diagram">
+      <div class="iam-scroll">
+      <svg viewBox="0 0 720 236" role="img" aria-labelledby="fig-arn-title">
+        <title id="fig-arn-title">An ARN has six colon-separated parts: arn, partition, service, Region, account ID and resource. An S3 object ARN leaves Region and account empty, an IAM role ARN leaves Region empty, and a DynamoDB table ARN fills in every part.</title>
+        <rect x="12" y="16" width="40" height="30" rx="5" class="d-box-accent"/><text x="32" y="36" text-anchor="middle">arn</text>
+        <rect x="56" y="16" width="70" height="30" rx="5" class="d-box-accent"/><text x="91" y="36" text-anchor="middle">partition</text>
+        <rect x="130" y="16" width="84" height="30" rx="5" class="d-box-accent"/><text x="172" y="36" text-anchor="middle">service</text>
+        <rect x="218" y="16" width="92" height="30" rx="5" class="d-box-accent"/><text x="264" y="36" text-anchor="middle">Region</text>
+        <rect x="314" y="16" width="112" height="30" rx="5" class="d-box-accent"/><text x="370" y="36" text-anchor="middle">account ID</text>
+        <rect x="430" y="16" width="278" height="30" rx="5" class="d-box-accent"/><text x="569" y="36" text-anchor="middle">resource</text>
+
+        <text x="12" y="68" class="d-muted">S3 object. Region and account are empty: bucket names are unique across all of AWS.</text>
+        <rect x="12" y="76" width="40" height="30" rx="5" class="d-box"/><text x="32" y="96" text-anchor="middle" class="d-mono">arn</text>
+        <rect x="56" y="76" width="70" height="30" rx="5" class="d-box"/><text x="91" y="96" text-anchor="middle" class="d-mono">aws</text>
+        <rect x="130" y="76" width="84" height="30" rx="5" class="d-box"/><text x="172" y="96" text-anchor="middle" class="d-mono">s3</text>
+        <rect x="218" y="76" width="92" height="30" rx="5" class="d-zone"/><text x="264" y="96" text-anchor="middle" class="d-muted">empty</text>
+        <rect x="314" y="76" width="112" height="30" rx="5" class="d-zone"/><text x="370" y="96" text-anchor="middle" class="d-muted">empty</text>
+        <rect x="430" y="76" width="278" height="30" rx="5" class="d-box"/><text x="569" y="96" text-anchor="middle" class="d-mono">courtside-vault/teams/falcons/*</text>
+
+        <text x="12" y="128" class="d-muted">IAM role. Region is empty: IAM is a global service.</text>
+        <rect x="12" y="136" width="40" height="30" rx="5" class="d-box"/><text x="32" y="156" text-anchor="middle" class="d-mono">arn</text>
+        <rect x="56" y="136" width="70" height="30" rx="5" class="d-box"/><text x="91" y="156" text-anchor="middle" class="d-mono">aws</text>
+        <rect x="130" y="136" width="84" height="30" rx="5" class="d-box"/><text x="172" y="156" text-anchor="middle" class="d-mono">iam</text>
+        <rect x="218" y="136" width="92" height="30" rx="5" class="d-zone"/><text x="264" y="156" text-anchor="middle" class="d-muted">empty</text>
+        <rect x="314" y="136" width="112" height="30" rx="5" class="d-box"/><text x="370" y="156" text-anchor="middle" class="d-mono">111122223333</text>
+        <rect x="430" y="136" width="278" height="30" rx="5" class="d-box"/><text x="569" y="156" text-anchor="middle" class="d-mono">role/team-access</text>
+
+        <text x="12" y="188" class="d-muted">DynamoDB table. Every part is filled in.</text>
+        <rect x="12" y="196" width="40" height="30" rx="5" class="d-box"/><text x="32" y="216" text-anchor="middle" class="d-mono">arn</text>
+        <rect x="56" y="196" width="70" height="30" rx="5" class="d-box"/><text x="91" y="216" text-anchor="middle" class="d-mono">aws</text>
+        <rect x="130" y="196" width="84" height="30" rx="5" class="d-box"/><text x="172" y="216" text-anchor="middle" class="d-mono">dynamodb</text>
+        <rect x="218" y="196" width="92" height="30" rx="5" class="d-box"/><text x="264" y="216" text-anchor="middle" class="d-mono">us-west-2</text>
+        <rect x="314" y="196" width="112" height="30" rx="5" class="d-box"/><text x="370" y="216" text-anchor="middle" class="d-mono">111122223333</text>
+        <rect x="430" y="196" width="278" height="30" rx="5" class="d-box"/><text x="569" y="216" text-anchor="middle" class="d-mono">table/playbook-index</text>
+      </svg>
+      </div>
+      <figcaption>Written out, the three examples are <code>arn:aws:s3:::courtside-vault/teams/falcons/*</code>, <code>arn:aws:iam::111122223333:role/team-access</code> and <code>arn:aws:dynamodb:us-west-2:111122223333:table/playbook-index</code>. Count the colons: an empty part still gets its colon.</figcaption>
+    </figure>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>An S3 bucket and the objects in it are different resources with different ARNs. <code>s3:ListBucket</code> acts on the bucket, <code>arn:aws:s3:::courtside-vault</code>. <code>s3:GetObject</code> and <code>s3:PutObject</code> act on objects, <code>arn:aws:s3:::courtside-vault/*</code>. A statement that allows <code>s3:ListBucket</code> on <code>courtside-vault/*</code> allows nothing, because no bucket has that ARN. A policy that needs both actions needs both ARNs.</p></div>
+
+    <h3>Wildcards</h3>
+    <p>In <code>Action</code> and <code>Resource</code>, <code>*</code> matches any run of characters and <code>?</code> matches exactly one. <code>s3:Get*</code> covers every S3 action whose name starts with Get. <code>s3:*</code> covers all of S3. <code>"Resource": "*"</code> covers every resource the action can touch, and a few actions that are not about one resource, such as <code>s3:ListAllMyBuckets</code>, accept nothing else.</p>
+    <p>The danger is that a wildcard matches more than the picture in your head. <code>arn:aws:s3:::courtside-vault/teams/*</code> reads like "the teams folder", and it is every object of every team. The first break-in in the lab is exactly this: an identity policy whose <code>Resource</code> is one path segment too wide.</p>
+
+    <h3>NotAction and NotResource</h3>
+    <p><code>NotAction</code> matches every action <em>except</em> the ones listed, and <code>NotResource</code> every resource except the ones listed. Whether that is safe depends entirely on the effect.</p>
+    <ul>
+      <li><strong>With <code>Deny</code></strong> it is a sound guardrail: "deny everything except these". The well-known example denies every action outside your approved Regions, with <code>NotAction</code> exempting global services such as IAM that have no Region to choose.</li>
+      <li><strong>With <code>Allow</code></strong> it is "allow everything except these", which grants every other action in every service, including services that AWS launches next year.</li>
+    </ul>
+<pre data-lang="json"><code>{ "Effect": "Allow", "NotAction": "iam:*", "Resource": "*" }</code></pre>
+    <p>That one line looks like a restriction and is nearly full administrator access: all of S3, EC2, KMS, Organizations and the rest, with only IAM left out. Note also what it does not do. It does not deny IAM actions. It merely fails to allow them, so another statement can still grant them.</p>
+    <p>The third member of the family, <code>NotPrincipal</code>, is best avoided. To exempt particular principals from a <code>Deny</code>, use <code>"Principal": "*"</code> with a condition such as <code>ArnNotEquals</code> on <code>aws:PrincipalArn</code>.</p>
+
+    <h3>Conditions</h3>
+    <p>A condition block has the shape <code>operator → key → value</code>: an operator such as <code>StringEquals</code>, a key that names a fact in the request context, and the value or values to compare it with. Three rules decide how a block with several tests combines:</p>
+    <ul>
+      <li>Several operators in one block: all must pass (AND).</li>
+      <li>Several keys under one operator: all must pass (AND).</li>
+      <li>Several values for one key: any one may match (OR).</li>
+    </ul>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Operator family</th><th>Examples</th><th>Typical test</th></tr></thead>
+      <tbody>
+        <tr><th>String</th><td><code>StringEquals</code>, <code>StringNotEquals</code>, <code>StringLike</code> (allows <code>*</code> and <code>?</code>)</td><td>A tag value, an organization ID, a Region name</td></tr>
+        <tr><th>ARN</th><td><code>ArnEquals</code>, <code>ArnLike</code>, <code>ArnNotLike</code></td><td>Which principal is calling, which resource a service acts for</td></tr>
+        <tr><th>IP address</th><td><code>IpAddress</code>, <code>NotIpAddress</code></td><td>The caller's source address range</td></tr>
+        <tr><th>Boolean</th><td><code>Bool</code></td><td>TLS used or not, MFA present or not</td></tr>
+        <tr><th>Numeric and date</th><td><code>NumericLessThan</code>, <code>DateGreaterThan</code></td><td>Limits on size or age, access only before a date</td></tr>
+        <tr><th>Existence</th><td><code>Null</code>, and the suffix <code>…IfExists</code> on any other operator</td><td>Whether a key is in the context at all</td></tr>
+      </tbody>
+    </table></div>
+    <p>The existence row matters more than it looks. If a key is absent from the request context, an ordinary operator simply does not match. Adding <code>IfExists</code> changes that to "if the key is absent, treat this test as passed". Whether you want that depends on whether the statement allows or denies, and the MFA key below is where it bites.</p>
+
+    <h3>The global condition keys worth knowing cold</h3>
+    <p>Keys that start with <code>aws:</code> are global: they work across services. These eight carry most exam scenarios.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Key</th><th>What it tests</th><th>Typical use</th><th>Watch out</th></tr></thead>
+      <tbody>
+        <tr><th><code>aws:SourceIp</code></th><td>The public IP address the request came from.</td><td>"Only from the office address range."</td><td>It is absent when the request arrives through a VPC endpoint. A <code>Deny</code> built on it then blocks traffic you meant to allow.</td></tr>
+        <tr><th><code>aws:SourceVpce</code></th><td>The ID of the VPC endpoint the request came through.</td><td>A bucket policy that denies everything not arriving through your endpoint. <code>aws:SourceVpc</code> does the same for a whole VPC (virtual private cloud).</td><td>Present only for requests that use a VPC endpoint.</td></tr>
+        <tr><th><code>aws:SecureTransport</code></th><td>Whether the request used TLS.</td><td>A bucket policy that denies when it is <code>false</code>, to enforce encryption in transit.</td><td>Always present, so a plain <code>Bool</code> test is enough.</td></tr>
+        <tr><th><code>aws:RequestedRegion</code></th><td>The Region the request was sent to.</td><td>Keeping an account, or a whole organization, inside approved Regions.</td><td>Global services such as IAM are always called in <code>us-east-1</code>. A Region lock must exempt them or it breaks them.</td></tr>
+        <tr><th><code>aws:PrincipalOrgID</code></th><td>The organization that the caller's account belongs to.</td><td>A resource-based policy with <code>"Principal": "*"</code> and this condition means "anyone in my organization", with no list of account IDs to maintain.</td><td>Absent for callers outside any organization.</td></tr>
+        <tr><th><code>aws:PrincipalTag/<em>key</em></code></th><td>A tag on the caller: one attached to the IAM user or role, or a session tag.</td><td>Attribute-based access control, <a href="#abac">below</a>.</td><td>Only as trustworthy as your control over who can set the tag.</td></tr>
+        <tr><th><code>aws:MultiFactorAuthPresent</code></th><td>Whether the temporary credentials in use were issued after an MFA check.</td><td>"Require MFA to delete, or to assume the administrator role."</td><td>Absent from requests signed with a long-term access key. In a <code>Deny</code>, test it with <code>BoolIfExists</code>.</td></tr>
+        <tr><th><code>aws:PrincipalArn</code></th><td>The ARN of the caller. For a role session it is the ARN of the role, not of the session.</td><td>Exempting named roles from a broad <code>Deny</code> in a bucket policy or an SCP.</td><td>Compare with ARN operators, and write the role's ARN, never the <code>assumed-role</code> one.</td></tr>
+      </tbody>
+    </table></div>
+
+    <p>Here is one of them at work. This statement in the vault's bucket policy refuses any request that did not use TLS, whoever sent it:</p>
+<pre data-lang="json"><code>{
+  "Sid": "DenyPlainHttp",
+  "Effect": "Deny",
+  "Principal": "*",
+  "Action": "s3:*",
+  "Resource": [
+    "arn:aws:s3:::courtside-vault",
+    "arn:aws:s3:::courtside-vault/*"
+  ],
+  "Condition": { "Bool": { "aws:SecureTransport": "false" } }
+}</code></pre>
+
+    <h3>Policy variables</h3>
+    <p>A policy variable is a placeholder, written <code>${key}</code>, that AWS replaces with a value from the request context at evaluation time. <code>${aws:username}</code> becomes the calling IAM user's name. <code>${aws:PrincipalTag/team}</code> becomes the value of the caller's <code>team</code> tag.</p>
+<pre data-lang="json"><code>"Resource": "arn:aws:s3:::courtside-vault/teams/<span class="hl">${aws:PrincipalTag/team}</span>/*"</code></pre>
+    <p>For a session tagged <code>team=falcons</code>, that line reads <code>…/teams/falcons/*</code>. For a session tagged <code>team=comets</code>, the same line reads <code>…/teams/comets/*</code>. One statement serves every team, which is the whole idea behind <a href="#abac">ABAC</a>. Three details:</p>
+    <ul>
+      <li>In <code>Resource</code>, a variable may appear only in the last part of the ARN, after the fifth colon. You cannot make the service or the account a variable.</li>
+      <li>In <code>Condition</code>, variables work with the string and ARN operators.</li>
+      <li>If the key has no value, for example because the session has no <code>team</code> tag, the statement matches nothing. For an <code>Allow</code> that is the safe failure: no tag, no access.</li>
+    </ul>
+
+    <h3>Managed and inline policies</h3>
+    <p>An identity-based policy reaches a user, group or role in one of three ways.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>AWS managed</th><th>Customer managed</th><th>Inline</th></tr></thead>
+      <tbody>
+        <tr><th>Written and maintained by</th><td>AWS</td><td>You</td><td>You</td></tr>
+        <tr><th>A separate object with its own ARN</th><td>Yes</td><td>Yes</td><td>No. It is embedded in one user, group or role.</td></tr>
+        <tr><th>Reusable</th><td>Yes, in every account</td><td>Yes, across identities in your account</td><td>No</td></tr>
+        <tr><th>Versions</th><td>AWS publishes new versions. You cannot edit them.</td><td>IAM keeps up to five, so you can roll back.</td><td>None</td></tr>
+        <tr><th>When the identity is deleted</th><td>The policy remains</td><td>The policy remains</td><td>The policy is deleted with it</td></tr>
+        <tr><th>Reach for it when</th><td>You are getting started, or the need matches a standard job function: <code>ReadOnlyAccess</code>, <code>AdministratorAccess</code>.</td><td>The default for your own least-privilege policies.</td><td>The policy must belong to exactly one identity and should never be attached anywhere else by accident.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Two cautions. AWS managed policies are written to suit every customer, so they are usually broader than least privilege, and AWS can add permissions to them as services grow. And resource-based policies are always inline: a bucket policy lives on its bucket and cannot be shared.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Why does a bucket policy need a Principal element when a role's permissions policy does not?</summary>
+        <div class="reveal-body"><p>Every statement needs a "who". An identity-based policy gets it from where it is attached: the principal is that user, group member or role. A resource-based policy is attached to a resource, which says nothing about who is calling, so the statement has to name the principal itself.</p></div></details>
+      <details class="reveal"><summary>What does this statement grant: Effect Allow, NotAction iam:*, Resource *?</summary>
+        <div class="reveal-body"><p>Every action in every service other than IAM, on every resource. It is close to full administrator access and it grows whenever AWS adds a service. It also does not block IAM actions. It only leaves them out of this grant.</p></div></details>
+      <details class="reveal"><summary>A policy denies all S3 actions when aws:MultiFactorAuthPresent is false, using the Bool operator. A script calls S3 with an IAM user's access key. Is it denied?</summary>
+        <div class="reveal-body"><p>No. Requests signed with a long-term access key do not carry that key at all, so <code>Bool</code> finds nothing to compare and the <code>Deny</code> does not match. Writing <code>BoolIfExists</code> makes the statement match when the key is absent too, which closes the gap.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="policy-types">Six policy types, two jobs</h2>
+    <p>The statements you just read can be attached in six places. Where a policy is attached decides what kind of policy it is, and the kind decides what it is able to do. AWS documentation lists a few more mechanisms, such as S3 access control lists and VPC endpoint policies. They belong to the storage and networking modules. These six are the ones that shape an IAM decision.</p>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Policy type</th><th>Attached to</th><th>Can it grant?</th><th>Typical use</th></tr></thead>
+      <tbody>
+        <tr><th>Identity-based</th><td>An IAM user, group or role</td><td class="yes">Yes</td><td>Day-to-day permissions: what this identity may do.</td></tr>
+        <tr><th>Resource-based</th><td>A resource: an S3 bucket, an SQS queue, an SNS topic, a KMS key, a Lambda function, a secret. A role's trust policy is one too.</td><td class="yes">Yes, to the principal it names</td><td>Cross-account access, letting an AWS service in, rules that apply to every caller of this resource.</td></tr>
+        <tr><th>Permissions boundary</th><td>One IAM user or role. It is a managed policy set as that identity's boundary.</td><td class="no">No. It caps what the identity's own policies can grant.</td><td>Letting developers create roles without letting them create an administrator.</td></tr>
+        <tr><th>Session policy</th><td>One session. It is passed as a parameter when the role is assumed.</td><td class="no">No. It caps that session.</td><td>Handing out a narrower slice of a role for one task.</td></tr>
+        <tr><th>Service control policy (SCP)</th><td>An organization's root, an organizational unit (OU) or an account, in AWS Organizations</td><td class="no">No. It caps every principal in the member accounts it covers.</td><td>Organization-wide guardrails: approved Regions only, nobody turns off CloudTrail.</td></tr>
+        <tr><th>Resource control policy (RCP)</th><td>An organization's root, an OU or an account</td><td class="no">No. It caps access to resources in the member accounts it covers, whoever is calling.</td><td>A data perimeter: only my organization can reach my buckets.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>Only two policy types grant: identity-based and resource-based. The other four only limit. A request needs at least one grant, and it must survive every limit that applies.</p></div>
+
+    <p>The consequence people miss is that a limit never gives. A permissions boundary that allows <code>s3:*</code> gives a role no access to S3. It only means that <em>if</em> an identity-based policy grants an S3 action, the boundary will not take it away. The same holds for an SCP, an RCP and a session policy.</p>
+
+    <figure class="diagram">
+      <div class="iam-scroll">
+      <svg viewBox="0 0 720 296" role="img" aria-labelledby="fig-gates-title">
+        <title id="fig-gates-title">A request passes a series of gates. First any explicit deny ends it. Then the RCP and the SCP must allow. Then a grant must exist in an identity-based or resource-based policy. Then the permissions boundary and the session policy must allow. Only then is the request allowed.</title>
+        <defs><marker id="iam-arrow-4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="d-arrowhead"/></marker></defs>
+
+        <rect x="10" y="30" width="96" height="64" rx="8" class="d-box"/>
+        <text x="58" y="67" text-anchor="middle" class="d-title">Request</text>
+
+        <rect x="142" y="30" width="176" height="64" rx="8" class="d-box-deny"/>
+        <text x="230" y="57" text-anchor="middle" class="d-title">Explicit Deny?</text>
+        <text x="230" y="77" text-anchor="middle" class="d-muted">in any applicable policy</text>
+
+        <rect x="354" y="30" width="166" height="64" rx="8" class="d-box-info"/>
+        <text x="437" y="57" text-anchor="middle" class="d-title">RCP</text>
+        <text x="437" y="77" text-anchor="middle" class="d-muted">caps the resource side</text>
+
+        <rect x="556" y="30" width="154" height="64" rx="8" class="d-box-info"/>
+        <text x="633" y="57" text-anchor="middle" class="d-title">SCP</text>
+        <text x="633" y="77" text-anchor="middle" class="d-muted">caps the caller side</text>
+
+        <path class="d-line" d="M106 62H140" marker-end="url(#iam-arrow-4)"/>
+        <path class="d-line" d="M318 62H352" marker-end="url(#iam-arrow-4)"/>
+        <path class="d-line" d="M520 62H554" marker-end="url(#iam-arrow-4)"/>
+        <text x="230" y="112" text-anchor="middle" class="d-deny">found → denied</text>
+        <text x="437" y="112" text-anchor="middle" class="d-deny">not allowed → denied</text>
+        <text x="627" y="112" text-anchor="middle" class="d-deny">not allowed → denied</text>
+
+        <path class="d-line" d="M704 94V140H100V166" marker-end="url(#iam-arrow-4)"/>
+
+        <rect x="10" y="168" width="196" height="64" rx="8" class="d-box-allow"/>
+        <text x="108" y="190" text-anchor="middle" class="d-title">A grant</text>
+        <text x="108" y="208" text-anchor="middle" class="d-muted">identity-based or</text>
+        <text x="108" y="222" text-anchor="middle" class="d-muted">resource-based Allow</text>
+
+        <rect x="242" y="168" width="176" height="64" rx="8" class="d-box-info"/>
+        <text x="330" y="195" text-anchor="middle" class="d-title">Permissions boundary</text>
+        <text x="330" y="215" text-anchor="middle" class="d-muted">caps one user or role</text>
+
+        <rect x="454" y="168" width="150" height="64" rx="8" class="d-box-info"/>
+        <text x="529" y="195" text-anchor="middle" class="d-title">Session policy</text>
+        <text x="529" y="215" text-anchor="middle" class="d-muted">caps one session</text>
+
+        <rect x="640" y="168" width="70" height="64" rx="8" class="d-box-allow"/>
+        <text x="675" y="205" text-anchor="middle" class="d-title">Allowed</text>
+
+        <path class="d-line" d="M206 200H240" marker-end="url(#iam-arrow-4)"/>
+        <path class="d-line" d="M418 200H452" marker-end="url(#iam-arrow-4)"/>
+        <path class="d-line" d="M604 200H638" marker-end="url(#iam-arrow-4)"/>
+        <text x="108" y="250" text-anchor="middle" class="d-deny">no grant → denied</text>
+        <text x="330" y="250" text-anchor="middle" class="d-deny">not allowed → denied</text>
+        <text x="529" y="250" text-anchor="middle" class="d-deny">not allowed → denied</text>
+
+        <rect x="10" y="272" width="12" height="12" rx="2" class="d-box-allow"/><text x="28" y="283" class="d-muted">can grant</text>
+        <rect x="112" y="272" width="12" height="12" rx="2" class="d-box-info"/><text x="130" y="283" class="d-muted">can only limit</text>
+        <rect x="240" y="272" width="12" height="12" rx="2" class="d-box-deny"/><text x="258" y="283" class="d-muted">ends the evaluation at once</text>
+      </svg>
+      </div>
+      <figcaption>Only the green gate adds permission. Every blue gate can only take it away, and a gate that does not apply to the request is simply open. This straight line is the simple case. The next section adds one twist: whom the resource-based policy names.</figcaption>
+    </figure>
+
+    <h3>The four limits in one paragraph each</h3>
+    <p><strong>Permissions boundary.</strong> The problem it solves is delegation. You want a junior developer to create roles for their own Lambda functions, but anyone who can create a role and attach a policy can create an administrator. So you allow role creation only when a specific boundary is attached, using the condition key <code>iam:PermissionsBoundary</code>. Whatever the developer then attaches, the role can never do more than the boundary allows. A boundary applies to users and roles, not to groups.</p>
+    <p><strong>Session policy.</strong> A caller can pass one when it assumes a role, as inline JSON, as up to ten managed policy ARNs, or both. The session gets only what both the role's policies and the session policy allow. If no session policy is passed, the session gets everything the role has.</p>
+    <p><strong>Service control policy.</strong> An SCP limits every principal in the member accounts it covers, and that includes each member account's root user. Three facts decide many exam questions. SCPs never grant. They do not affect the organization's management account. They do not affect service-linked roles. How SCPs inherit down the organization tree is covered on the next page.</p>
+
+    <div class="callout new"><span class="label">Newer feature</span><p><strong>Resource control policies</strong> arrived in November 2024, after this exam version was written. An SCP answers "what may principals in my accounts do?". An RCP answers the mirror question: "what may anyone, inside or outside my organization, do to resources in my accounts?". RCPs never grant, they do not apply to resources in the management account, and they cover a specific list of services. That list started with S3, STS, KMS, SQS and Secrets Manager and has since grown to several dozen services, so check the Organizations documentation before relying on one. The detail is on the next page.</p></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>"The team cannot reach DynamoDB, so add an SCP that allows <code>dynamodb:*</code>", or the same sentence with a permissions boundary. Neither can fix a missing grant, because neither grants. If the organization's SCPs were what blocked the action, changing them removes the obstacle, but the team still needs an identity-based or resource-based policy that allows it.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Which policy types can grant a permission?</summary>
+        <div class="reveal-body"><p>Identity-based and resource-based policies, and only those. Permissions boundaries, session policies, SCPs and RCPs set an upper limit and never add anything.</p></div></details>
+      <details class="reveal"><summary>A role has AdministratorAccess attached and a permissions boundary that allows only s3:* and dynamodb:*. Can a session of that role launch an EC2 instance? Can it read an S3 object?</summary>
+        <div class="reveal-body"><p>It cannot launch the instance: the identity policy grants it, but the boundary does not include it, and the effective permissions are the overlap of the two. It can read the object, because both the identity policy and the boundary allow <code>s3:GetObject</code>.</p></div></details>
+      <details class="reveal"><summary>What does an SCP cap, and what does an RCP cap?</summary>
+        <div class="reveal-body"><p>An SCP caps what principals in your member accounts can do, wherever the resource is. An RCP caps what can be done to resources in your member accounts, wherever the caller comes from. Neither applies to the management account, and neither grants.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="evaluation">How a decision is made</h2>
+    <p>You now have the pieces: a request context, statements, and six places to attach them. This section is the procedure that turns them into one answer. Learn the order. It is the most reusable thing on the page.</p>
+
+    <ol>
+      <li><strong>Start from deny.</strong> Nothing is allowed until something allows it.</li>
+      <li><strong>Look for an explicit deny.</strong> AWS gathers every policy that applies to the request, of all six types. If any statement with <code>"Effect": "Deny"</code> matches, the request is denied and the evaluation stops. Nothing can override it.</li>
+      <li><strong>Apply the organization's limits.</strong> If the resource's account is a member of an organization, the RCPs that cover it must allow the action. If the caller's account is a member of an organization, the SCPs that cover it must allow the action. In a standalone account, and in the management account, these gates do not apply.</li>
+      <li><strong>Check the resource-based policy.</strong> Within one account, an <code>Allow</code> here can be enough by itself. How far it reaches depends on which principal it names, as the table below shows.</li>
+      <li><strong>Check the identity-based policies.</strong> If the resource-based policy did not settle it, an identity-based policy must allow the action. No grant means implicit deny.</li>
+      <li><strong>Apply the permissions boundary,</strong> if the user or role has one. It must also allow the action.</li>
+      <li><strong>Apply the session policy,</strong> if the caller is a session and one was passed. It must also allow the action.</li>
+    </ol>
+    <p>If the request is still standing after step 7, it is allowed.</p>
+
+    <h3>Three shortcuts that cover most questions</h3>
+    <figure class="diagram">
+      <div class="iam-scroll">
+      <svg viewBox="0 0 720 196" role="img" aria-labelledby="fig-sets-title">
+        <title id="fig-sets-title">Three ways policies combine. In one account, identity-based and resource-based policies form a union: either one is enough. An identity-based policy and a limit such as a boundary form an intersection: only the overlap is allowed. Across accounts, both the caller's account and the resource's account must allow.</title>
+        <text x="120" y="22" text-anchor="middle" class="d-title">Same account: union</text>
+        <circle cx="90" cy="96" r="52" class="d-box-allow"/>
+        <circle cx="150" cy="96" r="52" class="d-box-allow"/>
+        <circle cx="90" cy="96" r="52" class="d-box-allow" style="fill:none"/>
+        <text x="67" y="100" text-anchor="middle" class="d-muted">identity</text>
+        <text x="173" y="100" text-anchor="middle" class="d-muted">resource</text>
+        <text x="120" y="176" text-anchor="middle" class="d-muted">either grant is enough</text>
+
+        <text x="360" y="22" text-anchor="middle" class="d-title">With a limit: intersection</text>
+        <circle cx="330" cy="96" r="52" class="d-box"/>
+        <circle cx="390" cy="96" r="52" class="d-box"/>
+        <path d="M360 53.53A52 52 0 0 1 360 138.47A52 52 0 0 1 360 53.53Z" class="d-box-allow"/>
+        <text x="307" y="100" text-anchor="middle" class="d-muted">identity</text>
+        <text x="414" y="100" text-anchor="middle" class="d-muted">boundary</text>
+        <text x="360" y="176" text-anchor="middle" class="d-muted">only the overlap is allowed</text>
+
+        <text x="600" y="22" text-anchor="middle" class="d-title">Cross-account: both</text>
+        <rect x="492" y="58" width="86" height="76" rx="8" class="d-box-allow"/>
+        <text x="535" y="88" text-anchor="middle" class="d-muted">caller's</text>
+        <text x="535" y="103" text-anchor="middle" class="d-muted">account</text>
+        <text x="535" y="118" text-anchor="middle" class="d-muted">allows</text>
+        <text x="600" y="101" text-anchor="middle" class="d-title">and</text>
+        <rect x="622" y="58" width="86" height="76" rx="8" class="d-box-allow"/>
+        <text x="665" y="88" text-anchor="middle" class="d-muted">resource's</text>
+        <text x="665" y="103" text-anchor="middle" class="d-muted">account</text>
+        <text x="665" y="118" text-anchor="middle" class="d-muted">allows</text>
+        <text x="600" y="176" text-anchor="middle" class="d-muted">each account decides for itself</text>
+      </svg>
+      </div>
+      <figcaption>An explicit deny cuts through all three pictures. These describe only how allows combine.</figcaption>
+    </figure>
+    <ul>
+      <li><strong>Same account: union.</strong> The effective grants are everything the identity-based policies allow plus everything the resource-based policy allows. Either one is enough.</li>
+      <li><strong>Grant plus limit: intersection.</strong> An identity-based policy and a boundary, a session policy or an SCP: the action must be allowed by all of them.</li>
+      <li><strong>Different accounts: both.</strong> The caller's account must allow the request and the resource's account must allow it. See <a href="#cross-account">Cross-account access</a>.</li>
+    </ul>
+
+    <h3>The twist: whom the resource-based policy names</h3>
+    <p>Step 4 hides the one subtle part of the procedure. Within a single account, a resource-based <code>Allow</code> behaves differently depending on the principal it names.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>The policy names</th><th>An implicit deny here still blocks the request</th><th>An implicit deny here does not matter</th></tr></thead>
+      <tbody>
+        <tr><th>An IAM user's ARN</th><td>Nothing on the identity side. The SCP and RCP still apply.</td><td>Identity-based policy, permissions boundary</td></tr>
+        <tr><th>A role's ARN</th><td>Permissions boundary, session policy</td><td>Identity-based policy. It may say nothing at all.</td></tr>
+        <tr><th>A role session's ARN</th><td>Nothing on the identity side. The SCP and RCP still apply.</td><td>Identity-based policy, permissions boundary, session policy</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout why"><span class="label">Why</span><p>The principal that makes a request is the session, not the role. A grant addressed to the session lands directly on the thing that is calling, so nothing attached to the role stands between them. A grant addressed to the role is folded into the role's permissions before the session is created, and so the role's boundary and the session policy filter it like everything else the role has. In every row, an explicit <code>Deny</code> anywhere still wins.</p></div>
+
+    <p><strong>What the exam asks, and what is true in general.</strong> Exam scenarios almost always turn on the three shortcuts and on "an explicit deny wins". The table above is what is true in full. It rarely decides an exam question, but it is the reason one of the break-ins in the lab works, and it will save you an afternoon the first time a boundary seems not to apply.</p>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>Two kinds of resource-based policy do not follow the union shortcut, because they must always say yes themselves. To assume a role, the role's <strong>trust policy</strong> must allow you: an identity-based policy that allows <code>sts:AssumeRole</code> is never enough alone. To use a KMS key, the <strong>key policy</strong> must permit it, directly or by handing the decision to IAM policies. KMS is covered in Module 9.</p></div>
+
+    <div class="iam-sim" id="iam-sim">
+      <h3>Decision simulator</h3>
+      <p class="iam-intro">Set up a request and read the trace to see which gate decided it. Start with a scenario, then change one switch at a time and predict the verdict before you look. The trace follows the order above.</p>
+
+      <div class="iam-presets" role="group" aria-label="Scenarios">
+        <button type="button" class="btn small" data-preset="grant-by-bucket">Bucket policy names a role that has no S3 permissions</button>
+        <button type="button" class="btn small" data-preset="scp-no-allow">Administrator in a member account, SCP has no allow</button>
+        <button type="button" class="btn small" data-preset="boundary">Role grants itself s3:*, but a boundary is attached</button>
+        <button type="button" class="btn small" data-preset="cross-one-side">Cross-account: only the bucket policy allows</button>
+        <button type="button" class="btn small" data-preset="explicit-deny">AdministratorAccess meets an explicit deny in a bucket policy</button>
+        <button type="button" class="btn small" data-preset="reset">Reset</button>
+      </div>
+      <p class="iam-story" id="iam-sim-story"></p>
+
+      <div class="iam-cols">
+        <fieldset class="iam-side">
+          <legend>The caller's side</legend>
+          <div class="iam-ctl">
+            <span class="iam-ctl-label" id="iam-l-caller">Caller</span>
+            <div class="iam-seg" role="group" aria-labelledby="iam-l-caller" data-key="caller">
+              <button type="button" data-val="user">IAM user</button>
+              <button type="button" data-val="session">Role session</button>
+            </div>
+          </div>
+          <div class="iam-ctl">
+            <span class="iam-ctl-label" id="iam-l-scp">SCP on the caller's account</span>
+            <div class="iam-seg" role="group" aria-labelledby="iam-l-scp" data-key="scp">
+              <button type="button" data-val="na">Not applicable (management or standalone account)</button>
+              <button type="button" data-val="allow">Allows</button>
+              <button type="button" data-val="noallow">No allow</button>
+              <button type="button" data-val="deny">Explicit deny</button>
+            </div>
+          </div>
+          <div class="iam-ctl">
+            <span class="iam-ctl-label" id="iam-l-identity">Identity-based policy</span>
+            <div class="iam-seg" role="group" aria-labelledby="iam-l-identity" data-key="identity">
+              <button type="button" data-val="allow">Allows</button>
+              <button type="button" data-val="silent">Silent</button>
+              <button type="button" data-val="deny">Explicit deny</button>
+            </div>
+          </div>
+          <div class="iam-ctl">
+            <span class="iam-ctl-label" id="iam-l-boundary">Permissions boundary</span>
+            <div class="iam-seg" role="group" aria-labelledby="iam-l-boundary" data-key="boundary">
+              <button type="button" data-val="none">None</button>
+              <button type="button" data-val="allow">Allows</button>
+              <button type="button" data-val="silent">Silent</button>
+              <button type="button" data-val="deny">Explicit deny</button>
+            </div>
+          </div>
+          <div class="iam-ctl">
+            <span class="iam-ctl-label" id="iam-l-session">Session policy</span>
+            <div class="iam-seg" role="group" aria-labelledby="iam-l-session" data-key="session">
+              <button type="button" data-val="none">None</button>
+              <button type="button" data-val="allow">Allows</button>
+              <button type="button" data-val="silent">Silent</button>
+              <button type="button" data-val="deny">Explicit deny</button>
+            </div>
+            <span class="iam-note" id="iam-session-note" hidden>Only a role session can carry a session policy.</span>
+          </div>
+        </fieldset>
+
+        <fieldset class="iam-side">
+          <legend>The resource's side</legend>
+          <div class="iam-ctl">
+            <span class="iam-ctl-label" id="iam-l-where">Resource is in</span>
+            <div class="iam-seg" role="group" aria-labelledby="iam-l-where" data-key="where">
+              <button type="button" data-val="same">Same account</button>
+              <button type="button" data-val="cross">Another account</button>
+            </div>
+          </div>
+          <div class="iam-ctl">
+            <span class="iam-ctl-label" id="iam-l-resource">Resource-based policy</span>
+            <div class="iam-seg" role="group" aria-labelledby="iam-l-resource" data-key="resource">
+              <button type="button" data-val="none">None or silent</button>
+              <button type="button" data-val="allow">Allows</button>
+              <button type="button" data-val="deny">Explicit deny</button>
+            </div>
+          </div>
+          <div class="iam-ctl" id="iam-ctl-names" hidden>
+            <span class="iam-ctl-label" id="iam-l-names">Principal it names</span>
+            <div class="iam-seg" role="group" aria-labelledby="iam-l-names" data-key="names">
+              <button type="button" data-val="user" data-for="user">the IAM user ARN</button>
+              <button type="button" data-val="role" data-for="session">the role ARN</button>
+              <button type="button" data-val="rolesession" data-for="session">the role session ARN</button>
+            </div>
+          </div>
+          <div class="iam-ctl">
+            <span class="iam-ctl-label" id="iam-l-rcp">RCP on the resource's account</span>
+            <div class="iam-seg" role="group" aria-labelledby="iam-l-rcp" data-key="rcp">
+              <button type="button" data-val="none">No restriction</button>
+              <button type="button" data-val="deny">Explicit deny</button>
+            </div>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="iam-out">
+        <p class="iam-request" id="iam-sim-request"></p>
+        <div class="iam-verdict-row" aria-live="polite">
+          <span class="iam-verdict" id="iam-sim-verdict"></span>
+          <p class="iam-why" id="iam-sim-why"></p>
+        </div>
+        <ol class="iam-trace" id="iam-sim-trace" aria-label="Evaluation trace, one line per gate"></ol>
+      </div>
+    </div>
+
+    <p>The simulator models the general rules. It leaves out the two exceptions named above, trust policies and KMS key policies, and it treats "allows" as "has a statement that matches this exact action, resource and conditions".</p>
+
+    <h3>Three worked examples</h3>
+    <p><strong>1. The league office reads a Falcons playbook.</strong> A session of the role <code>league-office</code> calls <code>s3:GetObject</code> on <code>teams/falcons/playbook.pdf</code>. The role and the vault are in the same account, a member of the league's organization.</p>
+    <ul>
+      <li>Explicit deny? The bucket policy denies requests without TLS. This one used TLS, so that statement does not match.</li>
+      <li>Organization limits? No RCP restricts the bucket, and the SCPs allow S3.</li>
+      <li>Resource-based policy? In this version of the vault, the bucket policy has no <code>Allow</code> for this role. Silent.</li>
+      <li>Identity-based policy? The role's policy allows <code>s3:GetObject</code> on <code>courtside-vault/teams/*</code>. That is the grant.</li>
+      <li>Boundary and session policy? None.</li>
+    </ul>
+    <p><strong>Allowed.</strong> One policy granted, and every other gate merely did not object.</p>
+
+    <p><strong>2. The junior developer's helper role.</strong> The junior developer is allowed to create roles, but only with the boundary <code>courtside-dev-boundary</code>, which allows S3, DynamoDB and CloudWatch Logs actions. They create <code>dev-helper</code> and attach <code>AdministratorAccess</code>. A session of <code>dev-helper</code> calls <code>iam:CreateUser</code>.</p>
+    <ul>
+      <li>Explicit deny? None.</li>
+      <li>Identity-based policy? <code>AdministratorAccess</code> allows everything. There is a grant.</li>
+      <li>Boundary? It does not include <code>iam:CreateUser</code>.</li>
+    </ul>
+    <p><strong>Denied, implicitly, by the boundary.</strong> The same session calling <code>s3:GetObject</code> is allowed, because that action is inside both the identity policy and the boundary. The effective permissions are the intersection.</p>
+
+    <p><strong>3. The auditor from another account.</strong> An auditor's role in account <code>444455556666</code> wants to read the vault in account <code>111122223333</code>. It does so by assuming the role <code>league-auditor</code> there. That is two requests, and each gets its own evaluation.</p>
+    <ul>
+      <li><em>Request one: <code>sts:AssumeRole</code> on <code>league-auditor</code>.</em> The caller and the role are in different accounts, so both must allow. The auditor's identity policy allows <code>sts:AssumeRole</code> on that role's ARN, and the role's trust policy names the auditor's role. Allowed: STS returns temporary credentials.</li>
+      <li><em>Request two: <code>s3:GetObject</code> on the vault.</em> The caller is now a session of <code>league-auditor</code>, which lives in the vault's own account. This is a same-account request, evaluated exactly like example 1 with <code>league-auditor</code>'s permissions.</li>
+    </ul>
+    <p>Assuming a role converts a cross-account question into a same-account one. Hold on to that for <a href="#cross-account">section 7</a>.</p>
+
+    <p>When a real request fails, the error usually tells you which gate closed. Most services now say whether the deny was explicit or implicit and which policy type caused it, for example "with an explicit deny in a service control policy". Read the message before you start editing policies.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A bucket policy allows s3:GetObject and names the role scout. The role has no identity-based policy at all and no boundary. The role and the bucket are in the same account. Can a session of scout read the object?</summary>
+        <div class="reveal-body"><p>Yes. Within one account the grants are a union, so the resource-based <code>Allow</code> is enough. Because it names the role's ARN, a boundary or a session policy could still have limited it, but there is neither.</p></div></details>
+      <details class="reveal"><summary>Same policies, but now the role scout is in a different account from the bucket. What changes?</summary>
+        <div class="reveal-body"><p>The request is denied. Across accounts, both sides must allow. The bucket's account has said yes through the bucket policy, but nothing in the role's own account allows the action, so the caller's side is missing.</p></div></details>
+      <details class="reveal"><summary>A principal has AdministratorAccess. Name the ways a single statement elsewhere can still stop one of its requests.</summary>
+        <div class="reveal-body"><p>An explicit <code>Deny</code> that matches the request, in any policy that applies: an SCP, an RCP, the resource-based policy, a permissions boundary, a session policy, or another identity-based policy. Separately, a limit that simply leaves the action out, such as an SCP or a boundary without an <code>Allow</code> for it, produces an implicit deny.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="roles-sts">Roles and STS: borrowing permissions</h2>
+    <p>A role lets a principal act with a different set of permissions for a limited time. The service that makes this happen is the AWS Security Token Service (STS). Every role carries two policies, and they answer different questions.</p>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>Trust policy</th><th>Permissions policy</th></tr></thead>
+      <tbody>
+        <tr><th>Question it answers</th><td>Who may assume this role?</td><td>What may a session of this role do?</td></tr>
+        <tr><th>Policy type</th><td>Resource-based. The role is the resource and <code>sts:AssumeRole</code> is the action.</td><td>Identity-based. One or more managed or inline policies.</td></tr>
+        <tr><th>Has a Principal element</th><td>Yes</td><td>No</td></tr>
+        <tr><th>How many</th><td>Exactly one per role</td><td>As many as you attach</td></tr>
+      </tbody>
+    </table></div>
+
+    <p>In the lab, a Lambda function called the <strong>locker-room door</strong> checks who is asking and then assumes the role <code>team-access</code> on their behalf, passing a session tag that says which team they belong to. Here are that role's two policies in their simplest form.</p>
+    <p><strong>The trust policy of <code>team-access</code></strong> says who may assume it:</p>
+<pre data-lang="json"><code>{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": { "AWS": "arn:aws:iam::111122223333:role/locker-room-door-role" },
+      "Action": ["sts:AssumeRole", "sts:TagSession"]
+    }
+  ]
+}</code></pre>
+    <p><strong>The permissions policy of <code>team-access</code></strong> says what a session may do:</p>
+<pre data-lang="json"><code>{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::courtside-vault/teams/${aws:PrincipalTag/team}/*"
+    }
+  ]
+}</code></pre>
+    <p>Neither policy is any use without the other. A trust policy with no permissions policy produces sessions that can do nothing. A permissions policy with no one trusted produces a role that nobody can use.</p>
+
+    <div class="iam-stepper" id="iam-stepper">
+      <h3>One AssumeRole call, step by step</h3>
+      <p class="iam-intro">A Falcons coach asks the locker-room door for a playbook. Follow what the door does to get it.</p>
+      <div class="iam-scroll">
+      <svg viewBox="0 0 720 256" role="img" aria-labelledby="fig-assume-title">
+        <title id="fig-assume-title">The locker-room door, a Lambda function, calls AssumeRole on AWS STS with a session tag. STS checks the trust policy of the role team-access and returns temporary credentials. The door then calls S3 as a session of team-access, whose permissions policy decides what it may read. The credentials expire.</title>
+        <defs><marker id="iam-arrow-6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="d-arrowhead-accent"/></marker></defs>
+
+        <rect x="14" y="70" width="196" height="112" rx="8" class="d-box"/>
+        <text x="28" y="92" class="d-title">Locker-room door</text>
+        <text x="28" y="110" class="d-muted">Lambda function, running</text>
+        <text x="28" y="124" class="d-muted">as its execution role</text>
+        <g class="iam-hl" data-steps="1">
+          <rect x="26" y="140" width="172" height="28" rx="6" class="d-box-accent"/>
+          <text x="112" y="159" text-anchor="middle">1 · Identity policy</text>
+        </g>
+
+        <rect x="270" y="22" width="140" height="58" rx="8" class="d-box-info"/>
+        <text x="340" y="46" text-anchor="middle" class="d-title">AWS STS</text>
+        <text x="340" y="64" text-anchor="middle" class="d-muted">issues credentials</text>
+
+        <rect x="506" y="14" width="200" height="112" rx="8" class="d-box"/>
+        <text x="520" y="36" class="d-title">Role: team-access</text>
+        <g class="iam-hl" data-steps="2">
+          <rect x="518" y="48" width="176" height="28" rx="6" class="d-box-accent"/>
+          <text x="606" y="67" text-anchor="middle">Trust policy</text>
+        </g>
+        <g class="iam-hl" data-steps="4">
+          <rect x="518" y="86" width="176" height="28" rx="6" class="d-box-accent"/>
+          <text x="606" y="105" text-anchor="middle">Permissions policy</text>
+        </g>
+
+        <rect x="506" y="186" width="200" height="56" rx="8" class="d-box-allow"/>
+        <text x="520" y="210" class="d-title">Playbook vault (S3)</text>
+        <text x="520" y="230" class="d-mono">teams/falcons/…</text>
+
+        <g class="iam-hl" data-steps="2">
+          <path class="d-line-accent" d="M112 70V50H268" marker-end="url(#iam-arrow-6)"/>
+          <text x="14" y="40">2 · AssumeRole + tag team=falcons</text>
+          <path class="d-line-accent" d="M410 62H516" marker-end="url(#iam-arrow-6)"/>
+          <text x="460" y="52" text-anchor="middle" class="d-muted">checks trust</text>
+        </g>
+        <g class="iam-hl" data-steps="3">
+          <path class="d-line-accent" d="M340 80V128H212" marker-end="url(#iam-arrow-6)"/>
+          <text x="222" y="146">3 · temporary credentials</text>
+        </g>
+        <g class="iam-hl" data-steps="4">
+          <path class="d-line-accent" d="M180 182V216H504" marker-end="url(#iam-arrow-6)"/>
+          <text x="192" y="208">4 · GetObject, signed as the session</text>
+          <path class="d-zone" d="M606 126V184"/>
+          <text x="598" y="160" text-anchor="end" class="d-muted">its permissions policy decides</text>
+        </g>
+        <g class="iam-hl" data-steps="5">
+          <text x="14" y="246">5 · Credentials expire. They cannot be extended, only requested again.</text>
+        </g>
+      </svg>
+      </div>
+
+      <div class="iam-step-nav">
+        <button type="button" class="btn small" id="iam-step-back">← Back</button>
+        <div class="iam-step-dots" role="group" aria-label="Go to step">
+          <button type="button" data-step="1" aria-label="Step 1">1</button>
+          <button type="button" data-step="2" aria-label="Step 2">2</button>
+          <button type="button" data-step="3" aria-label="Step 3">3</button>
+          <button type="button" data-step="4" aria-label="Step 4">4</button>
+          <button type="button" data-step="5" aria-label="Step 5">5</button>
+        </div>
+        <button type="button" class="btn small primary" id="iam-step-next">Next →</button>
+        <span class="iam-step-count" id="iam-step-count" aria-live="polite"></span>
+      </div>
+
+      <div class="iam-step-panel" data-step="1">
+        <h4>1. The caller must be allowed to ask</h4>
+        <p>Assuming a role is an API call like any other, so it is authorized like any other. The principal is the door's execution role, the action is <code>sts:AssumeRole</code>, and the resource is the role <code>team-access</code>. The door's own identity policy says it may make that call. Because the door also passes a session tag, it needs <code>sts:TagSession</code> as well.</p>
+<pre data-lang="json"><code>{
+  "Effect": "Allow",
+  "Action": ["sts:AssumeRole", "sts:TagSession"],
+  "Resource": "arn:aws:iam::111122223333:role/team-access"
+}</code></pre>
+        <p>A precise point, since a trust policy is a resource-based policy: when the caller and the role are in the same account and the trust policy names the caller directly, that alone is a sufficient grant. Across accounts, this identity-side statement is always required. Courtside writes it in both cases, so that everything the door may do is readable in one place.</p>
+      </div>
+
+      <div class="iam-step-panel" data-step="2">
+        <h4>2. STS checks the role's trust policy</h4>
+        <p>The door calls STS and names the role, a session name and the tag.</p>
+<pre data-lang="python"><code>sts = boto3.client("sts")
+resp = sts.assume_role(
+    RoleArn="arn:aws:iam::111122223333:role/team-access",
+    RoleSessionName="falcons-coach",
+    Tags=[{"Key": "team", "Value": "falcons"}],
+    DurationSeconds=900,
+)</code></pre>
+        <p>STS looks at the trust policy of <code>team-access</code>. It must allow <code>sts:AssumeRole</code> for this caller, and because a tag is being passed, <code>sts:TagSession</code> too. If the trust policy does not name the door, the call fails, whatever the door's own policy says. A role that nobody is trusted to assume is unusable, however generous its permissions policy.</p>
+<pre data-lang="json"><code>"Principal": { "AWS": "arn:aws:iam::111122223333:role/locker-room-door-role" },
+"Action": ["sts:AssumeRole", "sts:TagSession"]</code></pre>
+      </div>
+
+      <div class="iam-step-panel" data-step="3">
+        <h4>3. STS returns temporary credentials</h4>
+        <p>The response holds three credential values and a deadline: an access key ID, a secret access key, a session token and an expiration time. It also reports the ARN of the new session.</p>
+<pre data-lang="json"><code>{
+  "Credentials": {
+    "AccessKeyId": "ASIA…EXAMPLE",
+    "SecretAccessKey": "…",
+    "SessionToken": "…",
+    "Expiration": "2026-11-09T18:15:00Z"
+  },
+  "AssumedRoleUser": {
+    "Arn": "arn:aws:sts::111122223333:assumed-role/team-access/falcons-coach"
+  }
+}</code></pre>
+        <p>Nothing was stored anywhere to make this work. The credentials were minted for this session and exist only in the door's memory.</p>
+      </div>
+
+      <div class="iam-step-panel" data-step="4">
+        <h4>4. The caller acts as the role session</h4>
+        <p>The door builds an S3 client from the new credentials. Requests signed with them are made by the session <code>team-access/falcons-coach</code>. They get the permissions of <code>team-access</code>, shaped by the session's tag, and none of the door's own permissions.</p>
+<pre data-lang="python"><code>c = resp["Credentials"]
+s3 = boto3.client(
+    "s3",
+    aws_access_key_id=c["AccessKeyId"],
+    aws_secret_access_key=c["SecretAccessKey"],
+    aws_session_token=c["SessionToken"],
+)
+s3.get_object(Bucket="courtside-vault", Key="teams/falcons/playbook.pdf")  <span class="c"># allowed</span>
+s3.get_object(Bucket="courtside-vault", Key="teams/comets/playbook.pdf")   <span class="c"># AccessDenied</span></code></pre>
+        <p>The door has not stopped being itself. It now holds two sets of credentials, and each request is signed with exactly one of them. "Giving up your permissions" means that a request signed as the session is judged only by the session's permissions. Its clients built the ordinary way still act as the execution role.</p>
+      </div>
+
+      <div class="iam-step-panel" data-step="5">
+        <h4>5. The credentials expire</h4>
+        <p>After the expiration time, AWS rejects any request signed with these credentials. There is no call that extends a session. The door calls <code>AssumeRole</code> again and gets a fresh set. Here the door asked for 900 seconds, the minimum, because serving one playbook takes far less.</p>
+        <p>If credentials leak, you do not have to wait them out. Revoking a role's active sessions denies every session that was issued before that moment, and legitimate callers simply assume the role again.</p>
+      </div>
+    </div>
+
+    <h3>How long a session lasts</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Setting</th><th>Value</th><th>Why it matters</th></tr></thead>
+      <tbody>
+        <tr><th>Shortest session you can request</th><td>15 minutes (900 seconds)</td><td>Ask for what the task needs. Shorter sessions shrink the window after a leak.</td></tr>
+        <tr><th>Default when you do not ask</th><td>1 hour</td><td>What <code>AssumeRole</code> gives if <code>DurationSeconds</code> is left out.</td></tr>
+        <tr><th>The role's maximum session duration</th><td>1 hour by default. You can raise it, up to 12 hours.</td><td>The ceiling for <code>DurationSeconds</code> on that role. Asking for more makes the call fail.</td></tr>
+        <tr><th>Role chaining</th><td>1 hour at most, whatever the role allows</td><td>Role chaining is using one role's session to assume another role. The door does exactly that: it runs as its execution role and assumes <code>team-access</code>.</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout trap"><span class="label">Exam trap</span><p>A job runs on EC2 or Lambda, assumes a second role, and needs four hours. Raising the second role's maximum session duration to four hours does not help: the job already runs as a role, so assuming another is role chaining, and that is capped at one hour. The options that work are to give the first role the permissions it needs, or to have the job assume the role again before each hour runs out.</p></div>
+
+    <h3>Roles that services use</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th>Name</th><th>What it is</th><th>Who controls it</th></tr></thead>
+      <tbody>
+        <tr><th>Service role</th><td>Any role that an AWS service assumes to act for you. Its trust policy names a service principal.</td><td>You create it and decide its permissions.</td></tr>
+        <tr><th>EC2 instance profile</th><td>The container that attaches a role to an EC2 instance. It holds exactly one role. Code on the instance gets the role's temporary credentials from the instance metadata service, and the SDK refreshes them.</td><td>You. The console creates the profile along with the role. With the CLI or infrastructure as code you create both.</td></tr>
+        <tr><th>Lambda execution role</th><td>The role that Lambda assumes whenever it runs your function. Its trust policy names <code>lambda.amazonaws.com</code>. It decides what the function's code may call.</td><td>You.</td></tr>
+        <tr><th>Service-linked role</th><td>A role predefined by one service and tied to it, with a name like <code>AWSServiceRoleForAutoScaling</code>. The service creates it, often the first time you use a feature.</td><td>The service. You can see its permissions but not edit them, SCPs and RCPs do not restrict it, and it cannot have a permissions boundary.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Do not mix up a Lambda function's execution role with its resource-based policy. The execution role says what the function may do to other services. The function's resource-based policy says who may invoke the function, for example API Gateway or another account.</p>
+
+    <h3>iam:PassRole, and why it must be narrow</h3>
+    <p>When you create a Lambda function or launch an EC2 instance, you hand the service a role to use. You are not assuming the role yourself. You are <em>passing</em> it. AWS checks that you hold <code>iam:PassRole</code> for that role. It is a permission only: there is no PassRole API call, and nothing called PassRole appears in CloudTrail.</p>
+    <div class="callout why"><span class="label">Why</span><p>Without this check, permission to create a function would be permission to use any role in the account. A developer who may not touch S3 could create a function, give it the most powerful role available, and have the function touch S3 for them. So <code>iam:PassRole</code> on <code>"Resource": "*"</code>, combined with the right to create or update something that runs code, is privilege escalation: the developer's effective permissions become those of the strongest role they can pass.</p></div>
+    <p>The fix is to say which roles may be passed, and to which service:</p>
+<pre data-lang="json"><code>{
+  "Effect": "Allow",
+  "Action": "iam:PassRole",
+  "Resource": "arn:aws:iam::111122223333:role/courtside-app-*",
+  "Condition": { "StringEquals": { "iam:PassedToService": "lambda.amazonaws.com" } }
+}</code></pre>
+    <p>A role can be passed only to a service in the same account as the role. <code>iam:PassRole</code> belongs to a wider family of permissions that let a principal enlarge its own rights. The IAM actions that do so directly, by writing policy, include <code>PutUserPolicy</code>, <code>PutGroupPolicy</code>, <code>PutRolePolicy</code>, <code>AttachUserPolicy</code>, <code>AttachGroupPolicy</code>, <code>AttachRolePolicy</code>, <code>CreatePolicy</code>, <code>CreatePolicyVersion</code> and <code>SetDefaultPolicyVersion</code>; removing a limit with <code>DeleteUserPermissionsBoundary</code> or <code>DeleteRolePermissionsBoundary</code> works too. The list is not complete. Any identity that holds one of these without a tight <code>Resource</code> or a permissions boundary can make itself an administrator. One of the break-ins in the lab is a role that can edit its own policy.</p>
+
+    <div class="callout new"><span class="label">Newer feature</span><p><strong>IAM Roles Anywhere</strong> brings the role model to workloads that run outside AWS, such as a server in your own data center. The workload proves its identity with an X.509 certificate issued by a certificate authority that you have registered as a <em>trust anchor</em>, and receives temporary credentials for a role in return. A <em>profile</em> lists which roles may be handed out and can narrow them with session policies. Where an older answer would say "create an IAM user and rotate its access key regularly", this is now the option with no long-term AWS secret at all.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A role's permissions policy allows s3:*, but every attempt to assume the role fails. Which policy do you read first, and what are you looking for?</summary>
+        <div class="reveal-body"><p>The trust policy. It must allow <code>sts:AssumeRole</code> for the caller, either by naming the caller or by naming the caller's account, and any conditions in it must be met. The permissions policy is irrelevant until someone is trusted to assume the role.</p></div></details>
+      <details class="reveal"><summary>A Lambda function assumes another role and requests a four-hour session. The target role's maximum session duration is 12 hours. What happens?</summary>
+        <div class="reveal-body"><p>The call fails. The function is already running as a role session, so this is role chaining, which is limited to one hour regardless of the target role's setting.</p></div></details>
+      <details class="reveal"><summary>A developer may create Lambda functions and has iam:PassRole on Resource "*". Why is that an escalation path?</summary>
+        <div class="reveal-body"><p>They can create a function, pass it any role that trusts Lambda, including one far more powerful than their own, and run code under it. Their real permissions become those of the strongest role they can pass. Restrict <code>iam:PassRole</code> to named roles and, with <code>iam:PassedToService</code>, to the intended service.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="cross-account">Cross-account access: both accounts must say yes</h2>
+    <p>Inside one account, one grant is enough. Between accounts, there must be two: one from the account that owns the resource and one from the account that owns the caller.</p>
+    <div class="callout why"><span class="label">Why</span><p>Each account's administrators are responsible for their own side, and neither can speak for the other. If the resource owner's policy were enough, any account could be handed access to things its own administrators never approved. If the caller's policy were enough, anyone could grant themselves access to other people's buckets. Requiring both keeps each account in charge of its own principals and its own resources.</p></div>
+
+    <p>There are two ways to arrange the two yeses.</p>
+    <figure class="diagram">
+      <div class="iam-scroll">
+      <svg viewBox="0 0 720 366" role="img" aria-labelledby="fig-cross-title">
+        <title id="fig-cross-title">Two patterns for cross-account access. In pattern A, the auditor's role assumes the league-auditor role in the Courtside account and becomes a session there: its identity policy and the role's trust policy both allow. In pattern B, the auditor's role calls S3 directly and stays itself: its identity policy and the bucket policy both allow.</title>
+        <defs><marker id="iam-arrow-7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="d-arrowhead-accent"/></marker>
+        <marker id="iam-arrow-7b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="d-arrowhead"/></marker></defs>
+
+        <text x="10" y="18" class="d-title">Pattern A: assume a role in the other account</text>
+        <rect x="10" y="28" width="262" height="142" rx="8" class="d-zone"/>
+        <text x="22" y="46" class="d-muted">Auditor account 444455556666</text>
+        <rect x="28" y="58" width="186" height="70" rx="8" class="d-box"/>
+        <text x="40" y="82" class="d-title">Auditor role</text>
+        <text x="40" y="100" class="d-muted">identity policy allows</text>
+        <text x="40" y="116" class="d-mono">sts:AssumeRole</text>
+        <text x="28" y="152" class="d-allow">Yes 1: the caller's account</text>
+
+        <rect x="448" y="28" width="262" height="142" rx="8" class="d-zone"/>
+        <text x="460" y="46" class="d-muted">Courtside account 111122223333</text>
+        <rect x="462" y="58" width="140" height="70" rx="8" class="d-box-accent"/>
+        <text x="472" y="82" class="d-title">league-auditor</text>
+        <text x="472" y="100" class="d-muted">trust policy names</text>
+        <text x="472" y="116" class="d-muted">the auditor role</text>
+        <rect x="626" y="58" width="74" height="70" rx="8" class="d-box-allow"/>
+        <text x="663" y="90" text-anchor="middle" class="d-title">Vault</text>
+        <text x="663" y="108" text-anchor="middle" class="d-muted">S3</text>
+        <path class="d-line" d="M602 93H624" marker-end="url(#iam-arrow-7b)"/>
+        <text x="462" y="152" class="d-allow">Yes 2: the trust policy</text>
+
+        <path class="d-line-accent" d="M214 93H460" marker-end="url(#iam-arrow-7)"/>
+        <text x="360" y="83" text-anchor="middle" class="d-mono">sts:AssumeRole</text>
+        <text x="360" y="112" text-anchor="middle" class="d-muted">becomes their session</text>
+
+        <text x="10" y="206" class="d-title">Pattern B: a resource-based policy names the outside principal</text>
+        <rect x="10" y="216" width="262" height="142" rx="8" class="d-zone"/>
+        <text x="22" y="234" class="d-muted">Auditor account 444455556666</text>
+        <rect x="28" y="246" width="186" height="70" rx="8" class="d-box"/>
+        <text x="40" y="270" class="d-title">Auditor role</text>
+        <text x="40" y="288" class="d-muted">identity policy allows</text>
+        <text x="40" y="304" class="d-mono">s3:GetObject</text>
+        <text x="28" y="340" class="d-allow">Yes 1: the caller's account</text>
+
+        <rect x="448" y="216" width="262" height="142" rx="8" class="d-zone"/>
+        <text x="460" y="234" class="d-muted">Courtside account 111122223333</text>
+        <rect x="500" y="246" width="200" height="70" rx="8" class="d-box-allow"/>
+        <text x="512" y="270" class="d-title">Vault (S3 bucket)</text>
+        <text x="512" y="288" class="d-muted">bucket policy names</text>
+        <text x="512" y="304" class="d-muted">the auditor role</text>
+        <text x="462" y="340" class="d-allow">Yes 2: the bucket policy</text>
+
+        <path class="d-line-accent" d="M214 281H498" marker-end="url(#iam-arrow-7)"/>
+        <text x="360" y="271" text-anchor="middle" class="d-mono">s3:GetObject</text>
+        <text x="360" y="300" text-anchor="middle" class="d-muted">keeps its own permissions</text>
+      </svg>
+      </div>
+      <figcaption>In both patterns the first yes is an identity-based policy in the caller's account and the second is a resource-based policy in the other account. In pattern A that resource-based policy is a role's trust policy.</figcaption>
+    </figure>
+
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>A: assume a role over there</th><th>B: resource-based policy</th></tr></thead>
+      <tbody>
+        <tr><th>Who you are during the call</th><td>A session of their role. Your own permissions do not apply to requests made as that session.</td><td>Yourself. You keep everything you already had.</td></tr>
+        <tr><th>Works with</th><td>Every service, because the role's permissions policy can cover anything.</td><td>Only resources that support a resource-based policy: S3 buckets, SQS queues, SNS topics, KMS keys, Lambda functions, Secrets Manager secrets and others.</td></tr>
+        <tr><th>One call that touches both accounts</th><td>Awkward. The session has the role's permissions in their account and none in yours.</td><td>Natural. One principal holds permissions on both sides at once.</td></tr>
+        <tr><th>Where permissions are managed</th><td>In one place, the role's policies, for many resources.</td><td>Resource by resource.</td></tr>
+      </tbody>
+    </table></div>
+
+    <p>The third row is the one the exam likes. Suppose the auditor must copy playbooks from Courtside's vault into an archive bucket in the auditor's own account. A copy is a single S3 request that needs read access to the source and write access to the destination. With pattern B, the auditor's role has both: its own write access at home, plus read access granted by the vault's bucket policy. With pattern A, the <code>league-auditor</code> session can read the vault but has no rights in the auditor's account.</p>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>If the caller needs its own permissions and the other account's in the same request, use a resource-based policy. If the resource does not support one, or you want one place to manage access to many resources, use a role.</p></div>
+
+    <p>Two refinements make pattern B easier to live with. Naming the other account, <code>arn:aws:iam::444455556666:root</code>, instead of one role delegates the choice of identities to that account's administrators, which is looser but survives their reorganizations. And inside an organization, <code>"Principal": "*"</code> with a condition on <code>aws:PrincipalOrgID</code> grants to every account in the organization without listing any.</p>
+
+    <h3>The confused deputy, and what ExternalId is for</h3>
+    <p>Courtside buys a statistics service from a vendor. The vendor runs in its own AWS account, <code>999988887777</code>, and reads data from each customer by assuming a role in that customer's account. Courtside creates such a role and tells the vendor its ARN. The vendor is now a <em>deputy</em>: it holds the power to act in many customers' accounts.</p>
+    <p>The attack needs no stolen credentials. Another customer of the same vendor signs up and, when asked "which role should we use in your account?", types in <em>Courtside's</em> role ARN. Role ARNs are not secret. If the vendor assumes whatever ARN a customer supplies, it will read Courtside's data and show it to the attacker. The vendor was not hacked. It was confused about whose behalf it was acting on.</p>
+    <p>The fix is a value that ties each role to the right customer. The vendor generates a unique <strong>external ID</strong> for each customer and always sends that customer's ID when it assumes a role for them. Courtside's trust policy accepts the call only if it carries Courtside's ID:</p>
+<pre data-lang="json"><code>{
+  "Effect": "Allow",
+  "Principal": { "AWS": "arn:aws:iam::999988887777:root" },
+  "Action": "sts:AssumeRole",
+  "Condition": { "StringEquals": { <span class="hl">"sts:ExternalId": "courtside-7f3a91"</span> } }
+}</code></pre>
+    <p>When the attacker's tenant triggers the vendor to assume Courtside's role, the vendor sends the attacker's external ID, the condition fails, and the call is refused. The external ID is not a password, and it does not need to be secret. Its job is to bind a request to the customer it is made for, which is why the vendor chooses it and not the customer.</p>
+    <p>Use an external ID when a third party assumes roles for many customers. Between accounts you own yourself, there is no deputy to confuse and it adds nothing. The same problem exists when the deputy is an AWS service writing into your resource, such as CloudTrail delivering logs to your bucket. There the fix is a condition on <code>aws:SourceArn</code> or <code>aws:SourceAccount</code> in the resource-based policy.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>A bucket policy in account B allows a role in account A to read objects. The role has no S3 permissions of its own. Can it read?</summary>
+        <div class="reveal-body"><p>No. Account B has said yes, but across accounts account A must say yes too, with an identity-based policy on the role that allows the action on that bucket. In a single account the same bucket policy would have been enough.</p></div></details>
+      <details class="reveal"><summary>When is a resource-based policy the better way to grant cross-account access than a role?</summary>
+        <div class="reveal-body"><p>When the caller needs its own permissions and the other account's in the same request, as when copying objects between buckets in two accounts, because it keeps its identity. The condition is that the resource supports a resource-based policy at all.</p></div></details>
+      <details class="reveal"><summary>What does an external ID protect against, and who should generate it?</summary>
+        <div class="reveal-body"><p>It protects against the confused deputy problem: a third party that acts for many customers being tricked by one customer into using a role that belongs to another. The third party generates a unique ID for each customer and sends it on every <code>AssumeRole</code> call, and the customer's trust policy requires it in a condition on <code>sts:ExternalId</code>.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="abac">ABAC: one policy for every team</h2>
+    <p>There are two ways to give four teams access to their own playbooks.</p>
+    <p><strong>Role-based access control (RBAC)</strong> creates one role, or one policy, for each job. Courtside would have <code>falcons-access</code>, <code>comets-access</code>, <code>tide-access</code> and <code>pioneers-access</code>, each with a policy that spells out that team's prefix. It is easy to read. It also means that every new team needs a new role and a new policy, and four nearly identical policies will drift apart the first time someone fixes a bug in only one of them.</p>
+    <p><strong>Attribute-based access control (ABAC)</strong> writes the rule once, in terms of an attribute: "you may read the prefix that matches your <code>team</code> tag". Who you are is settled by the tag you carry, not by which policy you were given.</p>
+
+    <h3>Where the attribute comes from</h3>
+    <ul>
+      <li><strong>Principal tags</strong> are tags attached to an IAM user or role.</li>
+      <li><strong>Session tags</strong> are passed when a role is assumed: as a parameter of <code>AssumeRole</code>, or as attributes in the SAML assertion or OIDC token when people sign in through federation. A session tag overrides a tag of the same name on the role.</li>
+    </ul>
+    <p>Both show up in the request context under the same key, <code>aws:PrincipalTag/<em>key</em></code>, so a policy does not need to know which kind it is reading. In the lab, the locker-room door passes <code>team=falcons</code> or <code>team=comets</code> as a session tag on the single role <code>team-access</code>.</p>
+
+    <figure class="diagram">
+      <div class="iam-scroll">
+      <svg viewBox="0 0 720 240" role="img" aria-labelledby="fig-abac-title">
+        <title id="fig-abac-title">Two sessions of the same role carry different team tags. One policy with the variable aws:PrincipalTag/team resolves to teams/falcons/* for the Falcons session and to teams/comets/* for the Comets session.</title>
+        <defs><marker id="iam-arrow-8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="d-arrowhead-accent"/></marker></defs>
+        <rect x="10" y="24" width="196" height="64" rx="8" class="d-box"/>
+        <text x="22" y="48" class="d-title">Falcons coach session</text>
+        <text x="22" y="70" class="d-mono">team=falcons</text>
+        <rect x="10" y="152" width="196" height="64" rx="8" class="d-box"/>
+        <text x="22" y="176" class="d-title">Comets scout session</text>
+        <text x="22" y="198" class="d-mono">team=comets</text>
+
+        <rect x="250" y="76" width="256" height="88" rx="8" class="d-box-accent"/>
+        <text x="264" y="100" class="d-title">One policy on team-access</text>
+        <text x="264" y="120" class="d-muted">Resource ends with</text>
+        <text x="264" y="142" class="d-mono">teams/${aws:PrincipalTag/team}/*</text>
+
+        <rect x="552" y="24" width="158" height="64" rx="8" class="d-box-allow"/>
+        <text x="564" y="48" class="d-mono">teams/falcons/*</text>
+        <text x="564" y="70" class="d-muted">Falcons session only</text>
+        <rect x="552" y="152" width="158" height="64" rx="8" class="d-box-allow"/>
+        <text x="564" y="176" class="d-mono">teams/comets/*</text>
+        <text x="564" y="198" class="d-muted">Comets session only</text>
+
+        <path class="d-line-accent" d="M206 56L248 98" marker-end="url(#iam-arrow-8)"/>
+        <path class="d-line-accent" d="M506 98L550 56" marker-end="url(#iam-arrow-8)"/>
+        <path class="d-line-accent" d="M206 184L248 142" marker-end="url(#iam-arrow-8)"/>
+        <path class="d-line-accent" d="M506 142L550 184" marker-end="url(#iam-arrow-8)"/>
+        <text x="378" y="192" text-anchor="middle" class="d-muted">Same role, same policy.</text>
+        <text x="378" y="208" text-anchor="middle" class="d-muted">The tag picks the prefix.</text>
+      </svg>
+      </div>
+      <figcaption>The policy never mentions a team by name. The Comets session cannot read <code>teams/falcons/</code> because, for that session, the statement's resource simply is not that path.</figcaption>
+    </figure>
+
+<pre data-lang="json"><code>{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ListOwnTeamPrefix",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::courtside-vault",
+      "Condition": { "StringLike": { "s3:prefix": "teams/<span class="hl">${aws:PrincipalTag/team}</span>/*" } }
+    },
+    {
+      "Sid": "ReadOwnTeamObjects",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::courtside-vault/teams/<span class="hl">${aws:PrincipalTag/team}</span>/*"
+    }
+  ]
+}</code></pre>
+    <p>Notice the two ARNs again: listing is an action on the bucket, narrowed by a condition on the prefix, and reading is an action on objects.</p>
+
+    <h3>Why it scales, and what it costs</h3>
+    <div class="table-wrap"><table class="compare">
+      <thead><tr><th></th><th>RBAC</th><th>ABAC</th></tr></thead>
+      <tbody>
+        <tr><th>A new team joins</th><td>Create a role and a policy for it.</td><td>Start using a new tag value. No policy changes.</td></tr>
+        <tr><th>A rule changes for everyone</th><td>Edit every team's policy the same way.</td><td>Edit one policy.</td></tr>
+        <tr><th>Auditing</th><td>"What does this role allow?" Read its policy.</td><td>"Who can end up with which tag?" Read the trust policy and whoever issues the tags.</td></tr>
+        <tr><th>What you must protect</th><td>Who can edit policies and who can assume each role.</td><td>All of that, plus who can set or pass the tags.</td></tr>
+      </tbody>
+    </table></div>
+    <p>The last row is the precondition, and it is easy to overlook. Under ABAC the tag is the key to the vault. The policy will faithfully serve the Falcons' playbook to any session tagged <code>team=falcons</code>, without asking how the session came by that tag. So you must control three things:</p>
+    <ul>
+      <li>who can tag IAM users and roles, through <code>iam:TagUser</code> and <code>iam:TagRole</code>;</li>
+      <li>who can pass session tags. Passing any session tag requires the role's trust policy to allow <code>sts:TagSession</code>, and that statement is where you restrict which keys and values are acceptable;</li>
+      <li>who can assume the role at all.</li>
+    </ul>
+<pre data-lang="json"><code>{
+  "Effect": "Allow",
+  "Principal": { "AWS": "arn:aws:iam::111122223333:role/locker-room-door-role" },
+  "Action": ["sts:AssumeRole", "sts:TagSession"],
+  "Condition": {
+    "StringEquals": { "aws:RequestTag/team": ["falcons", "comets", "tide", "pioneers"] },
+    "ForAllValues:StringEquals": { "aws:TagKeys": ["team"] }
+  }
+}</code></pre>
+    <p>This trust policy lets only the door assume the role, requires a <code>team</code> tag with one of four values, and refuses any other tag key. It cannot decide <em>which</em> team a caller really belongs to. That is the door's job, and the door must derive the value from something it has verified, never from a field the caller typed. One of the break-ins in the lab is a forged session tag.</p>
+    <p>Two practical notes. Session tags can be passed through the CLI, the API and federation, but not through the console's Switch Role feature. And IAM Identity Center can pass attributes of your workforce users as session tags, which is how ABAC usually reaches people. That is on the next page.</p>
+
+    <div class="callout rule"><span class="label">Rule to keep</span><p>When a scenario says that permissions must keep working as teams or projects are added, "without updating policies", the answer is ABAC: tag the principals and compare <code>aws:PrincipalTag</code> with the resource's name or tags. In practice you combine the two models: a few coarse roles for the kind of job, and attributes for the fine slice.</p></div>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>When is ${aws:PrincipalTag/team} replaced by a value, and what happens if the session has no team tag?</summary>
+        <div class="reveal-body"><p>It is replaced each time a request is evaluated, with the value of the caller's <code>team</code> tag from the request context. With no such tag, the variable has no value, the resource in the statement matches nothing, and the statement grants nothing.</p></div></details>
+      <details class="reveal"><summary>Under ABAC, why is control over sts:TagSession as important as control over the policy itself?</summary>
+        <div class="reveal-body"><p>Because the policy trusts the tag completely. Anyone who can assume the role and pass <code>team=falcons</code> gets the Falcons' prefix. The policy can be perfect and still hand out the wrong data if the wrong party can choose the tag.</p></div></details>
+      <details class="reveal"><summary>The Pioneers join the league. What has to change under RBAC, and what under ABAC?</summary>
+        <div class="reveal-body"><p>Under RBAC: a new role and a new policy naming <code>teams/pioneers/</code>. Under ABAC: nothing in the permissions policy. Pioneers sessions carry <code>team=pioneers</code>, and the one existing statement resolves to their prefix. If the trust policy lists the accepted tag values, <code>pioneers</code> must be on that list.</p></div></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="in-the-lab">In the lab</h2>
+    <p>The <a href="lab.html">lab</a> turns this page into something you can break. You build the playbook vault: an S3 bucket with objects under <code>teams/&lt;team&gt;/</code> and a DynamoDB table that indexes them. The lab gives you the locker-room door, a Python Lambda function that assumes <code>team-access</code> with a <code>team</code> session tag, so that one policy serves every team; you write the policies that make it safe. You add a <code>league-office</code> role that reads everything and a <code>league-auditor</code> role that is assumed from another account.</p>
+    <p>Then comes the heist. A scout from the Comets tries six ways to read the Falcons' playbook. Each one works at first, and each is closed with a different mechanism from this page.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Break-in</th><th>The hole</th><th>What closes it</th><th>Read again</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>An identity policy whose <code>Resource</code> wildcard is too wide</td><td>A narrower ARN, or a policy variable</td><td><a href="#policy-anatomy">Anatomy of a policy</a></td></tr>
+        <tr><td>2</td><td>A bucket policy that grants to a role with no S3 permissions of its own</td><td>Understanding the same-account union, then removing the grant</td><td><a href="#evaluation">How a decision is made</a></td></tr>
+        <tr><td>3</td><td>A trust policy that lets anyone in the account assume the coach role</td><td>A trust policy that names the one intended principal</td><td><a href="#roles-sts">Roles and STS</a></td></tr>
+        <tr><td>4</td><td>A forged session tag, because the trust policy does not constrain <code>sts:TagSession</code></td><td>Conditions on the tag keys and values</td><td><a href="#abac">ABAC</a></td></tr>
+        <tr><td>5</td><td>A role that can edit its own policy</td><td>A permissions boundary</td><td><a href="#policy-types">Six policy types</a></td></tr>
+        <tr><td>6</td><td>A compromised administrator in the member account</td><td>An SCP, the only control the account's own administrators cannot remove</td><td><a href="#policy-types">Six policy types</a> and the next page</td></tr>
+      </tbody>
+    </table></div>
+    <p>Before the lab, read <a href="multi-account.html">the next page</a> for the organization-level half of the story: Organizations and SCP inheritance, RCPs, Control Tower, IAM Identity Center, federation and root-user hygiene. The <a href="decisions.html">decision guides</a> then turn both pages into quick choices and list the exam traps.</p>
+
+    <div class="check-yourself">
+      <h3>Check yourself</h3>
+      <details class="reveal"><summary>Break-in 3: the coach role's trust policy names the account, arn:aws:iam::111122223333:root, as its principal. Who can assume the role?</summary>
+        <div class="reveal-body"><p>Any principal in that account whose own identity policy allows <code>sts:AssumeRole</code> on the role. Naming the account delegates the decision to every identity policy in it, and a broad statement such as <code>sts:*</code> on <code>"Resource": "*"</code> is enough to get in. Naming the one intended principal in the trust policy removes the delegation.</p></div></details>
+      <details class="reveal"><summary>Break-in 6: why can't a permissions boundary or a bucket policy stop a compromised administrator of the account, when an SCP can?</summary>
+        <div class="reveal-body"><p>An administrator of the account can edit or remove anything that lives in the account: boundaries, bucket policies, their own identity policies. An SCP is attached in the organization's management account, outside their reach, and it limits every principal in the member account, including its root user.</p></div></details>
+    </div>
+  </section>
+</main>
+<script src="../../assets/course.js"></script>
+<script src="../../assets/app.js"></script>
+<script>
+/* Page-local behaviour for the IAM concepts page: the decision simulator and the AssumeRole stepper.
+   Plain ES5-style script, no dependencies. All state lives in closures. */
+(function () {
+  "use strict";
+
+  function byId(id) { return document.getElementById(id); }
+  function each(list, fn) { Array.prototype.forEach.call(list, fn); }
+  function make(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+  function joinList(items) {
+    if (items.length === 1) return items[0];
+    return items.slice(0, -1).join(", ") + " and " + items[items.length - 1];
+  }
+
+  /* @eval-start: pure policy-evaluation model, no DOM access */
+  var GATE = {
+    deny: "Explicit deny, in any policy",
+    rcp: "RCP on the resource's account",
+    scp: "SCP on the caller's account",
+    res: "Resource-based policy",
+    id: "Identity-based policy",
+    pb: "Permissions boundary",
+    sp: "Session policy"
+  };
+
+  /* s: { caller: user|session, where: same|cross, scp: na|allow|noallow|deny,
+          identity: allow|silent|deny, boundary: none|allow|silent|deny,
+          session: none|allow|silent|deny, resource: none|allow|deny,
+          names: user|role|rolesession, rcp: none|deny }
+     returns { kind: allow|explicit|implicit, why: string, gates: [...] } */
+  function evaluate(s) {
+    var isSession = s.caller === "session";
+    var sess = isSession ? s.session : "none";
+    var entity = isSession ? "role" : "user";
+    var gates = [];
+    var out = { kind: "", why: "", gates: gates };
+
+    function add(key, status, text, decides) {
+      gates.push({ name: GATE[key], status: status, text: text, decides: !!decides });
+    }
+    function skipAll(keys, text) {
+      for (var i = 0; i < keys.length; i++) add(keys[i], "skip", text);
+    }
+    function finish(kind, why) { out.kind = kind; out.why = why; return out; }
+
+    function scpGate() {
+      if (s.scp === "na") {
+        add("scp", "na", "The caller's account is the management account, or it is not in an organization, so no SCP applies to its principals.");
+        return true;
+      }
+      if (s.scp === "allow") {
+        add("scp", "pass", "The SCPs that cover the account allow this action. That grants nothing. It only means the organization does not stand in the way.");
+        return true;
+      }
+      add("scp", "fail", "No SCP that covers the account allows this action. Every principal in the account is implicitly denied it, administrators included.", true);
+      return false;
+    }
+    function boundaryGate() {
+      if (s.boundary === "none") {
+        add("pb", "na", "No permissions boundary is attached to the " + entity + ".");
+        return true;
+      }
+      if (s.boundary === "allow") {
+        add("pb", "pass", "The boundary includes this action, so it does not get in the way. It grants nothing by itself.");
+        return true;
+      }
+      add("pb", "fail", "The boundary does not include this action. A boundary is a cap: whatever it leaves out is implicitly denied, whatever else is granted.", true);
+      return false;
+    }
+    function sessionGate() {
+      if (!isSession) {
+        add("sp", "na", "An IAM user is not a session, so there is no session policy.");
+        return true;
+      }
+      if (sess === "none") {
+        add("sp", "na", "No session policy was passed when the role was assumed, so the session keeps everything the role has.");
+        return true;
+      }
+      if (sess === "allow") {
+        add("sp", "pass", "The session policy includes this action, so it does not get in the way. It grants nothing by itself.");
+        return true;
+      }
+      add("sp", "fail", "The session policy passed when the role was assumed does not include this action. This session cannot use it, although the role could.", true);
+      return false;
+    }
+    /* Used when a resource-based policy granted directly to the user or the session. */
+    function boundaryBypassed(target) {
+      if (s.boundary === "none") add("pb", "na", "No permissions boundary is attached to the " + entity + ".");
+      else if (s.boundary === "allow") add("pb", "skip", "Includes the action, but it was not needed: a boundary does not cap a resource-based grant made directly to the " + target + ".");
+      else add("pb", "skip", "Leaves the action out, and here that does not matter: an implicit deny in a boundary does not limit a resource-based grant made directly to the " + target + ". Only an explicit Deny in the boundary would stop it.");
+    }
+    function sessionBypassed() {
+      if (!isSession) add("sp", "na", "An IAM user is not a session, so there is no session policy.");
+      else if (sess === "none") add("sp", "na", "No session policy was passed when the role was assumed.");
+      else if (sess === "allow") add("sp", "skip", "Includes the action, but it was not needed: a session policy does not cap a resource-based grant made directly to the session.");
+      else add("sp", "skip", "Leaves the action out, and here that does not matter: an implicit deny in a session policy does not limit a resource-based grant made directly to the session. Only an explicit Deny would stop it.");
+    }
+
+    function evaluateSame() {
+      var target, why;
+      add("rcp", "pass", "No RCP restricts this action on the resource. (RCPs exist only for member accounts of an organization.)");
+      if (!scpGate()) {
+        skipAll(["res", "id", "pb", "sp"], "Not evaluated. The SCP already decided.");
+        return finish("implicit", "Implicitly denied by the SCP: the organization does not allow this action for principals in this account, whatever their own policies say.");
+      }
+
+      if (s.resource === "allow") {
+        if (!isSession || s.names === "rolesession") {
+          target = isSession ? "role session" : "IAM user";
+          add("res", "pass", "The policy allows the action and names the " + target + "'s ARN. Within one account that is a grant made directly to the " + target + ", and it is enough by itself.", true);
+          add("id", "skip", s.identity === "allow" ? "Also allows the action, but it was not needed." : "Silent, and that does not matter: the resource-based policy already granted access.");
+          boundaryBypassed(target);
+          sessionBypassed();
+          return finish("allow", "Allowed: the resource-based policy grants directly to the " + target + " in the same account, and nothing denies.");
+        }
+        add("res", "pass", "The policy allows the action and names the role's ARN. That supplies the grant. But a grant to the role, as opposed to the session, is still capped by the role's permissions boundary and by any session policy.");
+        if (s.identity === "allow") add("id", "pass", "Also allows the action. Either grant would have been enough.");
+        else add("id", "skip", "Silent, and that does not matter: the resource-based policy supplies the grant.");
+        if (!boundaryGate()) {
+          skipAll(["sp"], "Not evaluated. The permissions boundary already decided.");
+          return finish("implicit", "Implicitly denied by the permissions boundary. The resource-based policy names the role, and a grant to the role is still capped by the role's boundary.");
+        }
+        if (!sessionGate()) {
+          return finish("implicit", "Implicitly denied by the session policy. The resource-based policy names the role, and a grant to the role is still capped by the session policy.");
+        }
+        why = "Allowed: the resource-based policy names the role and supplies the grant, and no boundary or session policy leaves the action out.";
+        if (s.identity !== "allow") why += " The identity-based policy did not need to say anything.";
+        return finish("allow", why);
+      }
+
+      add("res", "silent", "No resource-based policy mentions this request, so the grant has to come from the identity side.");
+      if (s.identity !== "allow") {
+        add("id", "fail", "No identity-based policy allows the action, and nothing else granted it. With no grant anywhere, the default applies: implicit deny.", true);
+        skipAll(["pb", "sp"], "Not evaluated. There is no grant to cap.");
+        why = "Implicitly denied: no policy grants this action.";
+        if (s.boundary === "allow" || sess === "allow") why += " A boundary or session policy that includes the action does not help, because those policy types never grant.";
+        return finish("implicit", why);
+      }
+      add("id", "pass", "An identity-based policy attached to the " + entity + " allows the action. This is the grant.");
+      if (!boundaryGate()) {
+        skipAll(["sp"], "Not evaluated. The permissions boundary already decided.");
+        return finish("implicit", "Implicitly denied by the permissions boundary: the grant exists, but it lies outside the cap. Effective permissions are the intersection of the two.");
+      }
+      if (!sessionGate()) {
+        return finish("implicit", "Implicitly denied by the session policy: the role has the permission, but this session was created without it.");
+      }
+      return finish("allow", "Allowed: the identity-based policy grants the action, and every limit that applies lets it through.");
+    }
+
+    function evaluateCross() {
+      var missing = [];
+      var named = !isSession ? "IAM user" : (s.names === "rolesession" ? "role session" : "role");
+      var resourceOk = s.resource === "allow";
+
+      gates.push({ group: "Evaluation 1: in the caller's account" });
+      if (!scpGate()) missing.push("its SCP does not allow the action");
+      if (s.identity === "allow") {
+        add("id", "pass", "An identity-based policy attached to the " + entity + " allows the action on the resource in the other account. This is the caller's account saying yes.");
+      } else {
+        add("id", "fail", "No identity-based policy in the caller's account allows the action. Across accounts this is required, whatever the resource-based policy says.", true);
+        missing.push("no identity-based policy allows the action");
+      }
+      if (!boundaryGate()) missing.push("the permissions boundary leaves the action out");
+      if (!sessionGate()) missing.push("the session policy leaves the action out");
+
+      gates.push({ group: "Evaluation 2: in the resource's account" });
+      add("rcp", "pass", "No RCP restricts this action on the resource.");
+      if (resourceOk) {
+        add("res", "pass", "The policy allows the action and names the outside " + named + ". Across accounts that is necessary but never sufficient. Unlike the same-account case, it makes no difference whether the policy names the user, the role or the session.");
+      } else {
+        add("res", "fail", "No resource-based policy lets this outside principal in. The resource's owner has not said yes.", true);
+      }
+
+      if (!missing.length && resourceOk) {
+        return finish("allow", "Allowed: both accounts said yes. The caller's account lets the request out, and the resource's account lets it in.");
+      }
+      if (missing.length && resourceOk) {
+        return finish("implicit", "Implicitly denied: the caller's side is missing (" + joinList(missing) + "). The resource-based policy opened the door, but the caller's own account never allowed the request.");
+      }
+      if (!missing.length) {
+        return finish("implicit", "Implicitly denied: the resource's side is missing. The caller is allowed to ask, but no resource-based policy in the other account lets it in.");
+      }
+      return finish("implicit", "Implicitly denied: neither account said yes.");
+    }
+
+    /* Rule 1: one explicit deny, in any of the six policy types, is final. */
+    var denies = [];
+    if (s.rcp === "deny") denies.push("the RCP");
+    if (s.scp === "deny") denies.push("the SCP");
+    if (s.resource === "deny") denies.push("the resource-based policy");
+    if (s.identity === "deny") denies.push("the identity-based policy");
+    if (s.boundary === "deny") denies.push("the permissions boundary");
+    if (sess === "deny") denies.push("the session policy");
+    if (denies.length) {
+      add("deny", "fail", "A Deny statement in " + joinList(denies) + " matches this request. One explicit deny anywhere is final: no Allow in any other policy can override it.", true);
+      skipAll(["rcp", "scp", "res", "id", "pb", "sp"], "Not evaluated. The explicit deny already decided.");
+      return finish("explicit", "Denied by an explicit deny in " + joinList(denies) + ". Nothing else was consulted.");
+    }
+    add("deny", "pass", "No policy contains a Deny statement that matches. From here on the request needs a grant and must pass every limit.");
+
+    return s.where === "cross" ? evaluateCross() : evaluateSame();
+  }
+  /* @eval-end */
+
+  /* ---------- Decision simulator ---------- */
+  function initSimulator() {
+    var root = byId("iam-sim");
+    if (!root) return;
+
+    var DEFAULTS = { caller: "session", where: "same", scp: "na", identity: "allow", boundary: "none", session: "none", resource: "none", names: "role", rcp: "none" };
+    var PRESETS = {
+      "grant-by-bucket": {
+        story: "Break-in 2 in the lab. The scout's role has no S3 permissions of its own, but the vault's bucket policy names that role. Same account, so one grant is enough.",
+        state: { identity: "silent", resource: "allow", names: "role" }
+      },
+      "scp-no-allow": {
+        story: "The role has AdministratorAccess, but its account sits under SCPs whose Allow statements do not cover this action.",
+        state: { scp: "noallow", identity: "allow" }
+      },
+      "boundary": {
+        story: "A role edited its own identity policy to add s3:*. Its permissions boundary does not include S3.",
+        state: { identity: "allow", boundary: "silent" }
+      },
+      "cross-one-side": {
+        story: "The vault's bucket policy names a role in another account. Nobody in that account gave the role an identity policy for the vault.",
+        state: { where: "cross", identity: "silent", resource: "allow", names: "role" }
+      },
+      "explicit-deny": {
+        story: "The caller has AdministratorAccess. The bucket policy has a Deny statement that matches the request, for example because it did not use TLS.",
+        state: { identity: "allow", resource: "deny" }
+      }
+    };
+    var PILL = { pass: "Pass", fail: "Fail", na: "N/A", skip: "Skipped", silent: "Silent" };
+    var VERDICT = { allow: "Allowed", explicit: "Denied — explicit", implicit: "Denied — implicit" };
+    var HINT = "Pick a scenario, or set the switches yourself.";
+
+    var state = {};
+    var story = "";
+    var activePreset = "";
+    var segs = root.querySelectorAll(".iam-seg[data-key]");
+    var presetButtons = root.querySelectorAll("button[data-preset]");
+    var elStory = byId("iam-sim-story");
+    var elRequest = byId("iam-sim-request");
+    var elVerdict = byId("iam-sim-verdict");
+    var elWhy = byId("iam-sim-why");
+    var elTrace = byId("iam-sim-trace");
+    var ctlNames = byId("iam-ctl-names");
+    var sessionNote = byId("iam-session-note");
+
+    function load(values) {
+      var key;
+      state = {};
+      for (key in DEFAULTS) if (DEFAULTS.hasOwnProperty(key)) state[key] = DEFAULTS[key];
+      if (values) for (key in values) if (values.hasOwnProperty(key)) state[key] = values[key];
+    }
+
+    function normalise() {
+      if (state.caller === "user") {
+        state.session = "none";
+        state.names = "user";
+      } else if (state.names === "user") {
+        state.names = "role";
+      }
+    }
+
+    function renderTrace(gates) {
+      while (elTrace.firstChild) elTrace.removeChild(elTrace.firstChild);
+      each(gates, function (gate) {
+        var li, body, name;
+        if (gate.group) {
+          elTrace.appendChild(make("li", "iam-group", gate.group));
+          return;
+        }
+        li = make("li", gate.decides ? "is-decider" : "");
+        li.appendChild(make("span", "iam-pill is-" + gate.status, PILL[gate.status]));
+        body = make("span");
+        name = make("span", "iam-gate", gate.name);
+        if (gate.decides) name.appendChild(make("span", "iam-decides", "decides"));
+        body.appendChild(name);
+        body.appendChild(document.createTextNode(gate.text));
+        li.appendChild(body);
+        elTrace.appendChild(li);
+      });
+    }
+
+    function render() {
+      var isSession, result;
+      normalise();
+      isSession = state.caller === "session";
+
+      each(segs, function (seg) {
+        var key = seg.getAttribute("data-key");
+        each(seg.querySelectorAll("button"), function (btn) {
+          btn.setAttribute("aria-pressed", String(btn.getAttribute("data-val") === state[key]));
+          if (key === "session") btn.disabled = !isSession;
+          if (key === "names") btn.hidden = (btn.getAttribute("data-for") === "user") === isSession;
+        });
+      });
+      each(presetButtons, function (btn) {
+        var name = btn.getAttribute("data-preset");
+        if (name !== "reset") btn.setAttribute("aria-pressed", String(name === activePreset));
+      });
+      ctlNames.hidden = state.resource !== "allow";
+      sessionNote.hidden = isSession;
+
+      result = evaluate(state);
+      elStory.textContent = story || HINT;
+      elRequest.textContent = (isSession ? "A role session" : "An IAM user") + " requests an action on a resource in " +
+        (state.where === "cross" ? "another account." : "the same account.");
+      elVerdict.className = "iam-verdict is-" + result.kind;
+      elVerdict.textContent = VERDICT[result.kind];
+      elWhy.textContent = result.why;
+      renderTrace(result.gates);
+    }
+
+    root.addEventListener("click", function (ev) {
+      var node = ev.target;
+      var preset, seg;
+      while (node && node !== root && node.nodeName !== "BUTTON") node = node.parentNode;
+      if (!node || node === root || node.disabled) return;
+
+      preset = node.getAttribute("data-preset");
+      if (preset) {
+        if (preset === "reset" || !PRESETS[preset]) {
+          load(null); story = ""; activePreset = "";
+        } else {
+          load(PRESETS[preset].state); story = PRESETS[preset].story; activePreset = preset;
+        }
+        render();
+        return;
+      }
+      seg = node.parentNode;
+      if (!seg || !seg.getAttribute || !seg.getAttribute("data-key")) return;
+      state[seg.getAttribute("data-key")] = node.getAttribute("data-val");
+      story = "";
+      activePreset = "";
+      render();
+    });
+
+    load(null);
+    render();
+  }
+
+  /* ---------- AssumeRole stepper ---------- */
+  function initStepper() {
+    var root = byId("iam-stepper");
+    if (!root) return;
+    var panels = root.querySelectorAll(".iam-step-panel");
+    var highlights = root.querySelectorAll(".iam-hl");
+    var dots = root.querySelectorAll(".iam-step-dots button");
+    var back = byId("iam-step-back");
+    var next = byId("iam-step-next");
+    var count = byId("iam-step-count");
+    var total = panels.length;
+    var current = 0;
+
+    function show(index) {
+      current = Math.max(0, Math.min(total - 1, index));
+      each(panels, function (panel, i) { panel.hidden = i !== current; });
+      each(highlights, function (group) {
+        var steps = " " + (group.getAttribute("data-steps") || "") + " ";
+        var on = steps.indexOf(" " + (current + 1) + " ") !== -1;
+        group.setAttribute("class", on ? "iam-hl is-on" : "iam-hl");
+      });
+      each(dots, function (dot, i) {
+        if (i === current) dot.setAttribute("aria-current", "step");
+        else dot.removeAttribute("aria-current");
+      });
+      back.disabled = current === 0;
+      next.disabled = current === total - 1;
+      count.textContent = "Step " + (current + 1) + " of " + total;
+    }
+
+    back.addEventListener("click", function () { show(current - 1); });
+    next.addEventListener("click", function () { show(current + 1); });
+    each(dots, function (dot, i) {
+      dot.addEventListener("click", function () { show(i); });
+    });
+
+    root.className += " iam-js";
+    show(0);
+  }
+
+  initSimulator();
+  initStepper();
+})();
+</script>
+</body>
+</html>

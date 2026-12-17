@@ -1,0 +1,5 @@
+{
+  "$comment": "Lab 7: shapes from src/lab07/standings/handler.py and the snapshot sync writes (tools/lab07.py). To preview the state before the first sync, point /api/standings at \"no-snapshot.json\".",
+  "/api/standings": "standings.json",
+  "/api/teams/{team}": "teams/{team}.json"
+}

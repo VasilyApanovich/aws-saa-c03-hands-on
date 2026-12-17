@@ -1,0 +1,28 @@
+{
+  "teams": [
+    {
+      "id": "falcons",
+      "name": "Falcons",
+      "short": "FAL",
+      "arena": "Ridgeline Dome"
+    },
+    {
+      "id": "comets",
+      "name": "Comets",
+      "short": "COM",
+      "arena": "Starfield Pavilion"
+    },
+    {
+      "id": "tide",
+      "name": "Tide",
+      "short": "TID",
+      "arena": "Harborfront Arena"
+    },
+    {
+      "id": "pioneers",
+      "name": "Pioneers",
+      "short": "PIO",
+      "arena": "Frontier Fieldhouse"
+    }
+  ]
+}

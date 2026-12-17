@@ -1,0 +1,28 @@
+[
+  {
+    "Sid": "DenyInsecureTransport",
+    "Effect": "Deny",
+    "Principal": "*",
+    "Action": "s3:*",
+    "Resource": [
+      "arn:aws:s3:::__SCOUTING_BUCKET__",
+      "arn:aws:s3:::__SCOUTING_BUCKET__/*"
+    ],
+    "Condition": { "Bool": { "aws:SecureTransport": "false" } }
+  },
+  {
+    "Sid": "ManagementAccountListsReports",
+    "Effect": "Allow",
+    "Principal": { "AWS": "arn:aws:iam::__MANAGEMENT_ACCOUNT__:root" },
+    "Action": "s3:ListBucket",
+    "Resource": "arn:aws:s3:::__SCOUTING_BUCKET__",
+    "Condition": { "StringLike": { "s3:prefix": "__REPORTS_PREFIX__*" } }
+  },
+  {
+    "Sid": "ManagementAccountReadsReports",
+    "Effect": "Allow",
+    "Principal": { "AWS": "arn:aws:iam::__MANAGEMENT_ACCOUNT__:root" },
+    "Action": "s3:GetObject",
+    "Resource": "arn:aws:s3:::__SCOUTING_BUCKET__/__REPORTS_PREFIX__*"
+  }
+]
