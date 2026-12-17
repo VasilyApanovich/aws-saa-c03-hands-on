@@ -13,7 +13,8 @@ and ran every lab in my own AWS account. It was my main study material, and I pa
 
 - **Read the course online:** https://vasilyapanovich.github.io/aws-saa-c03-hands-on/ (nothing to install)
 - **See what it teaches:** [the 14 modules and the exam domains they cover](#what-it-covers)
-- **Do the labs:** clone this repository, then follow [Run the labs](#run-the-labs)
+- **Do the labs, or customize the course:** clone this repository, then follow [Run the labs](#run-the-labs) or
+  [Read the course locally](#read-the-course-locally-no-aws-needed)
 
 ![The course hub: modules by week, with your progress](docs/img/hub.png)
 
@@ -72,6 +73,10 @@ python3 -m http.server 8765 --directory site
 Open http://localhost:8765. Progress (pages done, quiz history, your exam date) is saved in your browser's
 `localStorage` for that exact address, so always use the same host and port. The hub has
 **Export progress** and **Import progress** buttons to move it to another browser or address.
+
+**Make it your own.** The local copy is yours to change. Every page is a plain HTML file under `site/modules/`, so you
+can add your own notes, reword an explanation, or write new quiz questions in a module's `quiz-data.js`. Save the file
+and reload the page to see the change; there is no build step. `docs/authoring.md` describes how the pages are put together.
 
 Preview the Courtside web app with fixture data:
 
