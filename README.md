@@ -9,6 +9,12 @@ encryption, resilience, a data lake, cost controls).
 I built this course with [Claude Code](https://claude.com/claude-code) and the [Agent Toolkit for AWS](https://aws.amazon.com/products/developer-tools/agent-toolkit-for-aws/) to prepare for SAA-C03,
 and ran every lab in my own AWS account. It was my main study material, and I passed the exam in December 2026.
 
+## Start here
+
+- **Read the course online:** https://vasilyapanovich.github.io/aws-saa-c03-hands-on/ (nothing to install)
+- **See what it teaches:** [the 14 modules and the exam domains they cover](#what-it-covers)
+- **Do the labs:** clone this repository, then follow [Run the labs](#run-the-labs)
+
 ![The course hub: modules by week, with your progress](docs/img/hub.png)
 
 ## What is inside
@@ -55,7 +61,9 @@ and together they feed all four:
 This course was enough for me to pass. Your starting point will differ, so check your own readiness with timed
 practice exams from an independent question bank.
 
-## Read the course (no AWS needed)
+## Read the course locally (no AWS needed)
+
+The course is [online](https://vasilyapanovich.github.io/aws-saa-c03-hands-on/). To read your own copy, for example while you do the labs:
 
 ```bash
 python3 -m http.server 8765 --directory site
