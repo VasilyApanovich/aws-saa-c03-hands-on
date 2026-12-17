@@ -6,6 +6,12 @@
       "Effect": "Allow",
       "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
       "Resource": "arn:aws:logs:__REGION__:__ACCOUNT__:log-group:__LOG_GROUP__:*"
+    },
+    {
+      "Sid": "ReadAndScoreGames",
+      "Effect": "Allow",
+      "Action": ["dynamodb:Scan", "dynamodb:GetItem", "dynamodb:UpdateItem"],
+      "Resource": "arn:aws:dynamodb:__REGION__:__ACCOUNT__:table/__SCORES_TABLE__"
     }
   ]
 }

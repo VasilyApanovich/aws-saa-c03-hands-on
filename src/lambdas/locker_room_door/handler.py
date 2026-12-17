@@ -115,7 +115,15 @@ def presign_download(member, key):
     if not key:
         raise DoorError("Which object? Pass a key.")
 
-    s3 = boto3.client("s3", region_name=REGION, config=S3_CONFIG)  # the function's own identity
+    credentials = assume_team_access(member)
+    s3 = boto3.client(
+        "s3",
+        region_name=REGION,
+        config=S3_CONFIG,
+        aws_access_key_id=credentials["AccessKeyId"],
+        aws_secret_access_key=credentials["SecretAccessKey"],
+        aws_session_token=credentials["SessionToken"],
+    )
 
     url = s3.generate_presigned_url(
         "get_object",

@@ -5,12 +5,14 @@
       "Version": "$Latest"
     },
     "Overrides": [
-      { "InstanceType": "t4g.micro" }
+      { "InstanceType": "t4g.micro" },
+      { "InstanceType": "t4g.small" },
+      { "InstanceType": "t4g.medium" }
     ]
   },
   "InstancesDistribution": {
-    "OnDemandBaseCapacity": 2,
-    "OnDemandPercentageAboveBaseCapacity": 100,
-    "SpotAllocationStrategy": "lowest-price"
+    "OnDemandBaseCapacity": 1,
+    "OnDemandPercentageAboveBaseCapacity": 0,
+    "SpotAllocationStrategy": "price-capacity-optimized"
   }
 }

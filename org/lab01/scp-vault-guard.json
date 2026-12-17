@@ -5,7 +5,17 @@
       "Sid": "NobodyReadsPlaybooksDirectly",
       "Effect": "Deny",
       "Action": "s3:GetObject",
-      "Resource": "arn:aws:s3:::playbook-vault-*/teams/*"
+      "Resource": "arn:aws:s3:::playbook-vault-*/teams/*",
+      "Condition": {
+        "ArnNotLike": {
+          "aws:PrincipalArn": [
+            "arn:aws:iam::*:role/team-access",
+            "arn:aws:iam::*:role/league-office",
+            "arn:aws:iam::*:role/league-auditor",
+            "arn:aws:iam::*:role/heist-l*"
+          ]
+        }
+      }
     }
   ]
 }

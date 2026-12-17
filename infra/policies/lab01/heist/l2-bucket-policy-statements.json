@@ -4,6 +4,6 @@
     "Effect": "Allow",
     "Principal": { "AWS": "arn:aws:iam::__ACCOUNT__:role/heist-l2-scout" },
     "Action": "s3:GetObject",
-    "Resource": "arn:aws:s3:::__VAULT_BUCKET__/teams/*"
+    "Resource": "arn:aws:s3:::__VAULT_BUCKET__/teams/${aws:PrincipalTag/team}/*"
   }
 ]

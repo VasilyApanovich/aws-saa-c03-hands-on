@@ -5,7 +5,8 @@
       "Sid": "WhoMayBecomeTheCoach",
       "Effect": "Allow",
       "Principal": { "AWS": "arn:aws:iam::__ACCOUNT__:root" },
-      "Action": "sts:AssumeRole"
+      "Action": "sts:AssumeRole",
+      "Condition": { "StringEquals": { "aws:PrincipalTag/team": "falcons" } }
     }
   ]
 }

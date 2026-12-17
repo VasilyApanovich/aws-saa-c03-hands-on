@@ -9,5 +9,12 @@
       "arn:aws:s3:::__VAULT_BUCKET__/*"
     ],
     "Condition": { "Bool": { "aws:SecureTransport": "false" } }
+  },
+  {
+    "Sid": "MedicalStaysWithTheTeam",
+    "Effect": "Deny",
+    "Principal": { "AWS": "arn:aws:iam::__ACCOUNT__:role/league-office" },
+    "Action": "s3:GetObject",
+    "Resource": "arn:aws:s3:::__VAULT_BUCKET__/teams/*/medical/*"
   }
 ]

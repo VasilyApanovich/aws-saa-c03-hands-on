@@ -3,14 +3,14 @@
     "BudgetName": "courtside-sandbox",
     "BudgetType": "COST",
     "TimeUnit": "MONTHLY",
-    "BudgetLimit": {
-      "Amount": "__AMOUNT__",
-      "Unit": "USD"
+    "BudgetLimit": { "Amount": "10", "Unit": "USD" },
+    "FilterExpression": {
+      "Dimensions": { "Key": "LINKED_ACCOUNT", "Values": ["__SANDBOX_ACCOUNT__"] }
     },
-    "FilterExpression": {},
-    "Metrics": [
-      "UnblendedCost"
-    ]
+    "Metrics": ["UnblendedCost"]
   },
-  "Notifications": []
+  "Notifications": [
+    { "NotificationType": "ACTUAL", "ComparisonOperator": "GREATER_THAN", "Threshold": 80, "ThresholdType": "PERCENTAGE" },
+    { "NotificationType": "FORECASTED", "ComparisonOperator": "GREATER_THAN", "Threshold": 100, "ThresholdType": "PERCENTAGE" }
+  ]
 }

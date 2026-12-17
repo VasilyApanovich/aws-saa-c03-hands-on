@@ -5,7 +5,25 @@
       "Sid": "ReadPlaybooks",
       "Effect": "Allow",
       "Action": "s3:GetObject",
-      "Resource": "arn:aws:s3:::__VAULT_BUCKET__/teams/falcons/*"
+      "Resource": "arn:aws:s3:::__VAULT_BUCKET__/teams/${aws:PrincipalTag/team}/*"
+    },
+    {
+      "Sid": "ListOwnTeamPrefix",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::__VAULT_BUCKET__",
+      "Condition": {
+        "StringLike": { "s3:prefix": ["teams/${aws:PrincipalTag/team}/*"] }
+      }
+    },
+    {
+      "Sid": "ReadOwnTeamIndex",
+      "Effect": "Allow",
+      "Action": ["dynamodb:Query", "dynamodb:GetItem"],
+      "Resource": "arn:aws:dynamodb:__REGION__:__ACCOUNT__:table/__INDEX_TABLE__",
+      "Condition": {
+        "ForAllValues:StringEquals": { "dynamodb:LeadingKeys": ["${aws:PrincipalTag/team}"] }
+      }
     }
   ]
 }

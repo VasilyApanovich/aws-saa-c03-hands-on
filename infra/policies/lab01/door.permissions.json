@@ -18,12 +18,6 @@
       "Effect": "Allow",
       "Action": ["sts:AssumeRole", "sts:TagSession"],
       "Resource": "arn:aws:iam::__ACCOUNT__:role/team-access"
-    },
-    {
-      "Sid": "ShortcutSignAnyPlaybook",
-      "Effect": "Allow",
-      "Action": "s3:GetObject",
-      "Resource": "arn:aws:s3:::__VAULT_BUCKET__/teams/*"
     }
   ]
 }

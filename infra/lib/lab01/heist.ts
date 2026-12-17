@@ -98,7 +98,7 @@ export class Heist extends Construct {
     });
 
     // LEVEL 5: change `false` to `true` to attach the boundary to the junior developer's role.
-    const attachBoundaryToJuniorDev = false;
+    const attachBoundaryToJuniorDev = true;
 
     labRole(this, 'L5JuniorDev', {
       name: 'heist-l5-junior-dev',

@@ -12,6 +12,12 @@
       "Effect": "Allow",
       "Action": ["s3:GetObjectVersionForReplication", "s3:GetObjectVersionAcl", "s3:GetObjectVersionTagging"],
       "Resource": "arn:aws:s3:::__FILM_BUCKET__/*"
+    },
+    {
+      "Sid": "WriteReplicasIntoTheDestination",
+      "Effect": "Allow",
+      "Action": ["s3:ReplicateObject", "s3:ReplicateDelete", "s3:ReplicateTags"],
+      "Resource": "arn:aws:s3:::__REPLICA_BUCKET__/*"
     }
   ]
 }

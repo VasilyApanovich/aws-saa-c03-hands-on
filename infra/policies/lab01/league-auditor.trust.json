@@ -2,10 +2,11 @@
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "WhoMayAudit",
+      "Sid": "AuditorsFromTheManagementAccountWithTheAgreedExternalId",
       "Effect": "Allow",
-      "Principal": { "AWS": "arn:aws:iam::__ACCOUNT__:root" },
-      "Action": "sts:AssumeRole"
+      "Principal": { "AWS": "arn:aws:iam::__MGMT_ACCOUNT__:root" },
+      "Action": "sts:AssumeRole",
+      "Condition": { "StringEquals": { "sts:ExternalId": "__EXTERNAL_ID__" } }
     }
   ]
 }
